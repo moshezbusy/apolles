@@ -56,6 +56,14 @@ async function markOffer(snapshotId: string, propertyId: string, rateIndex: numb
   await db.searchRate.update({ where: { snapshotId_propertyId_rateIndex: { snapshotId, propertyId, rateIndex } }, data: { supplier } });
 }
 
+// Adds one more rate to a stored hotel: a copy of one of its offers with the changes given (as a
+// second rate of the same room type, or a rate of the second supplier, would be stored).
+async function addRate(snapshotId: string, propertyId: string, copyOf: number, patch: Record<string, unknown>): Promise<void> {
+  const hotel = await db.searchHotel.findUniqueOrThrow({ where: { snapshotId_propertyId: { snapshotId, propertyId } } });
+  const offers = hotel.offers as Record<string, unknown>[];
+  await db.searchHotel.update({ where: { snapshotId_propertyId: { snapshotId, propertyId } }, data: { offers: [...offers, { ...offers[copyOf], ...patch }] as never } });
+}
+
 describe("search action and destinations (screen 07)", () => {
   beforeEach(async () => {
     await resetTestDb();
@@ -608,7 +616,8 @@ describe("hotel page (screen 09)", () => {
     expect(html).toContain("Hotel 11");
     expect(html).toContain("Standard Double Room");
     expect(html).toContain("Non-refundable"); // AP2
-    expect(html).toContain("Free cancellation until"); // BP3
+    expect(html).toMatch(/>Free cancellation<\/span> <span[^>]*>until /); // BP3: the claim, then its deadline
+    expect(html).toContain("Cancellation policy");
     expect(html).toContain("Bed type is a request and not guaranteed"); // AP1
     expect(html).toContain("1 King Bed");
     expect(html).toContain("2 Twin Beds");
@@ -647,7 +656,8 @@ describe("hotel page (screen 09)", () => {
   it("names each rate by its room and rate id together, and shows the free-cancellation deadline in one wording", async () => {
     const { html } = await searchAndRender("A");
     expect(html).toContain('name="r" value="room-1~rate-0-1"');
-    expect(html).toMatch(/Free cancellation until (Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d{1,2}, \d{4}, 00:00 hotel time/);
+    // In a rate row the deadline is the second line of the cell: the same wording, in two parts.
+    expect(html).toMatch(/>Free cancellation<\/span> <span[^>]*>until (Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d{1,2}, \d{4}, 00:00 hotel time</);
     expect(html).not.toContain("Free cancellation before check-in");
   });
 
@@ -684,6 +694,57 @@ describe("hotel page (screen 09)", () => {
 
   it("another agency's search gives not found (no IDOR)", async () => {
     await expect(searchAndRender("A", "B")).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  // Owner decision 2026-12-01 (docs/plans/2026-12-01-admin-supplier-tag-and-search-screens.md).
+  const renderHotel = async (id: string) => {
+    const { default: HotelPage } = await import("./(agent)/search/[id]/hotels/[propertyId]/page");
+    return renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id, propertyId: "11" }), searchParams: Promise.resolve({}) }));
+  };
+
+  it("rates are grouped by room type: one header with the room's name and beds once, compact rate rows under it", async () => {
+    const { id } = await searchAndRender("A");
+    await addRate(id, "11", 0, { rateId: "rate-extra", amenities: ["All inclusive"] });
+    const html = await renderHotel(id);
+    expect(html.match(/<th[^>]*scope="rowgroup"/g)).toHaveLength(3); // three room types, four rates
+    expect(html.match(/Standard Double Room/g)).toHaveLength(1);
+    expect(html.match(/Bed type is a request and not guaranteed/g)).toHaveLength(3); // AP1, once for each room type
+    expect(html).toContain("1 King Bed or 2 Twin Beds");
+    // Both rates of the room are there, each with its own form.
+    expect(html).toContain('name="r" value="room-0~rate-0-0"');
+    expect(html).toContain('name="r" value="room-0~rate-extra"');
+    expect(html.match(/>Book room</g)).toHaveLength(4);
+    expect(html.match(/Add to quote/g)).toHaveLength(4);
+  });
+
+  it("the board column is always there and always says something", async () => {
+    const { id } = await searchAndRender("A");
+    await addRate(id, "11", 0, { rateId: "rate-extra", amenities: ["All inclusive"] });
+    const html = await renderHotel(id);
+    expect(html).toMatch(/<th[^>]*>Board<\/th>/);
+    const boards = [...html.matchAll(/<td data-label="Board"[^>]*><p[^>]*>([^<]+)<\/p>/g)].map((m) => m[1]);
+    expect(boards.sort()).toEqual(["All inclusive", "Breakfast", "Breakfast", "Room only"]);
+    // What the supplier named is still listed under the board (plan 8f), when it says more.
+    expect(html).toContain("Breakfast buffet, Free WiFi");
+  });
+
+  it("a rate with two bed types: the choice sits with the rate's buttons and sends that rate's own bed ids", async () => {
+    const { html } = await searchAndRender("A");
+    const form = /<form id="(book-room-1-rate-0-1)"[^>]*>[\s\S]*?<\/form>/.exec(html);
+    expect(form?.[0]).toMatch(/<select[^>]*name="b"[^>]*aria-label="Bed type"|<select[^>]*aria-label="Bed type"[^>]*name="b"/);
+    expect(form?.[0]).toContain('<option value="bg-king" selected="">1 King Bed</option>');
+    expect(form?.[0]).toContain('<option value="bg-twin">2 Twin Beds</option>');
+    // A rate with one bed type sends it without a choice.
+    expect(html).toMatch(/<form id="book-room-0-rate-0-0"[^>]*>(?:(?!<\/form>).)*<input type="hidden" name="b" value="bg-1"\/>/);
+    expect(html).not.toContain('type="radio"');
+  });
+
+  it("an agent never gets the supplier's name, also for a rate of the second supplier", async () => {
+    const { id } = await searchAndRender("A");
+    await addRate(id, "11", 0, { rateId: "rate-hb", amenities: ["All inclusive"], supplier: "hotelbeds" });
+    const html = await renderHotel(id);
+    expect(html).toContain('name="r" value="room-0~rate-hb"');
+    for (const word of ["Hotelbeds", "hotelbeds", "Expedia", "expedia", "Fake", "data-supplier-tag", ">Supplier<"]) expect(html, word).not.toContain(word);
   });
 
   it("one room: Add to quote on every rate; several rooms (plan 10): Quotes are for one room for now", async () => {
