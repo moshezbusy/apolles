@@ -13,6 +13,7 @@ const TABS = [
   { key: "agencies", label: "Agencies", href: "/admin/agencies" },
   { key: "applications", label: "Applications", href: "/admin/applications", count: "applications", countLabel: "waiting" },
   { key: "bookings", label: "Bookings", href: "/admin/bookings", count: "attention", countLabel: "need attention" },
+  { key: "searches", label: "Searches", href: "/admin/searches" },
   { key: "change-requests", label: "Change requests", href: "/admin/change-requests?status=OPEN", count: "changeRequests", countLabel: "open" },
   { key: "supplier-log", label: "Supplier log", href: "/admin/supplier-log" },
   { key: "hotel-mapping", label: "Hotel mapping", href: "/admin/hotel-mapping" },

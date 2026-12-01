@@ -476,6 +476,29 @@ describe("booking screens", () => {
     await expect(bookAction(null, form({ bookingId: id, expectedTotal: "1", acceptedTerms: "on" }))).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
+  // The supplier's name is for admins only (owner decisions 2026-11-23 and 2026-12-01).
+  it("an agent's booking page and bookings list never name the supplier, also for a booking of the second supplier", async () => {
+    signInAs("A");
+    const { snapshotId, offers } = await seed();
+    const id = await draftFor(snapshotId, offers[1]!);
+    const { default: ReviewPage } = await import("./(agent)/book/[id]/page");
+    renderToStaticMarkup(await ReviewPage({ params: Promise.resolve({ id }) }));
+    const booking = await db.booking.findUniqueOrThrow({ where: { id } });
+    const { bookAction } = await import("./(agent)/book/actions");
+    await redirectOf(bookAction(null, form({ bookingId: id, expectedTotal: String(booking.totalMinor), acceptedTerms: "on" })));
+    await db.booking.update({ where: { id }, data: { supplier: "hotelbeds" } });
+    const { default: SummaryPage } = await import("./(agent)/bookings/[id]/page");
+    const { default: ListPage } = await import("./(agent)/bookings/page");
+    const pages = [
+      renderToStaticMarkup(await SummaryPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) })),
+      renderToStaticMarkup(await ListPage({ searchParams: Promise.resolve({}) })),
+    ];
+    for (const html of pages) {
+      expect(html).toContain(booking.reference);
+      for (const word of ["Hotelbeds", "hotelbeds", "Expedia", "data-supplier-tag", ">Supplier<"]) expect(html, word).not.toContain(word);
+    }
+  });
+
   it("bookings list (13): tabs, search box, the agency's bookings only, and a CSV link", async () => {
     signInAs("A");
     const { snapshotId, offers } = await seed();

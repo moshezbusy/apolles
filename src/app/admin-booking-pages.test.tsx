@@ -48,6 +48,33 @@ describe("admin booking and supplier log pages", () => {
     await expect(DetailPage({ params: Promise.resolve({ id: "nope" }) })).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
+  // Owner decision 2026-12-01: the supplier's name, on admin screens only.
+  it("the list and the booking page name the booking's supplier", async () => {
+    vi.stubEnv("SUPPLIER_MODE", "");
+    await db.booking.create({
+      data: {
+        id: "bk2", reference: "APL-ADMIN002", agencyId: "A", userId: "u-A", status: "CONFIRMED", propertyId: "1", hotelName: "Hotel Lumiere", hotelCity: "Paris",
+        roomId: "r", roomName: "Room", rateId: "x", bedGroupId: "b", bedDescription: "1 King Bed", checkin: "2027-04-10", checkout: "2027-04-12", adults: 2, childAges: [],
+        leadGivenName: "Dana", leadFamilyName: "Levi", leadEmail: "d@e.co", leadPhone: "+972 501234567", guests: [], refundable: true, totalMinor: 10_000, currency: "USD",
+        price: {}, cancelPenalties: [], nonrefundableDateRanges: [], priceCheckToken: "tok-a2", supplier: "hotelbeds",
+      },
+    });
+    const { default: ListPage } = await import("./admin/bookings/page");
+    const list = renderToStaticMarkup(await ListPage({ searchParams: Promise.resolve({}) }));
+    expect(list).toMatch(/<th[^>]*>Supplier<\/th>/);
+    const suppliers = [...list.matchAll(/<td data-label="Supplier"[^>]*><span data-supplier-tag[^>]*>([^<]+)<\/span>/g)].map((m) => m[1]);
+    expect(suppliers.sort()).toEqual(["Expedia", "Hotelbeds"]);
+    const { default: DetailPage } = await import("./admin/bookings/[id]/page");
+    const hotelbeds = renderToStaticMarkup(await DetailPage({ params: Promise.resolve({ id: "bk2" }) }));
+    expect(hotelbeds).toMatch(/<dt[^>]*>Supplier<\/dt><dd[^>]*>Hotelbeds<\/dd>/);
+    const main = renderToStaticMarkup(await DetailPage({ params: Promise.resolve({ id: "bk1" }) }));
+    expect(main).toMatch(/<dt[^>]*>Supplier<\/dt><dd[^>]*>Expedia<\/dd>/);
+    // While the fake supplier stands in for the main one (staging demo), the name says so.
+    vi.stubEnv("SUPPLIER_MODE", "fake");
+    expect(renderToStaticMarkup(await DetailPage({ params: Promise.resolve({ id: "bk1" }) }))).toMatch(/<dt[^>]*>Supplier<\/dt><dd[^>]*>Fake<\/dd>/);
+    vi.unstubAllEnvs();
+  });
+
   it("the admin tools shown depend on the booking's status", async () => {
     const { default: DetailPage } = await import("./admin/bookings/[id]/page");
     const tools = async () => {
