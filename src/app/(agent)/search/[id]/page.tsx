@@ -1,21 +1,19 @@
 import type { Metadata } from "next";
-import { RateIncludes } from "@/components/RateIncludes";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { alertError, alertInfo, btnPrimary, btnSecondary, card, emptyState, input, inputUnsized, label, link } from "@/components/ui";
-import { formatMinor } from "@/lib/supplier-money";
 import { requireAgent } from "@/server/auth/guards";
 import { minorToUsdText, parseListOptions, priceProblem } from "@/server/search/list-options";
 import { listResults, offerRef, searchSummary, type ListOptions } from "@/server/search/search";
 import { searchAgainAction, startSearchAction } from "../actions";
 import { searchDateRange } from "../dates";
-import { HotelPhoto, Stars, formValuesOf, shortDate, stayText } from "../parts";
+import { formValuesOf, shortDate, stayText } from "../parts";
+import { ResultCard } from "../result-card";
 import { SearchForm } from "../search-form";
 import { loadMoreAction } from "./actions";
 import { FiltersPanel, SortSelect } from "./filters-panel";
 import { keptParams, resultsHref } from "../kept-params";
 import { quoteParam } from "../quote-param";
-import { cancellationLabel } from "../../_components/rate-text";
 import { SubmitButton } from "../../_components/submit-button";
 import { addToQuoteAction } from "../../quotes/actions";
 import { AddToQuote } from "../../quotes/add-to-quote";
@@ -86,27 +84,10 @@ function priceField(minor: number | undefined): string {
   return minor === undefined ? "" : minorToUsdText(minor);
 }
 
-// The rate behind the card's price, as on the hotel page: "Book this room" opens guest details and
+// The actions of a card, for the rate behind its price: "Book this room" opens guest details and
 // "Add to quote" adds it; the server reads the room and the price from the search (plan 8d-3).
+// One button each (owner decision 2026-12-01): "Add to quote" opens a menu of the open quotes.
 // A search of several rooms cannot go into a quote (plan 10): the card says so instead.
-function CardRoom({ best, href, now }: { best: NonNullable<HotelCard["best"]>; href: string; now: Date }) {
-  const cancel = cancellationLabel(best.offer, now);
-  return (
-    <>
-      <p className="text-[13px] text-ink">
-        <strong>Room:</strong> {best.offer.roomName}
-      </p>
-      <RateIncludes amenities={best.offer.amenities} />
-      <p className={`text-[13px] font-semibold ${cancel.refundable ? "text-[#2f7d4a]" : "text-[#9b3b2e]"}`}>{cancel.text}</p>
-      {best.otherRates > 0 ? (
-        <Link href={href} className={`${link} text-[13px]`}>
-          View {best.otherRates} more room {best.otherRates === 1 ? "option" : "options"} →
-        </Link>
-      ) : null}
-    </>
-  );
-}
-
 function CardActions({
   best,
   snapshotId,
@@ -123,15 +104,15 @@ function CardActions({
   const { offer } = best;
   const formId = `card-${offer.propertyId}`.replace(/[^A-Za-z0-9_-]/g, "_");
   return (
-    <div className="mt-2 w-full">
-      <form id={formId} method="get" action="/book/new">
+    <>
+      <form id={formId} method="get" action="/book/new" className="flex flex-col gap-2">
         <input type="hidden" name="s" value={snapshotId} />
         <input type="hidden" name="p" value={offer.propertyId} />
         <input type="hidden" name="r" value={offerRef(offer)} />
         {offer.bedGroups.length === 1 ? (
           <input type="hidden" name="b" value={offer.bedGroups[0]!.id} />
         ) : (
-          <select name="b" aria-label="Bed type" defaultValue={offer.bedGroups[0]?.id} className={`${inputUnsized} mb-1.5 w-full text-base sm:text-xs`}>
+          <select name="b" aria-label="Bed type" defaultValue={offer.bedGroups[0]?.id} className={`${inputUnsized} w-full text-base sm:text-xs`}>
             {offer.bedGroups.map((bed) => (
               <option key={bed.id} value={bed.id}>
                 {bed.description}
@@ -139,12 +120,12 @@ function CardActions({
             ))}
           </select>
         )}
-        <button type="submit" className={`${btnPrimary} w-full`}>
+        <button type="submit" className={`${btnPrimary} w-full whitespace-nowrap`}>
           Book this room
         </button>
       </form>
-      {severalRooms ? <p className="mt-2 text-xs text-muted">{QUOTES_ONE_ROOM}</p> : <AddToQuote formId={formId} quotes={quotes} defaultQuoteId={quoteId} action={addToQuoteAction} />}
-    </div>
+      {severalRooms ? <p className="text-xs text-muted">{QUOTES_ONE_ROOM}</p> : <AddToQuote formId={formId} quotes={quotes} defaultQuoteId={quoteId} action={addToQuoteAction} />}
+    </>
   );
 }
 
@@ -313,43 +294,15 @@ export default async function ResultsPage({ params, searchParams }: { params: Pa
                 result.hotels.map((hotel) => {
                   const href = `/search/${id}/hotels/${encodeURIComponent(hotel.propertyId)}${backTo ? `?${backTo}` : ""}`;
                   return (
-                    <article key={hotel.propertyId} className={`${card} grid gap-4 overflow-hidden bg-white p-3.5 sm:grid-cols-[200px_1fr_190px]`}>
-                      <HotelPhoto url={hotel.heroImage?.url} alt={hotel.name} className="h-40 w-full rounded-[12px] sm:h-full" />
-                      <div className="flex flex-col gap-1.5 py-1">
-                        <div className="flex items-start justify-between gap-3">
-                          <h3 className="font-serif text-[24px] leading-tight text-ink">
-                            <Link href={href} className="hover:underline">
-                              {hotel.name}
-                            </Link>
-                          </h3>
-                          <Stars rating={hotel.starRating} />
-                        </div>
-                        <p className="text-[13px] text-muted">{hotel.city}</p>
-                        {hotel.refundableAvailable ? (
-                          <p>
-                            <span className="inline-block rounded-full bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand">
-                              {hotel.best && !cancellationLabel(hotel.best.offer, now).refundable ? "Free cancellation on other rooms" : "Free cancellation available"}
-                            </span>
-                          </p>
-                        ) : null}
-                        {hotel.best ? <CardRoom best={hotel.best} href={href} now={now} /> : null}
-                      </div>
-                      <div className="flex flex-col items-end justify-center gap-1 border-t border-line pt-3 text-right sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
-                        <span className="text-xs text-muted">from</span>
-                        <strong className="text-[22px] font-extrabold tabular-nums text-ink">{formatMinor(hotel.minTotal.minor, hotel.minTotal.currency)}</strong>
-                        <span className="text-xs text-muted">{stayText(summary)}</span>
-                        <span className="text-xs text-muted">
-                          {hotel.feesAtProperty ? "Total, taxes included; more to pay at the property" : "Total, taxes and fees included"}
-                        </span>
-                        {hotel.best ? (
-                          <CardActions best={hotel.best} snapshotId={id} quotes={quotes} quoteId={quoteId} severalRooms={severalRooms} />
-                        ) : (
-                          <Link href={href} className={`${btnPrimary} mt-2 w-full`}>
-                            View rooms
-                          </Link>
-                        )}
-                      </div>
-                    </article>
+                    <ResultCard key={hotel.propertyId} hotel={hotel} href={href} stay={stayText(summary)} now={now}>
+                      {hotel.best ? (
+                        <CardActions best={hotel.best} snapshotId={id} quotes={quotes} quoteId={quoteId} severalRooms={severalRooms} />
+                      ) : (
+                        <Link href={href} className={`${btnPrimary} w-full`}>
+                          View rooms
+                        </Link>
+                      )}
+                    </ResultCard>
                   );
                 })
               )}

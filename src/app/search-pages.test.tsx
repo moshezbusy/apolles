@@ -48,6 +48,14 @@ function form(fields: Record<string, string | string[]>): FormData {
   return data;
 }
 
+// Marks one stored offer of a search as coming from a supplier (as the two-supplier search stores it).
+async function markOffer(snapshotId: string, propertyId: string, rateIndex: number, supplier: string): Promise<void> {
+  const hotel = await db.searchHotel.findUniqueOrThrow({ where: { snapshotId_propertyId: { snapshotId, propertyId } } });
+  const offers = (hotel.offers as Record<string, unknown>[]).map((offer, i) => (i === rateIndex ? { ...offer, supplier } : offer));
+  await db.searchHotel.update({ where: { snapshotId_propertyId: { snapshotId, propertyId } }, data: { offers: offers as never } });
+  await db.searchRate.update({ where: { snapshotId_propertyId_rateIndex: { snapshotId, propertyId, rateIndex } }, data: { supplier } });
+}
+
 describe("search action and destinations (screen 07)", () => {
   beforeEach(async () => {
     await resetTestDb();
@@ -332,16 +340,67 @@ describe("results page (screen 08)", () => {
     expect(html).toContain(`href="/search/${id}/hotels/11?sort=price_asc&amp;cursor=0"`);
   });
 
-  it("free cancellation badge: says 'on other rooms' when the room shown is non-refundable", async () => {
+  // Owner decision 2026-12-01 (docs/plans/2026-12-01-admin-supplier-tag-and-search-screens.md).
+  it("the card has one line with the board and the cancellation of the room shown, and no free-cancellation badge", async () => {
     signInAs("A");
     const id = await search("A");
     const html = await renderResults(id);
-    expect(html).toContain("Non-refundable");
-    expect(html).toContain("Free cancellation on other rooms");
+    expect(html).toMatch(/<p[^>]*data-rate-line[^>]*><span[^>]*>Room only<\/span> · <span[^>]*>Non-refundable<\/span><\/p>/);
+    expect(html).not.toContain("Free cancellation on other rooms");
     expect(html).not.toContain("Free cancellation available");
+    // With the filter, the room shown is the cheapest one with free cancellation: the line says so.
     const free = await renderResults(id, { free: "1" });
-    expect(free).toContain("Free cancellation available");
+    expect(free).toMatch(/<p[^>]*data-rate-line[^>]*><span[^>]*>Breakfast<\/span> · <span[^>]*>Free cancellation until [^<]+<\/span><\/p>/);
     expect(free).not.toContain("on other rooms");
+  });
+
+  it("the stars sit right next to the hotel's name", async () => {
+    await db.property.update({ where: { id: "11" }, data: { starRating: 4.5 } });
+    signInAs("A");
+    const html = await renderResults(await search("A"));
+    expect(html).toMatch(/<h3[^>]*>(?:(?!<\/h3>).)*Hotel 11(?:(?!<\/h3>).)*aria-label="4\.5 stars"(?:(?!<\/h3>).)*<\/h3>/);
+  });
+
+  it("the price block is the price and one line: what the total is for, taxes included", async () => {
+    signInAs("A");
+    const html = await renderResults(await search("A"));
+    expect(html).toContain("Total for 2 nights, 2 adults, 1 child, taxes included");
+    expect(html).not.toContain(">from<");
+    expect(html).not.toContain("Total, taxes and fees included");
+  });
+
+  it("something to pay at the hotel is still said under the price (BP4)", async () => {
+    signInAs("A");
+    const id = await search("A");
+    // The fake supplier's Family Suite has a resort fee paid at the property.
+    const html = await renderResults(id, { room: "family" });
+    expect(html).toContain("More to pay at the property");
+    expect(await renderResults(id)).not.toContain("More to pay at the property");
+  });
+
+  it("one Add to quote button with a menu: the open quotes and New quote, no separate picker", async () => {
+    await db.user.create({ data: { id: "user-1", email: "a@t.local", name: "A", role: "AGENT", agencyId: "A" } });
+    const quote = await db.quote.create({ data: { agencyId: "A", createdById: "user-1", title: "Paris Spring", editedAt: new Date() } });
+    signInAs("A");
+    const html = await renderResults(await search("A"));
+    const card = html.slice(html.indexOf("<article"), html.indexOf("</article>"));
+    expect(card.match(/Add to quote/g)).toHaveLength(1);
+    expect(card).not.toContain('<select name="quoteId"');
+    expect(card).not.toContain('aria-label="Quote"');
+    expect(card).toMatch(/<summary[^>]*>Add to quote/);
+    expect(card).toMatch(new RegExp(`<button[^>]*data-quote-id="${quote.id}"[^>]*>`));
+    expect(card).toMatch(/<button[^>]*data-quote-id="new"[^>]*>/);
+    expect(card).toContain("Paris Spring");
+    expect(card).toContain("New quote");
+  });
+
+  it("an agent never gets the supplier's name, also for a rate of the second supplier", async () => {
+    signInAs("A");
+    const id = await search("A");
+    await markOffer(id, "11", 0, "hotelbeds");
+    const html = await renderResults(id);
+    expect(html).toContain("Hotel 11");
+    for (const word of ["Hotelbeds", "hotelbeds", "Expedia", "expedia", "Fake", "data-supplier-tag"]) expect(html, word).not.toContain(word);
   });
 
   it("a price filter that cannot be read gives a message, not a silently emptied box", async () => {
