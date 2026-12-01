@@ -32,7 +32,7 @@ export function ResultCard({
   const best = hotel.best;
   const cancel = best ? cancellationLabel(best.offer, now) : null;
   return (
-    <article className={`${card} grid gap-4 bg-white p-3.5 sm:grid-cols-[200px_1fr_200px]`}>
+    <article className={`${card} grid gap-4 bg-white p-3.5 sm:grid-cols-[200px_1fr_230px] lg:grid-cols-[200px_1fr_280px]`}>
       <HotelPhoto url={hotel.heroImage?.url} alt={hotel.name} className="h-40 w-full rounded-[12px] sm:h-full sm:min-h-40" />
       <div className="flex min-w-0 flex-col gap-1.5 py-1">
         <h3 className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 font-serif text-[24px] leading-tight text-ink">

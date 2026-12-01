@@ -137,9 +137,9 @@ export function RoomsTable({
       <table className="w-full text-left text-sm max-md:block">
         <thead className="bg-brand text-paper max-md:hidden">
           <tr>
-            <th className={`${headCell} w-[21%] rounded-tl-[17px]`}>Board</th>
-            <th className={`${headCell} w-[27%]`}>Cancellation</th>
-            <th className={`${headCell} ${renderActions ? "w-[22%]" : ""} ${supplierOf || renderActions ? "" : "rounded-tr-[17px]"}`}>Price · {stay}</th>
+            <th className={`${headCell} w-[19%] rounded-tl-[17px]`}>Board</th>
+            <th className={`${headCell} w-[25%]`}>Cancellation</th>
+            <th className={`${headCell} ${renderActions ? "w-[20%]" : ""} ${supplierOf || renderActions ? "" : "rounded-tr-[17px]"}`}>Price · {stay}</th>
             {supplierOf ? <th className={`${headCell} ${renderActions ? "" : "rounded-tr-[17px]"}`}>Supplier</th> : null}
             {renderActions ? (
               <th className={`${headCell} rounded-tr-[17px]`}>

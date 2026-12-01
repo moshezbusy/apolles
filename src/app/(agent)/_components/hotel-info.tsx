@@ -95,16 +95,16 @@ export function PriceDetails({ price, stay, compact = false }: { price: PriceBre
     <div>
       <p className={`${compact ? "text-[17px] leading-tight" : "text-[20px]"} font-extrabold tabular-nums text-ink`}>{money(price.total)}</p>
       {compact ? null : <p className="text-xs text-muted">Total for {stay}</p>}
-      <dl className={`${compact ? "mt-1" : "mt-2"} flex flex-col gap-0.5 text-xs text-[#37413d]`}>
+      <dl className={`${compact ? "mt-1 max-w-[230px]" : "mt-2"} flex flex-col gap-0.5 text-xs text-[#37413d]`}>
         {price.lines.map((line) => (
           <div key={line.kind} className="flex justify-between gap-3">
             <dt>{LINE_LABEL[line.kind]}</dt>
-            <dd className="tabular-nums">{money(line.amount)}</dd>
+            <dd className="whitespace-nowrap tabular-nums">{money(line.amount)}</dd>
           </div>
         ))}
       </dl>
       {atProperty.due ? (
-        <div className={`${compact ? "mt-1.5" : "mt-2.5"} rounded-[9px] border border-[#eadfbe] bg-[#fff9e9] p-2 text-xs text-[#6f5a20]`}>
+        <div className={`${compact ? "mt-1.5 max-w-[280px]" : "mt-2.5"} rounded-[9px] border border-[#eadfbe] bg-[#fff9e9] p-2 text-xs text-[#6f5a20]`}>
           <p className="font-bold">Paid at the property, not included in the total</p>
           <ul className="mt-1 flex flex-col gap-0.5">
             {price.dueAtProperty.map((fee, i) => (

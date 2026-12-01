@@ -46,7 +46,7 @@ function RateActions({
   const formId = `book-${offer.roomId}-${offer.rateId}`.replace(/[^A-Za-z0-9_-]/g, "_");
   return (
     <>
-      <form id={formId} method="get" action="/book/new" className="flex flex-wrap items-center gap-2">
+      <form id={formId} method="get" action="/book/new" className="flex items-center gap-2">
         <input type="hidden" name="s" value={snapshotId} />
         <input type="hidden" name="p" value={offer.propertyId} />
         {/* The room and the rate together: a rate id alone can repeat across rooms. */}
@@ -54,7 +54,7 @@ function RateActions({
         {offer.bedGroups.length === 1 ? (
           <input type="hidden" name="b" value={offer.bedGroups[0]!.id} />
         ) : (
-          <select name="b" aria-label="Bed type" defaultValue={offer.bedGroups[0]?.id} className={`${inputUnsized} w-auto max-w-[170px] text-base sm:text-xs`}>
+          <select name="b" aria-label="Bed type" defaultValue={offer.bedGroups[0]?.id} className={`${inputUnsized} w-auto min-w-0 max-w-[150px] text-base sm:text-xs`}>
             {offer.bedGroups.map((bed) => (
               <option key={bed.id} value={bed.id}>
                 {bed.description}
