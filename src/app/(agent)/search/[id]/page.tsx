@@ -90,19 +90,21 @@ function priceField(minor: number | undefined): string {
 // A search of several rooms cannot go into a quote (plan 10): the card says so instead.
 function CardActions({
   best,
+  place,
   snapshotId,
   quotes,
   quoteId,
   severalRooms,
 }: {
   best: NonNullable<HotelCard["best"]>;
+  place: number; // the card's place on the page: its form's id (never built from supplier ids)
   snapshotId: string;
   quotes: { id: string; label: string }[];
   quoteId: string | null;
   severalRooms: boolean;
 }) {
   const { offer } = best;
-  const formId = `card-${offer.propertyId}`.replace(/[^A-Za-z0-9_-]/g, "_");
+  const formId = `card-${place}`;
   return (
     <>
       <form id={formId} method="get" action="/book/new" className="flex flex-col gap-2">
@@ -291,12 +293,12 @@ export default async function ResultsPage({ params, searchParams }: { params: Pa
                   </p>
                 )
               ) : (
-                result.hotels.map((hotel) => {
+                result.hotels.map((hotel, place) => {
                   const href = `/search/${id}/hotels/${encodeURIComponent(hotel.propertyId)}${backTo ? `?${backTo}` : ""}`;
                   return (
                     <ResultCard key={hotel.propertyId} hotel={hotel} href={href} stay={stayText(summary)} now={now}>
                       {hotel.best ? (
-                        <CardActions best={hotel.best} snapshotId={id} quotes={quotes} quoteId={quoteId} severalRooms={severalRooms} />
+                        <CardActions best={hotel.best} place={place} snapshotId={id} quotes={quotes} quoteId={quoteId} severalRooms={severalRooms} />
                       ) : (
                         <Link href={href} className={`${btnPrimary} w-full`}>
                           View rooms

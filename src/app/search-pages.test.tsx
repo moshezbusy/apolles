@@ -717,6 +717,20 @@ describe("hotel page (screen 09)", () => {
     expect(html.match(/Add to quote/g)).toHaveLength(4);
   });
 
+  it("on a phone the price still says what it is for (the column header is hidden there)", async () => {
+    const { html } = await searchAndRender("A");
+    expect(html.match(/<p class="[^"]*md:hidden[^"]*">Total for 2 nights, 2 adults<\/p>/g)).toHaveLength(3);
+  });
+
+  it("a rate with no bed type listed sends no bed and offers no empty choice", async () => {
+    const { id } = await searchAndRender("A");
+    await addRate(id, "11", 0, { rateId: "rate-nobed", bedGroups: [] });
+    const html = await renderHotel(id);
+    const form = /<form id="book-rate-\d+"[^>]*>(?:(?!<\/form>).)*name="r" value="room-0~rate-nobed"(?:(?!<\/form>).)*<\/form>/.exec(html)?.[0] ?? "";
+    expect(form).toContain("Book room");
+    expect(form).not.toContain('name="b"');
+  });
+
   it("the board column is always there and always says something", async () => {
     const { id } = await searchAndRender("A");
     await addRate(id, "11", 0, { rateId: "rate-extra", amenities: ["All inclusive"] });
@@ -730,13 +744,36 @@ describe("hotel page (screen 09)", () => {
 
   it("a rate with two bed types: the choice sits with the rate's buttons and sends that rate's own bed ids", async () => {
     const { html } = await searchAndRender("A");
-    const form = /<form id="(book-room-1-rate-0-1)"[^>]*>[\s\S]*?<\/form>/.exec(html);
+    const form = /<form id="book-rate-\d+"[^>]*>(?:(?!<\/form>).)*name="r" value="room-1~rate-0-1"(?:(?!<\/form>).)*<\/form>/.exec(html);
     expect(form?.[0]).toMatch(/<select[^>]*name="b"[^>]*aria-label="Bed type"|<select[^>]*aria-label="Bed type"[^>]*name="b"/);
     expect(form?.[0]).toContain('<option value="bg-king" selected="">1 King Bed</option>');
     expect(form?.[0]).toContain('<option value="bg-twin">2 Twin Beds</option>');
     // A rate with one bed type sends it without a choice.
-    expect(html).toMatch(/<form id="book-room-0-rate-0-0"[^>]*>(?:(?!<\/form>).)*<input type="hidden" name="b" value="bg-1"\/>/);
+    expect(html).toMatch(/<form id="book-rate-\d+"[^>]*>(?:(?!<\/form>).)*name="r" value="room-0~rate-0-0"(?:(?!<\/form>).)*<input type="hidden" name="b" value="bg-1"\/>/);
     expect(html).not.toContain('type="radio"');
+  });
+
+  it("each rate's form has its own id, also when room and rate ids would run together", async () => {
+    const { id } = await searchAndRender("A");
+    // "a-b" + "c" and "a" + "b-c" give the same text when joined: the forms must still differ,
+    // or "Add to quote" on one row would send the other row's rate.
+    await addRate(id, "11", 0, { roomId: "a-b", rateId: "c" });
+    await addRate(id, "11", 0, { roomId: "a", rateId: "b-c" });
+    const html = await renderHotel(id);
+    const ids = [...html.matchAll(/<form id="(book-rate-\d+)"/g)].map((m) => m[1]);
+    expect(ids).toHaveLength(5);
+    expect(new Set(ids).size).toBe(5);
+  });
+
+  it("rates of one room type with different beds: each row says which bed it is", async () => {
+    const { id } = await searchAndRender("A");
+    await addRate(id, "11", 0, { rateId: "rate-twin", bedGroups: [{ id: "bg-t", description: "2 Twin Beds", priceCheckToken: "fake-11-x" }] });
+    const html = await renderHotel(id);
+    expect(html).toContain("1 Double Bed or 2 Twin Beds");
+    const beds = [...html.matchAll(/<p data-rate-bed[^>]*>([^<]+)<\/p>/g)].map((m) => m[1]);
+    expect(beds.sort()).toEqual(["1 Double Bed", "2 Twin Beds"]);
+    // A room type with one bed option does not repeat it on its rows.
+    expect(html.match(/1 King Bed and 1 Sofa Bed/g)).toHaveLength(1);
   });
 
   it("an agent never gets the supplier's name, also for a rate of the second supplier", async () => {

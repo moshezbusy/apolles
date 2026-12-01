@@ -26,6 +26,13 @@ describe("rate wording", () => {
     expect(boardLabel(["Full board"])).toBe("Full board");
   });
 
+  it("a meal the board names do not cover is shown in the supplier's own words, never as Room only", () => {
+    expect(boardLabel(["Free WiFi", "Dinner included"])).toBe("Dinner included");
+    expect(boardLabel(["All meals"])).toBe("All meals");
+    expect(boardLabel(["Lunch"])).toBe("Lunch");
+    expect(boardLabel(["Dashboard access"])).toBe("Room only"); // "board" inside another word is not a meal
+  });
+
   it("shows the property's local time as given, never converted", () => {
     expect(propertyTime("2027-04-07T00:00:00.000+02:00")).toBe("Apr 7, 2027, 00:00 (UTC+02:00)");
     expect(propertyTime("2027-12-31T23:59:00-05:00")).toBe("Dec 31, 2027, 23:59 (UTC-05:00)");

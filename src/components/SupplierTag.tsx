@@ -1,6 +1,6 @@
 // Which supplier a rate or a booking comes from. Admin screens only (owner decision 2026-12-01):
-// the pages that draw it call requireAdmin(), and the name comes from supplierLabel() on the
-// server. Never used on an agent page or a client quote page.
+// the pages that draw it call requireAdmin(), and the name is worked out on the server
+// (src/server/supplier/label.ts). Never used on an agent page or a client quote page.
 export function SupplierTag({ name, className = "" }: { name: string; className?: string }) {
   return (
     <span

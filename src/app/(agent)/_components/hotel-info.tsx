@@ -88,13 +88,14 @@ export function Policies({ content }: { content: PropertyContent }) {
 // The supplier's total and its lines (BP5), then anything paid at the property (BP4): the fees
 // one by one when the supplier lists them, and its total when no fee is listed or the list does
 // not add up to it. `compact` is the form for a rate row of the rooms table (screen 09): a
-// smaller total and no "Total for ..." line (the column's header and the row's label say it).
+// smaller total, and the "Total for ..." line only below md, where the column's header (which
+// says it) is hidden.
 export function PriceDetails({ price, stay, compact = false }: { price: PriceBreakdown; stay: string; compact?: boolean }) {
   const atProperty = feesAtProperty(price);
   return (
     <div>
       <p className={`${compact ? "text-[17px] leading-tight" : "text-[20px]"} font-extrabold tabular-nums text-ink`}>{money(price.total)}</p>
-      {compact ? null : <p className="text-xs text-muted">Total for {stay}</p>}
+      <p className={`text-xs text-muted ${compact ? "md:hidden" : ""}`}>Total for {stay}</p>
       <dl className={`${compact ? "mt-1 max-w-[230px]" : "mt-2"} flex flex-col gap-0.5 text-xs text-[#37413d]`}>
         {price.lines.map((line) => (
           <div key={line.kind} className="flex justify-between gap-3">

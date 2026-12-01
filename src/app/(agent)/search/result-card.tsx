@@ -32,7 +32,7 @@ export function ResultCard({
   const best = hotel.best;
   const cancel = best ? cancellationLabel(best.offer, now) : null;
   return (
-    <article className={`${card} grid gap-4 bg-white p-3.5 sm:grid-cols-[200px_1fr_230px] lg:grid-cols-[200px_1fr_280px]`}>
+    <article className={`${card} grid gap-4 bg-white p-3.5 sm:grid-cols-[140px_1fr_200px] md:grid-cols-[200px_1fr_230px] xl:grid-cols-[200px_1fr_280px]`}>
       <HotelPhoto url={hotel.heroImage?.url} alt={hotel.name} className="h-40 w-full rounded-[12px] sm:h-full sm:min-h-40" />
       <div className="flex min-w-0 flex-col gap-1.5 py-1">
         <h3 className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 font-serif text-[24px] leading-tight text-ink">
@@ -67,7 +67,8 @@ export function ResultCard({
         <strong className="text-[22px] font-extrabold tabular-nums leading-tight text-ink">{formatMinor(hotel.minTotal.minor, hotel.minTotal.currency)}</strong>
         <span className="text-xs text-muted">Total for {stay}, taxes included</span>
         {hotel.feesAtProperty ? <span className="text-xs font-semibold text-[#6f5a20]">More to pay at the property</span> : null}
-        {children ? <div className="mt-2 flex w-full flex-col gap-2 text-left">{children}</div> : null}
+        {/* `relative`: the "Add to quote" menu hangs from this box's right edge. */}
+        {children ? <div className="relative mt-2 flex w-full flex-col gap-2 text-left">{children}</div> : null}
       </div>
     </article>
   );

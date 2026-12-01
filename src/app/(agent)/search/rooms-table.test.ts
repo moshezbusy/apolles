@@ -29,10 +29,20 @@ describe("room types of a hotel's rates (screen 09)", () => {
     ]);
   });
 
-  it("the same room named a little differently by two suppliers is one room type, under the first name", () => {
-    const groups = groupByRoomType([offer("Deluxe Room, King", "a", ["1 King Bed"]), offer("DELUXE KING ROOM", "b", ["1 King Bed"])]);
-    expect(groups).toHaveLength(1);
-    expect(groups[0]?.name).toBe("Deluxe Room, King");
+  it("only the same name is the same room type: case, accents and punctuation do not count, different words or word order do", () => {
+    const groups = groupByRoomType([
+      offer("Deluxe King Room", "a", ["1 King Bed"]),
+      offer("DELUXE  KING ROOM.", "b", ["1 King Bed"]),
+      offer("Deluxe Room, King", "c", ["1 King Bed"]),
+      offer("Family Room, 1 King and 2 Twin", "d", []),
+      offer("Family Room, 2 King and 1 Twin", "e", []),
+    ]);
+    expect(groups.map((g) => [g.name, g.offers.map((o) => o.rateId)])).toEqual([
+      ["Deluxe King Room", ["a", "b"]],
+      ["Deluxe Room, King", ["c"]],
+      ["Family Room, 1 King and 2 Twin", ["d"]],
+      ["Family Room, 2 King and 1 Twin", ["e"]],
+    ]);
   });
 
   it("the bed options of a room type are listed once each", () => {
@@ -40,12 +50,12 @@ describe("room types of a hotel's rates (screen 09)", () => {
     expect(groups[0]?.beds).toEqual(["1 King Bed", "2 Twin Beds"]);
   });
 
-  it("a name with nothing to match on is still its own room type", () => {
-    const groups = groupByRoomType([offer("Room", "a", []), offer("Suite", "b", []), offer("Room", "c", []), offer("The", "d", [])]);
+  it("a name with no letters or digits is still its own room type", () => {
+    const groups = groupByRoomType([offer("***", "a", []), offer("Suite", "b", []), offer("***", "c", []), offer("---", "d", [])]);
     expect(groups.map((g) => [g.name, g.offers.length])).toEqual([
-      ["Room", 2],
+      ["***", 2],
       ["Suite", 1],
-      ["The", 1],
+      ["---", 1],
     ]);
   });
 });

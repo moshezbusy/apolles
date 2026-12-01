@@ -32,18 +32,20 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 // search of several rooms cannot go into a quote (plan 10): the row says so instead.
 function RateActions({
   offer,
+  row,
   snapshotId,
   quotes,
   quoteId,
   severalRooms,
 }: {
   offer: Offer;
+  row: number; // the rate's place in the table: its form's id (never built from supplier ids)
   snapshotId: string;
   quotes: QuoteChoice[];
   quoteId: string | null;
   severalRooms: boolean;
 }) {
-  const formId = `book-${offer.roomId}-${offer.rateId}`.replace(/[^A-Za-z0-9_-]/g, "_");
+  const formId = `book-rate-${row}`;
   return (
     <>
       <form id={formId} method="get" action="/book/new" className="flex items-center gap-2">
@@ -51,9 +53,8 @@ function RateActions({
         <input type="hidden" name="p" value={offer.propertyId} />
         {/* The room and the rate together: a rate id alone can repeat across rooms. */}
         <input type="hidden" name="r" value={offerRef(offer)} />
-        {offer.bedGroups.length === 1 ? (
-          <input type="hidden" name="b" value={offer.bedGroups[0]!.id} />
-        ) : (
+        {offer.bedGroups.length === 1 ? <input type="hidden" name="b" value={offer.bedGroups[0]!.id} /> : null}
+        {offer.bedGroups.length > 1 ? (
           <select name="b" aria-label="Bed type" defaultValue={offer.bedGroups[0]?.id} className={`${inputUnsized} w-auto min-w-0 max-w-[150px] text-base sm:text-xs`}>
             {offer.bedGroups.map((bed) => (
               <option key={bed.id} value={bed.id}>
@@ -61,7 +62,7 @@ function RateActions({
               </option>
             ))}
           </select>
-        )}
+        ) : null}
         <button type="submit" className={`${btnPrimary} whitespace-nowrap`}>
           Book room
         </button>
@@ -204,7 +205,7 @@ export default async function HotelPage({ params, searchParams }: { params: Para
             groups={groupByRoomType(sorted)}
             stay={stay}
             now={now}
-            renderActions={(offer) => <RateActions offer={offer} snapshotId={id} quotes={quotes} quoteId={quoteId} severalRooms={severalRooms} />}
+            renderActions={(offer, row) => <RateActions offer={offer} row={row} snapshotId={id} quotes={quotes} quoteId={quoteId} severalRooms={severalRooms} />}
           />
         ) : null}
       </section>

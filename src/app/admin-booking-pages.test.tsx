@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { resetTestDb } from "@/test/db";
@@ -30,6 +30,8 @@ describe("admin booking and supplier log pages", () => {
     });
     await db.supplierCallLog.create({ data: { id: "log1", supplier: "expedia", method: "POST", path: "/itineraries?token=[masked]", status: 500, durationMs: 1200, affiliateReferenceId: "APL-ADMIN001", requestBody: { email: "[masked]" } } });
   });
+
+  afterEach(() => vi.unstubAllEnvs());
 
   it("lists bookings with the needs-attention flag and the supplier itinerary; the detail shows the history", async () => {
     const { default: ListPage } = await import("./admin/bookings/page");
@@ -72,7 +74,6 @@ describe("admin booking and supplier log pages", () => {
     // While the fake supplier stands in for the main one (staging demo), the name says so.
     vi.stubEnv("SUPPLIER_MODE", "fake");
     expect(renderToStaticMarkup(await DetailPage({ params: Promise.resolve({ id: "bk1" }) }))).toMatch(/<dt[^>]*>Supplier<\/dt><dd[^>]*>Fake<\/dd>/);
-    vi.unstubAllEnvs();
   });
 
   it("the admin tools shown depend on the booking's status", async () => {

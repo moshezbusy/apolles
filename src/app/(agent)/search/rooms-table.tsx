@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { SupplierTag } from "@/components/SupplierTag";
 import { cellTop, cellWide, tbody, tr } from "@/components/ui";
-import { roomTypeKey } from "@/server/supplier/multi";
 import type { Offer } from "@/server/supplier/types";
 import { CancellationPolicy, PriceDetails } from "../_components/hotel-info";
 import { boardLabel, cancellationLabel } from "../_components/rate-text";
@@ -15,14 +14,25 @@ import { boardLabel, cancellationLabel } from "../_components/rate-text";
 export type RoomGroup = { key: string; name: string; beds: string[]; offers: Offer[] };
 
 // Rates of the same room type together, in the order the rates come (the page sorts them by
-// price, so a room type sits where its first rate does). Room types are matched the way the
-// two-supplier search matches them (roomTypeKey: case, accents, punctuation, word order and the
-// word "room" do not count), so one room offered by two suppliers is one group; it carries the
-// first rate's name. `beds`: every bed option of the group's rates, once each.
+// price, so a room type sits where its first rate does). A room type is a room NAME: only case,
+// accents, punctuation and spaces do not count. (The two-supplier merge matches names more
+// loosely, word order aside; on screen that could put "1 King and 2 Twin" and "2 King and 1 Twin"
+// under one header, so the screen groups only what reads the same.) The group carries the first
+// rate's name. `beds`: every bed option of the group's rates, once each.
+function roomNameKey(name: string): string {
+  const key = name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  return key || name.trim();
+}
+
 export function groupByRoomType(offers: Offer[]): RoomGroup[] {
   const groups = new Map<string, RoomGroup>();
   for (const offer of offers) {
-    const key = roomTypeKey(offer.roomName) || offer.roomName.trim().toLowerCase();
+    const key = roomNameKey(offer.roomName);
     let group = groups.get(key);
     if (!group) {
       group = { key, name: offer.roomName, beds: [], offers: [] };
@@ -70,16 +80,21 @@ function CancellationCell({ offer, now }: { offer: Offer; now: Date }) {
   );
 }
 
+// `bed`: the rate's own bed, said on the row when its room type has more than one bed option and
+// this rate comes with just one of them (the header then names every option, so the row must say
+// which one "Book" and "Add to quote" send).
 function RateRow({
   offer,
   stay,
   now,
+  bed,
   supplierName,
   actions,
 }: {
   offer: Offer;
   stay: string;
   now: Date;
+  bed: string | null;
   supplierName: string | null;
   actions: ReactNode;
 }) {
@@ -91,6 +106,11 @@ function RateRow({
         <p className="text-[13.5px] font-bold text-ink">{board}</p>
         {/* What the supplier named (plan 8f), when it says more than the board does. */}
         {named !== "" && named.toLowerCase() !== board.toLowerCase() ? <p className="mt-0.5 text-xs text-muted">{named}</p> : null}
+        {bed ? (
+          <p data-rate-bed className="mt-0.5 text-xs text-[#37413d]">
+            {bed}
+          </p>
+        ) : null}
       </td>
       <td data-label="Cancellation" className={cellTop}>
         <CancellationCell offer={offer} now={now} />
@@ -105,7 +125,8 @@ function RateRow({
       ) : null}
       {actions ? (
         <td data-label="" className={`${cellTop} ${cellWide}`}>
-          <div className="flex flex-wrap items-start gap-2 md:justify-end">{actions}</div>
+          {/* `relative`: the "Add to quote" menu hangs from this box's right edge. */}
+          <div className="relative flex flex-wrap items-start gap-2 md:justify-end">{actions}</div>
         </td>
       ) : null}
     </tr>
@@ -115,7 +136,8 @@ function RateRow({
 const headCell = "px-4 py-3 font-semibold";
 
 // `renderActions`: the buttons of a rate (the agent's "Book room" and "Add to quote"); without
-// it there is no actions column. `supplierOf`: given only by the admin's read-only view
+// it there is no actions column. It gets the rate's place in the table (0, 1, 2, ...), for an id
+// that no other row has (supplier ids joined together could run into each other). `supplierOf`: given only by the admin's read-only view
 // (requireAdmin), it adds the "Supplier" column; an agent page never passes it.
 // The card has no overflow clipping, so the "Add to quote" menu of a row is never cut off.
 export function RoomsTable({
@@ -129,9 +151,11 @@ export function RoomsTable({
   stay: string;
   now: Date;
   supplierOf?: (offer: Offer) => string;
-  renderActions?: (offer: Offer) => ReactNode;
+  renderActions?: (offer: Offer, row: number) => ReactNode;
 }) {
   const columns = 3 + (supplierOf ? 1 : 0) + (renderActions ? 1 : 0);
+  // Each rate's place in the whole table, counted across the room types.
+  const firstRow = groups.map((_, i) => groups.slice(0, i).reduce((n, g) => n + g.offers.length, 0));
   return (
     <div className="mt-3 rounded-[18px] border border-line bg-white shadow-[0_14px_36px_rgba(19,47,39,0.08)]">
       <table className="w-full text-left text-sm max-md:block">
@@ -148,10 +172,10 @@ export function RoomsTable({
             ) : null}
           </tr>
         </thead>
-        {groups.map((group) => (
-          <tbody key={group.key} className={`${tbody} border-t border-line first:border-t-0`}>
-            <tr className="bg-cream max-md:block">
-              <th scope="rowgroup" colSpan={columns} className="px-4 py-2.5 text-left font-normal max-md:block max-md:first:rounded-t-[17px]">
+        {groups.map((group, g) => (
+          <tbody key={group.key} className={`${tbody} group border-t border-line max-md:first-of-type:border-t-0`}>
+            <tr className="max-md:block">
+              <th scope="rowgroup" colSpan={columns} className="bg-cream px-4 py-2.5 text-left font-normal max-md:block max-md:group-first-of-type:rounded-t-[17px]">
                 <span className="block text-[15px] font-bold text-ink">{group.name}</span>
                 <span className="block text-xs text-[#37413d]">
                   {group.beds.length > 0 ? `${group.beds.join(" or ")}. ` : ""}
@@ -159,8 +183,16 @@ export function RoomsTable({
                 </span>
               </th>
             </tr>
-            {group.offers.map((offer) => (
-              <RateRow key={`${offer.roomId}-${offer.rateId}`} offer={offer} stay={stay} now={now} supplierName={supplierOf ? supplierOf(offer) : null} actions={renderActions ? renderActions(offer) : null} />
+            {group.offers.map((offer, i) => (
+              <RateRow
+                key={(firstRow[g] ?? 0) + i}
+                offer={offer}
+                stay={stay}
+                now={now}
+                bed={group.beds.length > 1 && offer.bedGroups.length === 1 ? (offer.bedGroups[0]?.description ?? null) : null}
+                supplierName={supplierOf ? supplierOf(offer) : null}
+                actions={renderActions ? renderActions(offer, (firstRow[g] ?? 0) + i) : null}
+              />
             ))}
           </tbody>
         ))}

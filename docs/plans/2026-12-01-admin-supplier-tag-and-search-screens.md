@@ -148,9 +148,11 @@ name itself comes from one server-only function.
 - `ResultCard({ hotel, href, stay, now, supplierName?, children? })`: `children` are the
   actions; with none and no `hotel.best` the agent page passes "View rooms".
 - `AddToQuote` (same props as today): a `details[data-menu="nav"]` whose summary is the one
-  "Add to quote" button; inside, one submit button per quote (`name="quoteId"`, the quote's id)
-  and "New quote" (`value="new"`), all with `form={formId}` and the action. The quote the agent
-  came from, or just added to, is first and marked.
+  "Add to quote" button; inside, one button per quote (`data-quote-id`) and "New quote". A choice
+  sends the rate's own form with that quote (`withQuote` in `quotes/quote-choice.ts`). The quote
+  the agent came from, or just added to, is first and marked "Current".
+  (As built: a submit button cannot carry the quote, because React takes over the `name` of a
+  button whose `formAction` is a function, so the choice is sent from the browser's script.)
 
 - [ ] Tests first, in "results page (screen 08)":
   - stars sit in the hotel's `<h3>`;
@@ -171,15 +173,19 @@ name itself comes from one server-only function.
 `src/app/(agent)/search/[id]/hotels/[propertyId]/page.tsx`, `src/app/search-pages.test.tsx`.
 
 **Produces:**
-- `groupByRoomType(offers: Offer[], desc: boolean): { key: string; name: string; beds: string[]; offers: Offer[] }[]`:
-  the key is `roomTypeKey(roomName)`; groups in the order of their first offer (the offers come
-  sorted by price); `beds` is every bed description of the group, once each.
+- `groupByRoomType(offers: Offer[]): { key: string; name: string; beds: string[]; offers: Offer[] }[]`:
+  a room type is a room name (case, accents, punctuation and spaces aside); groups in the order
+  of their first offer (the offers come sorted by price); `beds` is every bed description of the
+  group, once each. (As built after review: the looser `roomTypeKey` of the supplier merge is not
+  used here, because it would put "1 King and 2 Twin" and "2 King and 1 Twin" under one header.)
 - `RoomsTable({ groups, stay, now, supplierOf?, renderActions? })`: one `<tbody>` per room type
   with a header row (`<th scope="rowgroup">`: name, beds joined with " or ", "Bed type is a request
   and not guaranteed."), then one row per rate: Board | Cancellation | Price | actions. With
   `supplierOf` a "Supplier" column is added; with no `renderActions` there is no actions column.
 - The agent page's actions for a rate: a bed `<select name="b">` only when the rate has more than
-  one bed type, "Book room", and `AddToQuote`.
+  one bed type, "Book room", and `AddToQuote`. A rate with one bed type in a room type that has
+  several says its own bed on its row. Each rate's form id is its place in the table
+  (`book-rate-N`), never built from supplier ids.
 
 - [ ] Tests first, in "hotel page (screen 09)":
   - a "Board" column header, and "Room only" and "Breakfast" in rows;
@@ -193,7 +199,7 @@ name itself comes from one server-only function.
 
 ### Task 5: the admin's read-only view of a search
 
-**Files:** create `src/server/admin/searches.ts`, `src/server/admin/searches.test.ts`,
+**Files:** create `src/server/admin/searches.ts` (tested in `src/app/admin-search-pages.test.tsx`),
 `src/app/admin/searches/layout.tsx`, `page.tsx`, `[id]/page.tsx`,
 `[id]/hotels/[propertyId]/page.tsx`, `src/app/admin-search-pages.test.tsx`; modify
 `src/server/search/search.ts`, `src/components/AdminHeader.tsx`.
@@ -233,7 +239,20 @@ name itself comes from one server-only function.
 - [ ] `pnpm typecheck && pnpm lint && pnpm test && pnpm build`, then code review,
   `differential-review` and the security review (this touches authorization), then the PR.
 
+## After review (2026-12-01)
+
+Two reviews (code, and security) found nothing serious. Fixed from them: the menu no longer runs
+off a phone screen; two rows that added to two quotes no longer fight over the page address; each
+form has its own id; a row says its own bed when its room type has several; a meal the board
+names do not cover (dinner, lunch) is shown in the supplier's words, not as "Room only"; the
+"Total for ..." line is back on a phone; `boardKey` and `roomTypeKey` moved to
+`src/lib/room-match.ts` (no change in what they do); and `src/app/supplier-name-guard.test.ts`
+reads the source so that only admin pages can ask for the supplier's name.
+
 ## Not verified by this plan
+
+- The browser tests in `e2e/` are not run by CI and were already out of date on `main` (they
+  click a "View rooms" link the results page has not had for a while). They were not run.
 
 - Whether Expedia's site review looks at admin screens (GR1, above).
 - Hotelbeds rates on a developer machine: they exist only on staging, so the "after" pictures
