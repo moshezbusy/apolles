@@ -1,4 +1,5 @@
 import { freeCancelDeadline } from "@/lib/cancellation";
+import { boardKey, roomTypeKey } from "@/lib/room-match";
 import type { AvailabilityQuery, Offer, PriceCheckRef, PriceCheckResult, PropertyOffers, SupplierAdapter, SupplierContext } from "./types";
 
 // More than one supplier in one search (owner decision 2026-11-23: Expedia plus Hotelbeds). The
@@ -13,28 +14,10 @@ import type { AvailabilityQuery, Offer, PriceCheckRef, PriceCheckResult, Propert
 // - The extra supplier never fails the search: if it fails or times out, the main supplier's
 //   offers are shown alone. A failure of the main supplier fails the search, as before.
 // Which supplier an offer came from stays on the offer (Offer.supplier), on the server only.
+// The two matching rules live in src/lib/room-match.ts (the search screens use them too).
 
-const STOP_WORDS = new Set(["room", "rooms", "the", "a", "an", "with", "and", "of"]);
+export { boardKey, roomTypeKey };
 
-export function roomTypeKey(name: string): string {
-  const words = name
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .split(" ")
-    .filter((word) => word !== "" && !STOP_WORDS.has(word));
-  return [...new Set(words)].sort().join(" ");
-}
-
-export function boardKey(amenities: string[]): string {
-  const text = amenities.join(" ").toLowerCase();
-  if (text.includes("all inclusive") || text.includes("all-inclusive")) return "AI";
-  if (text.includes("full board")) return "FB";
-  if (text.includes("half board")) return "HB";
-  if (text.includes("breakfast")) return "BB";
-  return "RO";
-}
 
 export function mergeKey(offer: Offer): string {
   return `${roomTypeKey(offer.roomName)}|${boardKey(offer.amenities)}|${freeCancelDeadline(offer) !== null ? "free" : "charged"}`;

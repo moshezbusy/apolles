@@ -6,6 +6,8 @@ import { formatUsd } from "@/lib/money";
 import { agencyOptions, dayStart, listAllBookings } from "@/server/admin/bookings";
 import { requireAdmin } from "@/server/auth/guards";
 import { STATUS_LABEL } from "@/server/booking/list";
+import { SupplierTag } from "@/components/SupplierTag";
+import { supplierLabel } from "@/server/supplier/label";
 
 export const metadata: Metadata = { title: "Bookings · Admin · Apolles", robots: { index: false, follow: false } };
 
@@ -37,6 +39,7 @@ function BookingsTable({ rows, caption }: { rows: Row[]; caption: string }) {
             <th className={th}>Booked (UTC)</th>
             <th className={th}>Total</th>
             <th className={th}>Status</th>
+            <th className={th}>Supplier</th>
             <th className={th}>Supplier itinerary</th>
           </tr>
         </thead>
@@ -59,6 +62,9 @@ function BookingsTable({ rows, caption }: { rows: Row[]; caption: string }) {
                 {STATUS_LABEL[r.status]}
                 {r.needsAttention ? <span className="ml-2 rounded-full bg-[#fbecea] px-2 py-0.5 text-[11px] font-bold text-[#9b3b2e]">Needs attention</span> : null}
               </td>
+              <td data-label="Supplier" className={td}>
+                <SupplierTag name={supplierLabel(r.supplier)} />
+              </td>
               <td data-label="Supplier itinerary" className={`${td} font-mono text-xs`}>{r.supplierItineraryId ?? ""}</td>
             </tr>
           ))}
@@ -72,6 +78,7 @@ function BookingsTable({ rows, caption }: { rows: Row[]; caption: string }) {
 // "Needs attention": bookings an admin must check with the supplier (the automatic check gave up,
 // the supplier's rooms do not match ours, only some rooms were cancelled, the hotel cancelled).
 // Filters: status (or needs attention only), agency, booking date range (UTC), and a search.
+// Each row names the booking's supplier (owner decision 2026-12-01: admin screens only).
 export default async function AdminBookingsPage({ searchParams }: { searchParams: SearchParams }) {
   await requireAdmin();
   const q = await searchParams;

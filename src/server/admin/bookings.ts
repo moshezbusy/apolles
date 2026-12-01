@@ -64,6 +64,7 @@ const LIST_SELECT = {
   checkout: true,
   totalMinor: true,
   supplierItineraryId: true,
+  supplier: true, // shown by name on the admin list only (owner decision 2026-12-01)
   needsAttention: true,
   createdAt: true,
   agency: { select: { name: true } },

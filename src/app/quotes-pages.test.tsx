@@ -157,8 +157,14 @@ it("the hotel page offers Add to quote with the agency's open quotes", async () 
     await HotelPage({ params: Promise.resolve({ id: snapshotId, propertyId: "p1" }), searchParams: Promise.resolve({ quote: mine.id }) }),
   );
   expect(html).toContain("Add to quote");
-  expect(html.match(/<option value="([a-z0-9]+)" selected="">/)?.[1]).toBe(mine.id);
-  expect(html.match(/<option value="c[a-z0-9]+"/g)?.length).toBe(1);
+  // One "Add to quote" menu for each rate (owner decision 2026-12-01): the quote the agent came
+  // from is first and marked, then "New quote"; never another agency's quote.
+  const offered = [...html.matchAll(/data-quote-id="([a-z0-9]+)"/g)].map((m) => m[1]);
+  expect(offered.length).toBeGreaterThan(0);
+  expect(offered[0]).toBe(mine.id);
+  expect([...new Set(offered)]).toEqual([mine.id, "new"]);
+  expect(html).toContain(">Current<");
+  expect(html).not.toContain("<option value=\"c");
 });
 
 describe("booking from a quote (plan 5d)", () => {

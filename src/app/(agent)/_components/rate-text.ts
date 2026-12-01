@@ -1,5 +1,6 @@
 import { type CancellationKind, cancellationSummary } from "@/lib/cancellation";
 import { formatMinor, type Money } from "@/lib/supplier-money";
+import { boardKey } from "@/lib/room-match";
 import type { CancelPenalty, DueAtProperty, Offer, PriceLineKind } from "@/server/supplier/types";
 
 // Wording for the hotel page (screen 09). Amounts are shown exactly as the supplier gave them.
@@ -18,6 +19,24 @@ export const DUE_LABEL: Record<DueAtProperty["kind"], string> = {
   resort_fee: "Resort fee",
   mandatory_tax: "Mandatory tax",
 };
+
+// The board (meal plan) of a rate in a few words, for the board line and column of screens 08 and
+// 09 (owner decision 2026-12-01): read from what the rate includes, by the same rule that matches
+// boards across suppliers (boardKey). A rate that names no meal at all is "Room only" there, so
+// the column always says something. A meal the rule has no name for (dinner, lunch, "all meals")
+// is shown in the supplier's own words, never as "Room only". Other screens still list what the
+// supplier named (RateIncludes).
+const BOARD_LABEL: Record<string, string> = {
+  AI: "All inclusive",
+  FB: "Full board",
+  HB: "Half board",
+  BB: "Breakfast",
+};
+const MEAL_WORDS = /\b(meals?|dinner|lunch|brunch|supper|board)\b/i;
+
+export function boardLabel(amenities: readonly string[]): string {
+  return BOARD_LABEL[boardKey([...amenities])] ?? amenities.find((named) => MEAL_WORDS.test(named)) ?? "Room only";
+}
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

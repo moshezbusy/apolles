@@ -8,6 +8,7 @@ import { getBookingForAdmin } from "@/server/admin/bookings";
 import { requireAdmin } from "@/server/auth/guards";
 import { STATUS_LABEL } from "@/server/booking/list";
 import { adminCancelQuote } from "@/server/booking/service";
+import { supplierLabel } from "@/server/supplier/label";
 import { CancelForAgentForm, CheckNowForm, RefundForm, ReleaseHoldForm, ResolveForm } from "./booking-actions";
 
 export const metadata: Metadata = { title: "Booking · Admin · Apolles", robots: { index: false, follow: false } };
@@ -37,6 +38,7 @@ export default async function AdminBookingPage({ params }: { params: Params }) {
     ["Stay", `${b.checkin} to ${b.checkout} · ${b.adults} adults${b.childAges.length ? ` · children ${b.childAges.join(", ")}` : ""}`],
     ["Lead guest", `${b.leadGivenName} ${b.leadFamilyName} · ${b.leadEmail} · ${b.leadPhone}`],
     ["Total (as booked)", formatUsd(b.chargedMinor ?? b.totalMinor)],
+    ["Supplier", supplierLabel(b.supplier)], // admin screens only (owner decision 2026-12-01)
     ["Supplier itinerary", b.supplierItineraryId ?? "—"],
     ["Hotel confirmation", severalRooms ? "One for each room, under Rooms" : (oneRoomConfirmation(b, b.rooms) ?? "—")],
     ["Cancellation charge / refund", b.refundMinor !== null ? `${formatUsd(b.cancelChargeMinor ?? 0)} / ${formatUsd(b.refundMinor)}` : "—"],

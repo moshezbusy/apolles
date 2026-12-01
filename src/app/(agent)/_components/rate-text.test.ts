@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Offer } from "@/server/supplier/types";
-import { cancellationLabel, penaltyText, propertyTime } from "./rate-text";
+import { boardLabel, cancellationLabel, penaltyText, propertyTime } from "./rate-text";
 
 const base: Offer = {
   propertyId: "1",
@@ -17,6 +17,22 @@ const base: Offer = {
 };
 
 describe("rate wording", () => {
+  it("names the board of a rate from what it includes; nothing about meals is Room only (screens 08 and 09)", () => {
+    expect(boardLabel([])).toBe("Room only");
+    expect(boardLabel(["Free WiFi", "Free parking"])).toBe("Room only");
+    expect(boardLabel(["Breakfast buffet", "Free WiFi"])).toBe("Breakfast");
+    expect(boardLabel(["All inclusive"])).toBe("All inclusive");
+    expect(boardLabel(["Half board"])).toBe("Half board");
+    expect(boardLabel(["Full board"])).toBe("Full board");
+  });
+
+  it("a meal the board names do not cover is shown in the supplier's own words, never as Room only", () => {
+    expect(boardLabel(["Free WiFi", "Dinner included"])).toBe("Dinner included");
+    expect(boardLabel(["All meals"])).toBe("All meals");
+    expect(boardLabel(["Lunch"])).toBe("Lunch");
+    expect(boardLabel(["Dashboard access"])).toBe("Room only"); // "board" inside another word is not a meal
+  });
+
   it("shows the property's local time as given, never converted", () => {
     expect(propertyTime("2027-04-07T00:00:00.000+02:00")).toBe("Apr 7, 2027, 00:00 (UTC+02:00)");
     expect(propertyTime("2027-12-31T23:59:00-05:00")).toBe("Dec 31, 2027, 23:59 (UTC-05:00)");

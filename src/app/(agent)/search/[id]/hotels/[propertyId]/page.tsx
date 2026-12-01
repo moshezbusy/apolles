@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
-import { RateIncludes } from "@/components/RateIncludes";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { alertError, alertInfo, btnPrimary, btnSecondary, card, cellTop, cellWide, link, sectionTitle, tbody, tr } from "@/components/ui";
+import { alertError, alertInfo, btnPrimary, btnSecondary, card, inputUnsized, link, sectionTitle } from "@/components/ui";
 import { freeCancellation } from "@/lib/cancellation";
 import { requireAgent } from "@/server/auth/guards";
 import { SearchRateLimited } from "@/server/search/errors";
 import { getHotelOffers, offerRef, searchSummary } from "@/server/search/search";
 import type { Offer } from "@/server/supplier/types";
 import { HotelPhoto, Stars, shortDate, stayText } from "../../../parts";
-import { CancellationPolicy, Policies, PriceDetails, SupplierText } from "../../../../_components/hotel-info";
-import { cancellationLabel } from "../../../../_components/rate-text";
+import { RoomsTable, groupByRoomType } from "../../../rooms-table";
+import { Policies, SupplierText } from "../../../../_components/hotel-info";
 import { SubmitButton } from "../../../../_components/submit-button";
 import { addToQuoteAction } from "../../../../quotes/actions";
 import { AddToQuote } from "../../../../quotes/add-to-quote";
@@ -26,87 +25,57 @@ export const metadata: Metadata = { title: "Hotel | Apolles", robots: { index: f
 type Params = Promise<{ id: string; propertyId: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-// "Book room" opens guest details (screen 10) with the rate and the chosen bed type only; the
-// price and the price-check token stay on the server. The bed choice sits in another cell, so
-// its radios belong to the row's form through the `form` attribute. A search of several rooms
-// cannot go into a quote (plan 10): the row says so instead of "Add to quote".
-function RateRow({
+// The buttons of one rate: "Book room" opens guest details (screen 10) with the rate and the
+// chosen bed type only; the price and the price-check token stay on the server. A rate with more
+// than one bed type has the choice next to its buttons (the room's bed options are named once, in
+// the room's header). "Add to quote" is one button with a menu (owner decision 2026-12-01). A
+// search of several rooms cannot go into a quote (plan 10): the row says so instead.
+function RateActions({
   offer,
-  stay,
+  row,
   snapshotId,
   quotes,
   quoteId,
   severalRooms,
-  now,
 }: {
   offer: Offer;
-  stay: string;
+  row: number; // the rate's place in the table: its form's id (never built from supplier ids)
   snapshotId: string;
   quotes: QuoteChoice[];
   quoteId: string | null;
   severalRooms: boolean;
-  now: Date;
 }) {
-  const cancel = cancellationLabel(offer, now);
-  const formId = `book-${offer.roomId}-${offer.rateId}`.replace(/[^A-Za-z0-9_-]/g, "_");
+  const formId = `book-rate-${row}`;
   return (
-    <tr className={`${tr} align-top`}>
-      <td data-label="" className={cellTop}>
-        <p className="text-[15px] font-bold text-ink">{offer.roomName}</p>
+    <>
+      <form id={formId} method="get" action="/book/new" className="flex items-center gap-2">
+        <input type="hidden" name="s" value={snapshotId} />
+        <input type="hidden" name="p" value={offer.propertyId} />
+        {/* The room and the rate together: a rate id alone can repeat across rooms. */}
+        <input type="hidden" name="r" value={offerRef(offer)} />
+        {offer.bedGroups.length === 1 ? <input type="hidden" name="b" value={offer.bedGroups[0]!.id} /> : null}
         {offer.bedGroups.length > 1 ? (
-          <fieldset className="mt-2">
-            <legend className="text-xs font-semibold text-[#37413d]">Bed type</legend>
-            {offer.bedGroups.map((bed, i) => (
-              <label key={bed.id} className="mt-1 flex items-center gap-2 text-[13px] text-ink">
-                <input type="radio" form={formId} name="b" value={bed.id} defaultChecked={i === 0} />
+          <select name="b" aria-label="Bed type" defaultValue={offer.bedGroups[0]?.id} className={`${inputUnsized} w-auto min-w-0 max-w-[150px] text-base sm:text-xs`}>
+            {offer.bedGroups.map((bed) => (
+              <option key={bed.id} value={bed.id}>
                 {bed.description}
-              </label>
+              </option>
             ))}
-          </fieldset>
-        ) : (
-          <p className="mt-1 text-[13px] text-[#37413d]">{offer.bedGroups[0]?.description}</p>
-        )}
-        <p className="mt-1.5 text-xs text-muted">Bed type is a request and not guaranteed.</p>
-        <RateIncludes amenities={offer.amenities} className="mt-1.5 text-[13px] text-[#37413d]" />
-      </td>
-      <td data-label="Cancellation" className={cellTop}>
-        <p className={`text-[13.5px] font-bold ${cancel.refundable ? "text-[#2f7d4a]" : "text-[#9b3b2e]"}`}>{cancel.text}</p>
-        <details className="mt-1.5">
-          <summary className="cursor-pointer text-xs font-semibold text-brand">Cancellation policy</summary>
-          <div className="mt-1.5">
-            <CancellationPolicy
-              refundable={offer.refundable}
-              penalties={offer.cancelPenalties}
-              nonrefundableDateRanges={offer.nonrefundableDateRanges}
-              total={offer.price.total}
-              nights={offer.price.nights}
-            />
-          </div>
-        </details>
-      </td>
-      <td data-label="Price" className={cellTop}>
-        <PriceDetails price={offer.price} stay={stay} />
-      </td>
-      <td data-label="" className={`${cellTop} ${cellWide}`}>
-        <form id={formId} method="get" action="/book/new">
-          <input type="hidden" name="s" value={snapshotId} />
-          <input type="hidden" name="p" value={offer.propertyId} />
-          {/* The room and the rate together: a rate id alone can repeat across rooms. */}
-          <input type="hidden" name="r" value={offerRef(offer)} />
-          {offer.bedGroups.length === 1 ? <input type="hidden" name="b" value={offer.bedGroups[0]!.id} /> : null}
-          <button type="submit" className={`${btnPrimary} w-full`}>
-            Book room
-          </button>
-        </form>
-        {severalRooms ? <p className="mt-2 text-xs text-muted">{QUOTES_ONE_ROOM}</p> : <AddToQuote formId={formId} quotes={quotes} defaultQuoteId={quoteId} action={addToQuoteAction} />}
-      </td>
-    </tr>
+          </select>
+        ) : null}
+        <button type="submit" className={`${btnPrimary} whitespace-nowrap`}>
+          Book room
+        </button>
+      </form>
+      {severalRooms ? <p className="basis-full text-xs text-muted md:text-right">{QUOTES_ONE_ROOM}</p> : <AddToQuote formId={formId} quotes={quotes} defaultQuoteId={quoteId} action={addToQuoteAction} />}
+    </>
   );
 }
 
 // Screen 09: one hotel of a search, with every rate the supplier returned and what Expedia
-// requires on this page (AP1, AP2, AP3, BP3, BP4, BP5). The rates come from the search's
-// stored snapshot, scoped to the agency; the price is checked again before booking (plan 3).
+// requires on this page (AP1, AP2, AP3, BP3, BP4, BP5), grouped by room type (rooms-table.tsx).
+// The rates come from the search's stored snapshot, scoped to the agency; the price is checked
+// again before booking (plan 3). Which supplier a rate is from is never shown here.
 export default async function HotelPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { agencyId, userId } = await requireAgent();
   const { id, propertyId } = await params;
@@ -231,25 +200,14 @@ export default async function HotelPage({ params, searchParams }: { params: Para
           ) : null}
         </form>
         {sorted.length === 0 ? <p className="mt-3 text-sm text-muted">No room matches these filters. Clear the filters to see all rooms.</p> : null}
-        <div className="mt-3 overflow-x-auto rounded-[18px] border border-line bg-white shadow-[0_14px_36px_rgba(19,47,39,0.08)]">
-          <table className="w-full text-left text-sm max-md:block md:min-w-[820px]">
-            <thead className="bg-brand text-paper max-md:hidden">
-              <tr>
-                <th className="px-4 py-3 font-semibold">Room</th>
-                <th className="px-4 py-3 font-semibold">Cancellation</th>
-                <th className="px-4 py-3 font-semibold">Price · {stay}</th>
-                <th className="px-4 py-3">
-                  <span className="sr-only">Book</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className={tbody}>
-              {sorted.map((offer) => (
-                <RateRow key={`${offer.roomId}-${offer.rateId}`} offer={offer} stay={stay} snapshotId={id} quotes={quotes} quoteId={quoteId} severalRooms={severalRooms} now={now} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {sorted.length > 0 ? (
+          <RoomsTable
+            groups={groupByRoomType(sorted)}
+            stay={stay}
+            now={now}
+            renderActions={(offer, row) => <RateActions offer={offer} row={row} snapshotId={id} quotes={quotes} quoteId={quoteId} severalRooms={severalRooms} />}
+          />
+        ) : null}
       </section>
 
       {content ? (
