@@ -396,8 +396,7 @@ describe("results page (screen 08)", () => {
     expect(card).not.toContain('<select name="quoteId"');
     expect(card).not.toContain('aria-label="Quote"');
     expect(card).toMatch(/<summary[^>]*>Add to quote/);
-    expect(card).toMatch(new RegExp(`<button[^>]*data-quote-id="${quote.id}"[^>]*>`));
-    expect(card).toMatch(/<button[^>]*data-quote-id="new"[^>]*>/);
+    expect([...card.matchAll(/<button[^>]*data-quote-id="([a-z0-9]+)"[^>]*>/g)].map((m) => m[1])).toEqual([quote.id, "new"]);
     expect(card).toContain("Paris Spring");
     expect(card).toContain("New quote");
   });
