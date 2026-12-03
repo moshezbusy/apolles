@@ -92,10 +92,11 @@ const storedQuery = z
     childAges: z.array(z.number().int()).optional(),
     countryCode: z.string(),
     propertyId: z.string().optional(),
+    nationality: z.string().regex(/^[A-Z]{2}$/).optional(), // absent on searches stored before 2026-12-03
   })
   .refine((q) => q.rooms !== undefined || (q.adults !== undefined && q.childAges !== undefined));
 export type StoredQuery = z.infer<typeof storedQuery>;
-type NewQuery = SearchInput & { countryCode: string; propertyId?: string };
+type NewQuery = SearchInput & { countryCode: string; nationality: string; propertyId?: string };
 
 export function roomsOfQuery(query: StoredQuery): Occupancy[] {
   return query.rooms ?? [{ adults: query.adults ?? 0, childAges: query.childAges ?? [] }];
@@ -103,7 +104,7 @@ export function roomsOfQuery(query: StoredQuery): Occupancy[] {
 
 // The stored search read back, with the totals over every room for the callers that count
 // guests (booking, quotes) as well as the rooms themselves.
-export type SnapshotQuery = { destinationId: string; checkin: string; checkout: string; countryCode: string; adults: number; childAges: number[] };
+export type SnapshotQuery = { destinationId: string; checkin: string; checkout: string; countryCode: string; nationality: string; adults: number; childAges: number[] };
 
 // What a stored search asked for, for the admin's list of searches (src/server/admin/searches.ts).
 export function readStoredSearch(raw: unknown): { destinationId: string; propertyId: string | null; checkin: string; checkout: string; rooms: Occupancy[] } | null {
@@ -117,9 +118,10 @@ function readQuery(raw: unknown): { query: SnapshotQuery; rooms: Occupancy[] } |
   const parsed = storedQuery.safeParse(raw);
   if (!parsed.success) return null;
   const { destinationId, checkin, checkout, countryCode } = parsed.data;
+  const nationality = parsed.data.nationality ?? countryCode;
   const rooms = roomsOfQuery(parsed.data);
   return {
-    query: { destinationId, checkin, checkout, countryCode, adults: rooms.reduce((n, r) => n + r.adults, 0), childAges: rooms.flatMap((r) => r.childAges) },
+    query: { destinationId, checkin, checkout, countryCode, nationality, adults: rooms.reduce((n, r) => n + r.adults, 0), childAges: rooms.flatMap((r) => r.childAges) },
     rooms,
   };
 }
@@ -219,7 +221,7 @@ async function rateLimit(who: { agencyId: string; userId: string }): Promise<voi
   await limitPerUser("search", who, SEARCH_RATE_LIMIT, SEARCH_AGENCY_CEILING, "Too many searches. Wait a minute and try again.");
 }
 
-type BatchSnapshot = { id: string; candidateIds: string[]; nextIndex: number; query: { checkin: string; checkout: string; countryCode: string }; rooms: Occupancy[] };
+type BatchSnapshot = { id: string; candidateIds: string[]; nextIndex: number; query: { checkin: string; checkout: string; countryCode: string; nationality: string }; rooms: Occupancy[] };
 
 // Asks Expedia for the next batch of a snapshot's candidates and stores the priced hotels.
 async function fetchBatch(snapshot: BatchSnapshot, supplierContext: SupplierContext, adapter: SupplierAdapter, now: Date): Promise<number> {
@@ -258,6 +260,7 @@ async function storeBatch(snapshot: BatchSnapshot, batch: string[], supplierCont
       checkout: snapshot.query.checkout,
       occupancies: snapshot.rooms,
       countryCode: snapshot.query.countryCode,
+      nationality: snapshot.query.nationality,
     },
     supplierContext,
   );
@@ -355,7 +358,7 @@ export async function startSearch(ctx: SearchContext, rawInput: unknown, deps: D
     ORDER BY p."rank" ASC NULLS LAST, p."id" ASC
     LIMIT ${MAX_CANDIDATES}`;
 
-  return createSnapshot(ctx, { ...input, countryCode: agency.country }, candidates.map((c) => c.id), now, deps);
+  return createSnapshot(ctx, { ...input, countryCode: agency.country, nationality: input.nationality ?? agency.country }, candidates.map((c) => c.id), now, deps);
 }
 
 // Plan 5d, "Book this room" on a quote: a search of the one hotel the quote names, for the quote's
@@ -364,7 +367,7 @@ export async function startSearch(ctx: SearchContext, rawInput: unknown, deps: D
 // of one hotel (the same hotel under the same destination). `priced`: the hotel has rooms.
 export async function searchOneHotel(
   ctx: SearchContext,
-  rawInput: { destinationId: string; propertyId: string; checkin: string; checkout: string; rooms: Occupancy[] },
+  rawInput: { destinationId: string; propertyId: string; checkin: string; checkout: string; rooms: Occupancy[]; nationality?: string },
   deps: Deps = {},
 ): Promise<{ snapshotId: string; priced: boolean }> {
   const now = deps.now ?? new Date();
@@ -381,7 +384,13 @@ export async function searchOneHotel(
   ]);
   if (!agency) throw new Error("searchOneHotel: agency not found");
   if (!property) throw new SearchInputInvalid(HOTEL_GONE);
-  const { snapshotId } = await createSnapshot(ctx, { ...parsed.data, countryCode: agency.country, propertyId: property.id }, [property.id], now, deps);
+  const { snapshotId } = await createSnapshot(
+    ctx,
+    { ...parsed.data, countryCode: agency.country, nationality: parsed.data.nationality ?? agency.country, propertyId: property.id },
+    [property.id],
+    now,
+    deps,
+  );
   return { snapshotId, priced: (await db.searchHotel.count({ where: { snapshotId, propertyId: property.id } })) > 0 };
 }
 
@@ -409,7 +418,7 @@ export async function startHotelSearch(
   }
   const destinationId = await hotelDestination(propertyId);
   if (!destinationId) throw new SearchInputInvalid(HOTEL_GONE);
-  const input = rest as { checkin: string; checkout: string; rooms: Occupancy[] };
+  const input = rest as { checkin: string; checkout: string; rooms: Occupancy[]; nationality?: string };
   return { ...(await searchOneHotel(ctx, { ...input, destinationId, propertyId }, deps)), propertyId };
 }
 
@@ -648,6 +657,7 @@ export type SearchSummary = {
   childAges: number[]; // over all rooms, in room order
   // A search of one hotel: the hotel, and its name as destinationLabel (null: a destination search).
   propertyId: string | null;
+  nationality: string; // the guests' nationality (the agency's country on older searches)
   expired: boolean;
 };
 
@@ -671,6 +681,7 @@ export async function searchSummary(agencyId: string, snapshotId: string, now: D
     adults: q.adults,
     childAges: q.childAges,
     propertyId,
+    nationality: q.nationality,
     expired: snapshot.expiresAt <= now,
   };
 }

@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { isCountryCode } from "@/lib/countries";
 import { redirect } from "next/navigation";
 import { requireAgent } from "@/server/auth/guards";
 import { SEVERAL_ROOMS_UNAVAILABLE, SearchInputInvalid, SearchRateLimited, SearchUnavailable } from "@/server/search/errors";
@@ -25,6 +26,8 @@ export async function startSearchAction(_previous: SearchFormState, formData: Fo
   const values = readSearchForm(formData);
   if (!values.destinationId && !values.propertyId) return { status: "error", message: "Choose a destination or a hotel from the list.", values };
   if (!childAgesComplete(values)) return { status: "error", message: "Choose the age of each child.", values };
+  // None chosen (an older page): the agency's country, on the server.
+  if (values.nationality !== "" && !isCountryCode(values.nationality)) return { status: "error", message: "Choose the guests' nationality from the list.", values };
   // Plan 10: several rooms only while multiRoomAllowed (the search service checks it again).
   if (values.rooms.length > 1 && !multiRoomAllowed()) return { status: "error", message: SEVERAL_ROOMS_UNAVAILABLE, values };
 
@@ -69,6 +72,7 @@ async function remember(who: { agencyId: string; userId: string }, snapshotId: s
       checkin: s.checkin,
       checkout: s.checkout,
       rooms: s.rooms,
+      nationality: s.nationality,
     });
   } catch (error) {
     console.error("recent search not saved", { error: error instanceof Error ? error.name : "Error" });
@@ -88,7 +92,7 @@ export async function searchAgainAction(formData: FormData): Promise<void> {
   const kept = keptParams(quoteId ? { quote: quoteId } : {});
   const summary = await searchSummary(agencyId, id);
   if (!summary) redirect("/search");
-  const stay = { checkin: summary.checkin, checkout: summary.checkout, rooms: summary.rooms };
+  const stay = { checkin: summary.checkin, checkout: summary.checkout, rooms: summary.rooms, nationality: summary.nationality };
   const supplierContext = supplierContextFrom(await headers());
 
   let snapshotId: string | null = null;

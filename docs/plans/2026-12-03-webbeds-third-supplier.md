@@ -80,8 +80,9 @@ Hotelbeds ... No other supplier"). `CLAUDE.md` is a guarded file: the owner upda
 ## What this asks of Apolles (beyond the adapter)
 
 - **Nationality and country of residence are mandatory** on every search and booking
-  (`passengerNationality`, `passengerCountryOfResidence`). Apolles has no nationality field
-  today (owner decision: Expedia takes only the agency's country). Needs an owner decision.
+  (`passengerNationality`, `passengerCountryOfResidence`). Decided 3 Dec: a "Guest nationality"
+  field in the search, by default the agency's country
+  (`docs/decisions/2026-12-03-guest-nationality.md`). Residence: the same value for now.
 - **`tariffNotes` must be shown** to the agent before booking (hotel and rate notes).
 - **Guest names:** 2 to 25 letters, no spaces or special characters; several first or last names
   are joined ("James Lee" -> "JamesLee").
@@ -102,7 +103,7 @@ Hotelbeds ... No other supplier"). `CLAUDE.md` is a guarded file: the owner upda
 
 1. Test credentials and test URL from WebBeds. (Asked 3 Dec.)
 2. Read the spec and answer the 13 questions in this file. (Done 3 Dec.)
-   Then: the owner decides on nationality; we ask WebBeds the questions above.
+   Then we ask WebBeds the questions above. (Nationality: decided and built 3 Dec.)
 3. The adapter in the supplier layer, test first, with recorded answers from their test system.
 4. The platform changes above, test first, through a PR.
 5. Certification with their integration team on the test system.

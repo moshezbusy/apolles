@@ -35,6 +35,7 @@ export function formValuesOf(s: SearchSummary): SearchFormValues {
     checkin: s.checkin,
     checkout: s.checkout,
     rooms: s.rooms.map((r) => ({ adults: String(r.adults), childAges: r.childAges.map(String) })),
+    nationality: s.nationality,
   };
 }
 

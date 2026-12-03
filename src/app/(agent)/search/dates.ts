@@ -28,7 +28,8 @@ export function localToday(minDate: string, maxDate: string, now: Date = new Dat
 }
 
 // A new search starts two weeks ahead, two nights, one room of two adults.
-export function defaultSearchValues(now: Date): SearchFormValues {
+// `nationality`: the guests' nationality to start with (the agency's country).
+export function defaultSearchValues(now: Date, nationality: string): SearchFormValues {
   return {
     destinationId: "",
     destinationLabel: "",
@@ -36,5 +37,6 @@ export function defaultSearchValues(now: Date): SearchFormValues {
     checkin: iso(new Date(now.getTime() + 14 * DAY_MS)),
     checkout: iso(new Date(now.getTime() + 16 * DAY_MS)),
     rooms: [{ adults: "2", childAges: [] }],
+    nationality,
   };
 }

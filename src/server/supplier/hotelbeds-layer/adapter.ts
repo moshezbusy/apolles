@@ -146,6 +146,14 @@ function opaqueId(prefix: string, value: string): string {
   return `${prefix}${createHash("sha256").update(value).digest("hex").slice(0, 24)}`;
 }
 
+// The guests' nationality for the layer: the search's own, else the agency's country; nothing
+// when neither is an ISO alpha-2 code.
+function nationalityOf(query: AvailabilityQuery): { nationality?: string } {
+  const iso = (value: string | undefined) => (value && /^[A-Z]{2}$/.test(value) ? value : undefined);
+  const nationality = iso(query.nationality) ?? iso(query.countryCode);
+  return nationality ? { nationality } : {};
+}
+
 export class HotelbedsLayer implements SupplierAdapter, BookingSupplier {
   private readonly links: HotelLinks;
   private readonly env: Env;
@@ -245,7 +253,9 @@ export class HotelbedsLayer implements SupplierAdapter, BookingSupplier {
         rooms: [{ adults: room!.adults, childrenAges: room!.childAges }],
         hotelIds: [...propertyOf.keys()],
         currency: USD,
-        ...(/^[A-Z]{2}$/.test(query.countryCode) ? { nationality: query.countryCode } : {}),
+        // The guests' nationality (Hotelbeds prices by source market); the agency's country
+        // when the search has none.
+        ...nationalityOf(query),
         suppliers: ["hotelbeds"],
       },
       timeoutMs: SEARCH_TIMEOUT_MS,

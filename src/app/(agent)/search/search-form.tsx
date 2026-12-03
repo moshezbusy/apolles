@@ -11,9 +11,12 @@ import type { SearchFormState, SearchFormValues } from "./form-state";
 // age (SP1). The dates are our own calendar (plan 9: DD/MM/YYYY, the system's look); they are
 // sent as ISO dates. Rooms (plan 10): one block per room, sent in room order as room_adults and
 // room_children ("9,4"); "+ Add a room" only when several rooms are allowed (multiRoomAllowed, from
-// the server page). Everything is checked again on the server.
+// the server page). The guests' nationality (owner decision 2026-12-03; mockups 07 and 08) starts
+// as the agency's country; the country names come from the server page (`countries`), so the
+// server and the browser always show the same names. Everything is checked again on the server.
 
 type Action = (previous: SearchFormState, formData: FormData) => Promise<SearchFormState>;
+type Country = { code: string; name: string };
 
 const ADULTS = [1, 2, 3, 4, 5, 6, 7, 8];
 const MAX_CHILDREN = 6;
@@ -27,17 +30,17 @@ export function SearchForm({
   values,
   minDate,
   maxDate,
-  compact = false,
   quoteId = null,
   multiRoomAllowed = false,
+  countries,
 }: {
   action: Action;
   values: SearchFormValues;
   minDate: string;
   maxDate: string;
-  compact?: boolean;
   quoteId?: string | null;
   multiRoomAllowed?: boolean;
+  countries: readonly Country[];
 }) {
   const [state, formAction, pending] = useActionState<SearchFormState, FormData>(action, null);
   const shown = state?.values ?? values;
@@ -56,7 +59,7 @@ export function SearchForm({
         </p>
       ) : null}
       {quoteId ? <input type="hidden" name="quote" value={quoteId} /> : null}
-      <Fields shown={shown} minDate={earliest} maxDate={maxDate} pending={pending} compact={compact} multiRoomAllowed={multiRoomAllowed} />
+      <Fields shown={shown} minDate={earliest} maxDate={maxDate} pending={pending} multiRoomAllowed={multiRoomAllowed} countries={countries} showNationality={quoteId === null} />
     </form>
   );
 }
@@ -87,15 +90,17 @@ function Fields({
   minDate,
   maxDate,
   pending,
-  compact,
   multiRoomAllowed,
+  countries,
+  showNationality,
 }: {
   shown: SearchFormValues;
   minDate: string;
   maxDate: string;
   pending: boolean;
-  compact: boolean;
   multiRoomAllowed: boolean;
+  countries: readonly Country[];
+  showNationality: boolean;
 }) {
   const [rooms, setRooms] = useState<Room[]>(() => startRooms(shown));
   const nextKey = useRef(MAX_ROOMS);
@@ -104,6 +109,7 @@ function Fields({
   const added = useRef(false);
   const done = useRef<HTMLButtonElement>(null);
   const guests = rooms.reduce((n, room) => n + room.adults + room.ages.length, 0);
+  const known = countries.some((country) => country.code === shown.nationality);
   const update = (index: number, change: (room: Room) => Room) => setRooms((current) => current.map((room, i) => (i === index ? change(room) : room)));
 
   // A room just added: scroll the room list to it (the panel itself keeps its place and size).
@@ -117,7 +123,7 @@ function Fields({
   }, [rooms.length]);
 
   return (
-    <div className={`grid items-end gap-3 ${compact ? "lg:grid-cols-[1.6fr_1fr_1fr_1fr_auto]" : "md:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr_auto]"}`}>
+    <div className={`grid items-end gap-3 md:grid-cols-2 ${showNationality ? "lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr_auto]" : "lg:grid-cols-[1.6fr_1fr_1fr_1fr_auto]"}`}>
       <div className={label}>
         <span>Destination or hotel</span>
         <DestinationPicker defaultId={shown.destinationId} defaultLabel={shown.destinationLabel} defaultPropertyId={shown.propertyId} />
@@ -181,6 +187,21 @@ function Fields({
           </div>
         </div>
       </details>
+      {/* Not when adding hotels to a quote: a quote does not keep a nationality, and "Book this
+          room" from it searches again with the agency's country, so the prices stay the same. */}
+      {showNationality ? (
+        <label className={`${label} min-w-0`}>
+          Guest nationality
+          <select name="nationality" defaultValue={known ? shown.nationality : ""} className={input}>
+            {known ? null : <option value="">Choose a country</option>}
+            {countries.map((country) => (
+              <option key={country.code} value={country.code}>
+                {country.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <button type="submit" disabled={pending} className={btnPrimary}>
         {pending ? "Searching…" : "Search"}
       </button>

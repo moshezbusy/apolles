@@ -18,6 +18,10 @@ export function forAgency(agencyId: string) {
           select: { name: true, bankReference: true },
         });
       },
+      // The agency's country (ISO alpha-2): the default guests' nationality in the search.
+      async country(): Promise<string | null> {
+        return (await db.agency.findUnique({ where: { id: agencyId }, select: { country: true } }))?.country ?? null;
+      },
     },
     ledger: {
       list(cursor?: string, take?: number) {
