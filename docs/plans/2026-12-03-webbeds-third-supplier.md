@@ -33,9 +33,9 @@ Hotelbeds ... No other supplier"). `CLAUDE.md` is a guarded file: the owner upda
   through the layer; the admin supplier tag says "WebBeds"; hotels get WebBeds rates only from
   links an admin approved (`SupplierHotelMap.supplier`, as for Hotelbeds); the merge keeps one
   price per room type, board and refundability (the cheapest).
-- **B2B only:** the B2B rates come with separate B2B credentials, so Apolles gets B2B credentials
-  only. The spec has no B2B flag on an offer (its `rateType` is DOTW / dynamic direct / dynamic
-  3rd party), so the separation is by credentials.
+- **B2B only:** the spec has no B2B flag on an offer (its `rateType` is DOTW / dynamic direct /
+  dynamic 3rd party), so the separation must come from the account: Apolles uses only credentials
+  that give B2B rates. To confirm with WebBeds how B2B is opened (separate credentials or not).
 
 ## Answers from the spec (DOTWconnect.com v4, July 2026, 231 pages; read 3 Dec 2026)
 
@@ -96,6 +96,7 @@ Hotelbeds ... No other supplier"). `CLAUDE.md` is a guarded file: the owner upda
 - Filter out minimum-stay rates on their side.
 - Does `totalMinimumSelling` apply to agents' quotes to their clients?
 - The IP address to whitelist (we send ours).
+- How B2B is opened: separate credentials for B2B, or the same account?
 
 ## Steps
 
