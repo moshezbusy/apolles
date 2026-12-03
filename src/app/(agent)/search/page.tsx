@@ -8,7 +8,7 @@ import { getQuote, listQuotes, quoteCode } from "@/server/quotes/quotes";
 import { recentSearches } from "@/server/search/recent";
 import { forAgency } from "@/server/scope";
 import { multiRoomAllowed } from "@/server/supplier";
-import { countryOptions } from "@/lib/countries";
+import { countryName, countryOptions } from "@/lib/countries";
 import { clearRecentAction, startSearchAction } from "./actions";
 import { SearchForm } from "./search-form";
 import { defaultSearchValues, searchDateRange } from "./dates";
@@ -122,6 +122,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                       <strong className="block text-ink">{r.destinationName}</strong>
                       <span className="text-muted">
                         {formatDmy(r.checkin)} to {formatDmy(r.checkout)} · {`${r.rooms.length > 1 ? `${r.rooms.length} rooms · ` : ""}${guestsText(r.adults, r.childAges.length, " · ")}`}
+                        {r.nationality && r.nationality !== agencyCountry ? ` · Guests from ${countryName(r.nationality)}` : null}
                       </span>
                     </span>
                     <Link href={`/search?again=${r.id}`} className={link}>

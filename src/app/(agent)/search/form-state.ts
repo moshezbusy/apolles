@@ -41,7 +41,7 @@ export function readSearchForm(formData: FormData): SearchFormValues {
     checkin: text(formData.get("checkin")),
     checkout: text(formData.get("checkout")),
     rooms,
-    nationality: text(formData.get("nationality")).slice(0, 2),
+    nationality: text(formData.get("nationality")),
   };
 }
 

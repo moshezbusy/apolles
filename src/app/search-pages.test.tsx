@@ -133,10 +133,34 @@ describe("search action and destinations (screen 07)", () => {
     expect(recent.nationality).toBe("US");
     const again = renderToStaticMarkup(await SearchPage({ searchParams: Promise.resolve({ again: recent.id }) }));
     expect(again).toContain('<option value="US" selected="">United States</option>');
+    // The recent line says whose search it was when it is not the agency's own country.
+    expect(again).toContain("Guests from United States");
     // The results page's search box keeps it too.
     const { default: ResultsPage } = await import("./(agent)/search/[id]/page");
     const results = renderToStaticMarkup(await ResultsPage({ params: Promise.resolve({ id: snapshot.id }), searchParams: Promise.resolve({}) }));
     expect(results).toContain('<option value="US" selected="">United States</option>');
+  });
+
+  it("adding hotels to a quote: no nationality field (a quote searches again with the agency's country)", async () => {
+    await db.user.create({ data: { id: "user-1", email: "a@t.local", name: "A", role: "AGENT", agencyId: "A" } });
+    const quote = await db.quote.create({ data: { agencyId: "A", createdById: "user-1", title: "Paris Spring" } });
+    signInAs("A");
+    const { default: SearchPage } = await import("./(agent)/search/page");
+    const html = renderToStaticMarkup(await SearchPage({ searchParams: Promise.resolve({ quote: quote.id }) }));
+    expect(html).toContain('name="room_adults"');
+    expect(html).not.toContain('name="nationality"');
+  });
+
+  it("a hotel chosen by name is searched for the chosen nationality; a post with none uses the agency's country", async () => {
+    signInAs("A");
+    const { startSearchAction } = await import("./(agent)/search/actions");
+    const byName = { propertyId: "11", destinationLabel: "Hotel 11", checkin: isoDaysFromNow(10), checkout: isoDaysFromNow(12), room_adults: "2", room_children: "", nationality: "DE" };
+    await expect(startSearchAction(null, form(byName))).rejects.toThrow(/NEXT_REDIRECT/);
+    expect((await db.searchSnapshot.findFirstOrThrow()).query).toMatchObject({ propertyId: "11", nationality: "DE" });
+    await db.searchSnapshot.deleteMany();
+    const older = { destinationId: "paris", destinationLabel: "Paris", checkin: isoDaysFromNow(10), checkout: isoDaysFromNow(12), room_adults: "2", room_children: "" };
+    await expect(startSearchAction(null, form(older))).rejects.toThrow(/NEXT_REDIRECT/);
+    expect((await db.searchSnapshot.findFirstOrThrow()).query).toMatchObject({ nationality: "IL" });
   });
 
   it("a nationality that is not a country gives a message and keeps what was typed", async () => {
@@ -145,6 +169,9 @@ describe("search action and destinations (screen 07)", () => {
     const fields = { destinationId: "paris", destinationLabel: "Paris", checkin: isoDaysFromNow(10), checkout: isoDaysFromNow(12), room_adults: "2", nationality: "XX" };
     const state = await startSearchAction(null, form(fields));
     expect(state).toMatchObject({ status: "error", message: "Choose the guests' nationality from the list.", values: { destinationLabel: "Paris" } });
+    // Never cut to fit: "USA" is refused, not read as "US".
+    const usa = await startSearchAction(null, form({ ...fields, nationality: "USA" }));
+    expect(usa?.message).toBe("Choose the guests' nationality from the list.");
     expect(await db.searchSnapshot.count()).toBe(0);
   });
 

@@ -59,7 +59,7 @@ export function SearchForm({
         </p>
       ) : null}
       {quoteId ? <input type="hidden" name="quote" value={quoteId} /> : null}
-      <Fields shown={shown} minDate={earliest} maxDate={maxDate} pending={pending} multiRoomAllowed={multiRoomAllowed} countries={countries} />
+      <Fields shown={shown} minDate={earliest} maxDate={maxDate} pending={pending} multiRoomAllowed={multiRoomAllowed} countries={countries} showNationality={quoteId === null} />
     </form>
   );
 }
@@ -92,6 +92,7 @@ function Fields({
   pending,
   multiRoomAllowed,
   countries,
+  showNationality,
 }: {
   shown: SearchFormValues;
   minDate: string;
@@ -99,6 +100,7 @@ function Fields({
   pending: boolean;
   multiRoomAllowed: boolean;
   countries: readonly Country[];
+  showNationality: boolean;
 }) {
   const [rooms, setRooms] = useState<Room[]>(() => startRooms(shown));
   const nextKey = useRef(MAX_ROOMS);
@@ -107,6 +109,7 @@ function Fields({
   const added = useRef(false);
   const done = useRef<HTMLButtonElement>(null);
   const guests = rooms.reduce((n, room) => n + room.adults + room.ages.length, 0);
+  const known = countries.some((country) => country.code === shown.nationality);
   const update = (index: number, change: (room: Room) => Room) => setRooms((current) => current.map((room, i) => (i === index ? change(room) : room)));
 
   // A room just added: scroll the room list to it (the panel itself keeps its place and size).
@@ -120,7 +123,7 @@ function Fields({
   }, [rooms.length]);
 
   return (
-    <div className="grid items-end gap-3 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr_auto]">
+    <div className={`grid items-end gap-3 md:grid-cols-2 ${showNationality ? "lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr_auto]" : "lg:grid-cols-[1.6fr_1fr_1fr_1fr_auto]"}`}>
       <div className={label}>
         <span>Destination or hotel</span>
         <DestinationPicker defaultId={shown.destinationId} defaultLabel={shown.destinationLabel} defaultPropertyId={shown.propertyId} />
@@ -184,17 +187,21 @@ function Fields({
           </div>
         </div>
       </details>
-      <label className={label}>
-        Guest nationality
-        <select name="nationality" defaultValue={shown.nationality} className={input}>
-          {shown.nationality === "" ? <option value="">Choose a country</option> : null}
-          {countries.map((country) => (
-            <option key={country.code} value={country.code}>
-              {country.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {/* Not when adding hotels to a quote: a quote does not keep a nationality, and "Book this
+          room" from it searches again with the agency's country, so the prices stay the same. */}
+      {showNationality ? (
+        <label className={`${label} min-w-0`}>
+          Guest nationality
+          <select name="nationality" defaultValue={known ? shown.nationality : ""} className={input}>
+            {known ? null : <option value="">Choose a country</option>}
+            {countries.map((country) => (
+              <option key={country.code} value={country.code}>
+                {country.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <button type="submit" disabled={pending} className={btnPrimary}>
         {pending ? "Searching…" : "Search"}
       </button>

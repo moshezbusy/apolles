@@ -140,6 +140,11 @@ describe("reading the search form (plan 10)", () => {
     expect(html.match(/<option value="[A-Z]{2}"/g)?.length).toBeGreaterThan(240);
   });
 
+  it("a value that is not on the list shows 'Choose a country', never the first country", () => {
+    const html = render({ ...values, nationality: "XX" });
+    expect(html).toContain('<option value="" selected="">Choose a country</option>');
+  });
+
   it("reads the guests' nationality and sends it with the search", () => {
     const values = readSearchForm(form([["destinationId", "paris"], ["nationality", "US"], ["room_adults", "2"], ["room_children", ""]]));
     expect(values.nationality).toBe("US");
