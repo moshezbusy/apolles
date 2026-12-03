@@ -6,7 +6,9 @@ import { requireAgent } from "@/server/auth/guards";
 import { destinationById } from "@/server/search/destinations";
 import { getQuote, listQuotes, quoteCode } from "@/server/quotes/quotes";
 import { recentSearches } from "@/server/search/recent";
+import { forAgency } from "@/server/scope";
 import { multiRoomAllowed } from "@/server/supplier";
+import { countryOptions } from "@/lib/countries";
 import { clearRecentAction, startSearchAction } from "./actions";
 import { SearchForm } from "./search-form";
 import { defaultSearchValues, searchDateRange } from "./dates";
@@ -29,7 +31,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   const now = new Date();
   const { minDate, maxDate } = searchDateRange(now);
   const params = await searchParams;
-  const values = defaultSearchValues(now);
+  // The guests' nationality starts as the agency's country (owner decision 2026-12-03).
+  const agencyCountry = (await forAgency(agencyId).agency.country()) ?? "";
+  const values = defaultSearchValues(now, agencyCountry);
 
   const quoteId = quoteParam(params.quote);
   const quote = quoteId ? await getQuote(agencyId, quoteId) : null;
@@ -47,6 +51,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     values.destinationLabel = again.destinationName;
     values.propertyId = again.propertyId ?? "";
     values.rooms = again.rooms.map((r) => ({ adults: String(r.adults), childAges: r.childAges.map(String) }));
+    values.nationality = again.nationality ?? agencyCountry;
     if (again.checkin >= minDate) {
       values.checkin = again.checkin;
       values.checkout = again.checkout;
@@ -89,6 +94,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
           maxDate={maxDate}
           quoteId={quote?.id ?? null}
           multiRoomAllowed={multiRoomAllowed()}
+          countries={countryOptions()}
         />
       </section>
       {!quote ? (

@@ -45,6 +45,15 @@ describe("recent searches (screen 07)", () => {
     expect(await db.recentSearch.count({ where: { userId: A.userId } })).toBe(1);
   });
 
+  it("the guests' nationality is kept with the search; the same search for other guests is another search; an older row has none", async () => {
+    await rememberSearch(A, { ...S(1), nationality: "US" });
+    await rememberSearch(A, { ...S(1), nationality: "IL" });
+    await rememberSearch(A, { ...S(1), nationality: "US" }); // again: moved up, not repeated
+    expect((await recentSearches(A)).map((r) => r.nationality)).toEqual(["US", "IL"]);
+    await db.recentSearch.updateMany({ where: { nationality: "IL" }, data: { nationality: null } });
+    expect((await recentSearches(A))[1]?.nationality).toBeNull();
+  });
+
   it("a hotel chosen by name is kept with its hotel; the hotel and its city on the same dates are two searches", async () => {
     await rememberSearch(A, { ...S(1), propertyId: "p7", destinationName: "Hotel Seven" });
     await rememberSearch(A, S(1));

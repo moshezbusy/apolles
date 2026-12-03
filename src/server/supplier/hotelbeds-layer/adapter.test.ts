@@ -61,6 +61,12 @@ describe("supplier layer adapter (Hotelbeds)", () => {
   });
 
   describe("search", () => {
+    it("sends the guests' nationality (the agency's country when the search has none)", async () => {
+      answer(200, searchAnswer([rateOffer()]));
+      await layer().searchAvailability({ ...QUERY, nationality: "US" });
+      expect(calls[0]!.body).toMatchObject({ nationality: "US" });
+    });
+
     it("asks only for the approved hotels, by the layer's own id, for one room in USD, and returns them under our property ids", async () => {
       answer(200, searchAnswer([rateOffer()]));
       const [hotel, ...rest] = await layer().searchAvailability(QUERY);

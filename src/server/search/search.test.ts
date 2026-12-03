@@ -95,7 +95,34 @@ describe("search service", () => {
     await expect(startSearch(ctx(), { ...input, countryCode: "US" }, { adapter, now: NOW })).rejects.toBeInstanceOf(SearchInputInvalid);
   });
 
+  // Owner decision 2026-12-03: the guests' nationality is chosen in the search (default: the
+  // agency's country). Suppliers that price by it get it; the point of sale stays the agency's.
+  it("sends the guests' nationality to the suppliers, also on Load more; without one it is the agency's country", async () => {
+    await hotels(260);
+    const { adapter, searchAvailability } = fakeAdapter(everyone);
+    const { snapshotId } = await startSearch(ctx(), { ...input, nationality: "US" }, { adapter, now: NOW });
+    expect(searchAvailability.mock.calls[0]![0]).toMatchObject({ nationality: "US", countryCode: "IL" });
+    await loadMore(ctx(), snapshotId, { adapter, now: NOW });
+    expect(searchAvailability.mock.calls[1]![0]).toMatchObject({ nationality: "US", countryCode: "IL" });
+    expect((await searchSummary("A", snapshotId, NOW))?.nationality).toBe("US");
+    await startSearch(ctx(), input, { adapter, now: NOW });
+    expect(searchAvailability.mock.calls[2]![0]).toMatchObject({ nationality: "IL", countryCode: "IL" });
+  });
+
+  it("a stored search from before the nationality reads as the agency's country", async () => {
+    await hotels(1);
+    const { adapter } = fakeAdapter(everyone);
+    const { snapshotId } = await startSearch(ctx(), input, { adapter, now: NOW });
+    const older = { ...((await db.searchSnapshot.findUniqueOrThrow({ where: { id: snapshotId } })).query as Record<string, unknown>) };
+    delete older.nationality;
+    await db.searchSnapshot.update({ where: { id: snapshotId }, data: { query: older as never } });
+    expect((await searchSummary("A", snapshotId, NOW))?.nationality).toBe("IL");
+  });
+
   it.each([
+    ["a nationality that is not a country", { nationality: "XX" }],
+    ["a nationality in lower case", { nationality: "us" }],
+    ["a nationality that is not text", { nationality: 1 }],
     ["29 nights", { checkout: "2027-05-09" }],
     ["check-in in the past", { checkin: "2027-02-27", checkout: "2027-03-02" }],
     ["check-in more than 365 days ahead", { checkin: "2028-03-02", checkout: "2028-03-04" }],
@@ -405,6 +432,7 @@ describe("search service", () => {
       adults: 2,
       childAges: [],
       propertyId: null,
+      nationality: "IL",
       expired: false,
     });
     expect(await searchSummary("B", snapshotId, NOW)).toBeNull();

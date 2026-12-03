@@ -11,6 +11,7 @@ export type AvailabilityQuery = {
   checkout: string; // YYYY-MM-DD
   occupancies: Occupancy[]; // one per room, in room order: 1 to 8 rooms (plan 10)
   countryCode: string; // the agency's country: the point of sale (TR2)
+  nationality?: string; // the guests' nationality, ISO 3166-1 alpha-2 (absent: the agency's country)
 };
 
 // One line of the price breakdown (BP5 / CP1 / ER6). "Taxes and fees" is a single line: the

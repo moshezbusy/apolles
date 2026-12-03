@@ -117,7 +117,38 @@ describe("search action and destinations (screen 07)", () => {
     expect(await db.recentSearch.count({ where: { agencyId: "B" } })).toBe(1); // only the session agency's are cleared
   });
 
-    it("an agencyId in the form is never read: the search belongs to the session's agency", async () => {
+    // Owner decision 2026-12-03: the guests' nationality, by default the agency's country.
+  it("the guests' nationality: the agency's country by default, kept with the search, its recent line and Search again", async () => {
+    await db.user.create({ data: { id: "user-1", email: "a@t.local", name: "A", role: "AGENT", agencyId: "A" } });
+    signInAs("A");
+    const { default: SearchPage } = await import("./(agent)/search/page");
+    const blank = renderToStaticMarkup(await SearchPage({ searchParams: Promise.resolve({}) }));
+    expect(blank).toContain('<option value="IL" selected="">Israel</option>');
+    const { startSearchAction } = await import("./(agent)/search/actions");
+    const fields = { destinationId: "paris", destinationLabel: "Paris", checkin: isoDaysFromNow(10), checkout: isoDaysFromNow(12), room_adults: "2", room_children: "", nationality: "US" };
+    await expect(startSearchAction(null, form(fields))).rejects.toThrow(/NEXT_REDIRECT/);
+    const snapshot = await db.searchSnapshot.findFirstOrThrow();
+    expect(snapshot.query).toMatchObject({ nationality: "US", countryCode: "IL" });
+    const recent = await db.recentSearch.findFirstOrThrow();
+    expect(recent.nationality).toBe("US");
+    const again = renderToStaticMarkup(await SearchPage({ searchParams: Promise.resolve({ again: recent.id }) }));
+    expect(again).toContain('<option value="US" selected="">United States</option>');
+    // The results page's search box keeps it too.
+    const { default: ResultsPage } = await import("./(agent)/search/[id]/page");
+    const results = renderToStaticMarkup(await ResultsPage({ params: Promise.resolve({ id: snapshot.id }), searchParams: Promise.resolve({}) }));
+    expect(results).toContain('<option value="US" selected="">United States</option>');
+  });
+
+  it("a nationality that is not a country gives a message and keeps what was typed", async () => {
+    signInAs("A");
+    const { startSearchAction } = await import("./(agent)/search/actions");
+    const fields = { destinationId: "paris", destinationLabel: "Paris", checkin: isoDaysFromNow(10), checkout: isoDaysFromNow(12), room_adults: "2", nationality: "XX" };
+    const state = await startSearchAction(null, form(fields));
+    expect(state).toMatchObject({ status: "error", message: "Choose the guests' nationality from the list.", values: { destinationLabel: "Paris" } });
+    expect(await db.searchSnapshot.count()).toBe(0);
+  });
+
+  it("an agencyId in the form is never read: the search belongs to the session's agency", async () => {
     signInAs("B");
     const { startSearchAction } = await import("./(agent)/search/actions");
     const fields = { agencyId: "A", destinationId: "paris", checkin: isoDaysFromNow(10), checkout: isoDaysFromNow(12), room_adults: "2" };
@@ -234,7 +265,7 @@ describe("search action and destinations (screen 07)", () => {
     expect(html).toContain("Destination or hotel");
   });
 
-  it("the search page shows the form with sensible defaults and no nationality field", async () => {
+  it("the search page shows the form with sensible defaults and the guests' nationality (owner decision 2026-12-03)", async () => {
     signInAs("A");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { default: SearchPage } = await import("./(agent)/search/page");
@@ -243,7 +274,7 @@ describe("search action and destinations (screen 07)", () => {
     expect(html).toContain("Search hotel availability and rates."); // not "live": the demo shows sample data
     expect(html).toContain('name="checkin"');
     expect(html).toContain('name="room_adults"');
-    expect(html).not.toMatch(/nationality/i);
+    expect(html).toContain('name="nationality"');
     expect(html).toContain(">+ Add a room<"); // the fake supplier is on: several rooms are allowed
   });
 
@@ -448,7 +479,8 @@ describe("results page (screen 08)", () => {
     await db.user.create({ data: { id: "user-1", email: "a@t.local", name: "A", role: "AGENT", agencyId: "A" } });
     signInAs("A");
     const id = await search("A", [{ adults: 2, childAges: [5] }]);
-    await db.searchSnapshot.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    const stored = (await db.searchSnapshot.findUniqueOrThrow({ where: { id } })).query as Record<string, unknown>;
+    await db.searchSnapshot.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 1000), query: { ...stored, nationality: "FR" } as never } });
     const { searchAgainAction } = await import("./(agent)/search/actions");
     const quote = "q".repeat(25);
     // Fields other than the search id and the quote are never read.
@@ -458,7 +490,7 @@ describe("results page (screen 08)", () => {
     expect(target![1]).not.toBe(id);
     const fresh = await db.searchSnapshot.findUniqueOrThrow({ where: { id: target![1]! } });
     expect(fresh).toMatchObject({ agencyId: "A", userId: "user-1" });
-    expect(fresh.query).toMatchObject({ destinationId: "paris", rooms: [{ adults: 2, childAges: [5] }] });
+    expect(fresh.query).toMatchObject({ destinationId: "paris", rooms: [{ adults: 2, childAges: [5] }], nationality: "FR" });
     expect(fresh.expiresAt.getTime()).toBeGreaterThan(Date.now());
     expect(await db.recentSearch.count({ where: { userId: "user-1" } })).toBe(1);
   });

@@ -7,6 +7,7 @@ export type SearchFormValues = {
   checkin: string;
   checkout: string;
   rooms: SearchFormRoom[]; // in room order, 1 to 8 (plan 10)
+  nationality: string; // the guests' nationality, ISO alpha-2 (default: the agency's country)
 };
 
 export type SearchFormRoom = { adults: string; childAges: string[] };
@@ -40,6 +41,7 @@ export function readSearchForm(formData: FormData): SearchFormValues {
     checkin: text(formData.get("checkin")),
     checkout: text(formData.get("checkout")),
     rooms,
+    nationality: text(formData.get("nationality")).slice(0, 2),
   };
 }
 
@@ -52,13 +54,15 @@ export function toSearchInput(values: SearchFormValues) {
     checkin: values.checkin,
     checkout: values.checkout,
     rooms: values.rooms.map((room) => ({ adults: int(room.adults), childAges: room.childAges.map(int) })),
+    // None chosen: the server uses the agency's country.
+    ...(values.nationality !== "" ? { nationality: values.nationality } : {}),
   };
 }
 
 // A hotel chosen by name: the hotel, the dates and the rooms (the destination is read on the server).
 export function toHotelSearchInput(values: SearchFormValues) {
-  const { checkin, checkout, rooms } = toSearchInput(values);
-  return { propertyId: values.propertyId, checkin, checkout, rooms };
+  const { checkin, checkout, rooms, nationality } = toSearchInput(values);
+  return { propertyId: values.propertyId, checkin, checkout, rooms, ...(nationality !== undefined ? { nationality } : {}) };
 }
 
 // Every child the agent added must have an age: a missing one ("4,") is refused, never dropped

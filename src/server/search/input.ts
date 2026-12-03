@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { isCountryCode } from "@/lib/countries";
 
 // What an agent searches by (spec section 3, row 4), with Rapid's limits: check-in from today
 // to 365 days ahead, 1 to 28 nights, 1 to 8 rooms (plan 10; Rapid: "Up to 8 rooms may be
 // requested or booked at once"), and in each room 1 to 8 adults and up to 6 children aged 0-17.
-// There is no nationality: Rapid takes only the point of sale (the agency's country, TR2).
+// Rapid takes only the point of sale (the agency's country, TR2); the guests' nationality is for
+// the suppliers that price by it (Hotelbeds, WebBeds).
 // Whether more than one room is allowed at all is the search service's check (multiRoomAllowed).
 //
 // "Today" is not one date: while it is still the 1st in Honolulu it is already the 2nd in Tokyo,
@@ -38,6 +40,9 @@ export function searchInputSchema(now: Date) {
       checkin: isoDate,
       checkout: isoDate,
       rooms: z.array(roomSchema).min(1).max(MAX_ROOMS),
+      // The guests' nationality (owner decision 2026-12-03), ISO 3166-1 alpha-2. Absent: the
+      // agency's country. Suppliers that price by it get it; the point of sale stays the agency's.
+      nationality: z.string().refine(isCountryCode).optional(),
     })
     .strict()
     .superRefine((value, ctx) => {

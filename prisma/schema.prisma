@@ -842,6 +842,7 @@ model RecentSearch {
   adults          Int // over all rooms
   childAges       Int[] // over all rooms, in room order
   rooms           Json? // plan 10: [{ adults, childAges }] in room order; null on older rows (one room)
+  nationality     String? // the guests' nationality (ISO alpha-2, 2026-12-03); null on older rows
   createdAt       DateTime @default(now())
 
   agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)

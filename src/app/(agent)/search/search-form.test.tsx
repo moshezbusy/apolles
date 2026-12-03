@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { SearchForm, ageText } from "./search-form";
+import { countryOptions } from "@/lib/countries";
 import { childAgesComplete, readSearchForm, toHotelSearchInput, toSearchInput, type SearchFormValues } from "./form-state";
 import { stayText } from "./parts";
 import { searchInputSchema } from "@/server/search/input";
@@ -12,10 +13,11 @@ const values: SearchFormValues = {
   checkin: "2026-12-03",
   checkout: "2026-12-05",
   rooms: [{ adults: "2", childAges: ["4", "0"] }],
+  nationality: "IL",
 };
 
 function render(v: SearchFormValues = values, multiRoomAllowed = false): string {
-  return renderToStaticMarkup(<SearchForm action={async () => null} values={v} minDate="2026-11-19" maxDate="2027-11-19" multiRoomAllowed={multiRoomAllowed} />);
+  return renderToStaticMarkup(<SearchForm action={async () => null} values={v} minDate="2026-11-19" maxDate="2027-11-19" multiRoomAllowed={multiRoomAllowed} countries={countryOptions()} />);
 }
 
 // The values of the hidden inputs with this name, in page order (one fixed pattern: no regex
@@ -62,7 +64,9 @@ describe("search form (plan 9)", () => {
   it("adults are a - / + stepper (1 to 8), not a list", () => {
     expect(html).toMatch(/<button type="button"[^>]*aria-label="Fewer adults"/);
     expect(html).toMatch(/<button type="button"[^>]*aria-label="More adults"/);
-    expect(html).not.toMatch(/<select/);
+    // The rooms panel has no list for adults (the form's only list is the guests' nationality).
+    const panel = html.slice(html.indexOf('aria-label="Rooms and guests"'), html.indexOf("</details>"));
+    expect(panel).not.toMatch(/<select/);
     const one = render({ ...values, rooms: [{ adults: "1", childAges: [] }] });
     expect(one).toMatch(/<button type="button"[^>]*disabled=""[^>]*aria-label="Fewer adults"|<button type="button"[^>]*aria-label="Fewer adults"[^>]*disabled=""/);
     const eight = render({ ...values, rooms: [{ adults: "8", childAges: [] }] });
@@ -127,6 +131,21 @@ describe("reading the search form (plan 10)", () => {
     for (const [k, v] of fields) data.append(k, v);
     return data;
   };
+
+  it("asks the guests' nationality: every country by name, the given one chosen (owner decision 2026-12-03)", () => {
+    const html = render({ ...values, nationality: "US" });
+    expect(html).toMatch(/<label[^>]*>(?:(?!<\/label>).)*Guest nationality(?:(?!<\/label>).)*<select[^>]*name="nationality"/);
+    expect(html).toContain('<option value="US" selected="">United States</option>');
+    expect(html).toContain('<option value="IL">Israel</option>');
+    expect(html.match(/<option value="[A-Z]{2}"/g)?.length).toBeGreaterThan(240);
+  });
+
+  it("reads the guests' nationality and sends it with the search", () => {
+    const values = readSearchForm(form([["destinationId", "paris"], ["nationality", "US"], ["room_adults", "2"], ["room_children", ""]]));
+    expect(values.nationality).toBe("US");
+    expect(toSearchInput(values).nationality).toBe("US");
+    expect(toHotelSearchInput({ ...values, propertyId: "h1" }).nationality).toBe("US");
+  });
 
   it("pairs room_adults and room_children by room, in order", () => {
     const values = readSearchForm(form([["destinationId", "paris"], ["room_adults", "2"], ["room_children", "9,4"], ["room_adults", "1"], ["room_children", ""]]));

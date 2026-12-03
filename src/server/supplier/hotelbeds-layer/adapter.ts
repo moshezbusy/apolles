@@ -245,7 +245,9 @@ export class HotelbedsLayer implements SupplierAdapter, BookingSupplier {
         rooms: [{ adults: room!.adults, childrenAges: room!.childAges }],
         hotelIds: [...propertyOf.keys()],
         currency: USD,
-        ...(/^[A-Z]{2}$/.test(query.countryCode) ? { nationality: query.countryCode } : {}),
+        // The guests' nationality (Hotelbeds prices by source market); the agency's country
+        // when the search has none.
+        ...(/^[A-Z]{2}$/.test(query.nationality ?? query.countryCode) ? { nationality: query.nationality ?? query.countryCode } : {}),
         suppliers: ["hotelbeds"],
       },
       timeoutMs: SEARCH_TIMEOUT_MS,
