@@ -575,6 +575,7 @@ model Booking {
   @@index([quoteId])
   @@index([quoteStayId, status])
   @@index([status, freeCancelEndsAt])
+  @@index([agencyId, freeCancelEndsAt]) // bookings list: free cancellation ending soon, nearest first
   @@index([agencyId, status, checkin])
   @@index([status, updatedAt])
   @@index([status, checkin])

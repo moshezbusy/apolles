@@ -28,7 +28,21 @@ const UTF8_BOM = "\uFEFF";
 
 // Booked between two days (UTC, both included) and check-in between two days (the hotel's
 // calendar dates). "unpriced": live bookings without a selling price, as the reports count them.
-export type BookingFilters = { bookedFrom?: string; bookedTo?: string; checkinFrom?: string; checkinTo?: string; unpriced?: boolean };
+// "freeCancel": confirmed bookings whose free cancellation is still open and ends within 48 hours
+// or 7 days. "sort": "cancel_deadline" puts those with an open free-cancellation deadline first,
+// nearest first, then every other booking newest first (owner decision 2026-12-08).
+export type FreeCancelWindow = "48h" | "7d";
+export type BookingSort = "cancel_deadline";
+export type BookingFilters = {
+  bookedFrom?: string;
+  bookedTo?: string;
+  checkinFrom?: string;
+  checkinTo?: string;
+  unpriced?: boolean;
+  freeCancel?: FreeCancelWindow;
+  sort?: BookingSort;
+};
+const WINDOW_MS: Record<FreeCancelWindow, number> = { "48h": 48 * 3_600_000, "7d": 7 * 86_400_000 };
 type Options = { tab: BookingTab; q?: string; cursor?: string; take?: number } & BookingFilters;
 
 const DAY_MS = 86_400_000;
@@ -40,7 +54,16 @@ export function readBookingFilters(get: (key: string) => string | null | undefin
     const v = get(key)?.slice(0, 10);
     return isDay(v ?? undefined) ? { [key]: v as string } : {};
   };
-  return { ...day("bookedFrom"), ...day("bookedTo"), ...day("checkinFrom"), ...day("checkinTo"), ...(get("unpriced") === "1" ? { unpriced: true } : {}) };
+  const window = get("freeCancel");
+  return {
+    ...day("bookedFrom"),
+    ...day("bookedTo"),
+    ...day("checkinFrom"),
+    ...day("checkinTo"),
+    ...(get("unpriced") === "1" ? { unpriced: true } : {}),
+    ...(window === "48h" || window === "7d" ? { freeCancel: window } : {}),
+    ...(get("sort") === "cancel_deadline" ? { sort: "cancel_deadline" as const } : {}),
+  };
 }
 
 function whereFor(agencyId: string, opts: Options, now: Date): Prisma.BookingWhereInput {
@@ -51,6 +74,9 @@ function whereFor(agencyId: string, opts: Options, now: Date): Prisma.BookingWhe
   if (isDay(opts.bookedTo)) and.push({ createdAt: { lt: new Date(Date.parse(`${opts.bookedTo}T00:00:00Z`) + DAY_MS) } });
   if (isDay(opts.checkinFrom)) and.push({ checkin: { gte: opts.checkinFrom } });
   if (isDay(opts.checkinTo)) and.push({ checkin: { lte: opts.checkinTo } });
+  if (opts.freeCancel && Object.hasOwn(WINDOW_MS, opts.freeCancel)) {
+    and.push({ status: "CONFIRMED", freeCancelEndsAt: { gt: now, lte: new Date(now.getTime() + WINDOW_MS[opts.freeCancel]) } });
+  }
   if (opts.unpriced) and.push({ status: { in: ["PENDING_CONFIRMATION", "CONFIRMED", "CANCEL_PENDING"] }, sellMinor: null, sellMarkupType: null });
   if (and.length > 0) where.AND = and;
   if (opts.tab === "upcoming") Object.assign(where, { status: "CONFIRMED", checkin: { gt: today } });
@@ -108,9 +134,32 @@ function withRoomCount({ _count, ...row }: SelectedRow): BookingRow {
   return { ...row, roomCount: Math.max(1, _count.rooms) };
 }
 
+const NEWEST = [{ createdAt: "desc" }, { id: "desc" }] satisfies Prisma.BookingOrderByWithRelationInput[];
+
+// Sorted by the free-cancellation deadline: first the confirmed bookings whose free cancellation
+// is still open, nearest deadline first; then all the others, newest first. Two queries, each on
+// an index (agencyId with freeCancelEndsAt, agencyId with createdAt). "Load more" asks for a
+// bigger page (take), so no cursor is used here.
+async function byCancelDeadline(where: Prisma.BookingWhereInput, take: number, now: Date) {
+  const open: Prisma.BookingWhereInput = { status: "CONFIRMED", freeCancelEndsAt: { gt: now } };
+  // Spelled out, not NOT(open): in SQL a missing deadline would make NOT(...) unknown and drop the row.
+  const notOpen: Prisma.BookingWhereInput = { OR: [{ status: { not: "CONFIRMED" } }, { freeCancelEndsAt: null }, { freeCancelEndsAt: { lte: now } }] };
+  const [first, total] = await Promise.all([
+    db.booking.findMany({ where: { AND: [where, open] }, select: SELECT, orderBy: [{ freeCancelEndsAt: "asc" }, { id: "asc" }], take: take + 1 }),
+    db.booking.count({ where }),
+  ]);
+  const rest =
+    first.length > take
+      ? []
+      : await db.booking.findMany({ where: { AND: [where, notOpen] }, select: SELECT, orderBy: NEWEST, take: take + 1 - first.length });
+  const rows = [...first, ...rest];
+  return { rows: rows.slice(0, take).map(withRoomCount), nextCursor: rows.length > take ? (rows[take - 1]?.id ?? null) : null, total };
+}
+
 export async function listBookings(agencyId: string, opts: Options, now: Date = new Date()): Promise<{ rows: BookingRow[]; nextCursor: string | null; total: number }> {
   const take = Math.min(Math.max(1, Math.trunc(opts.take ?? DEFAULT_TAKE)), MAX_TAKE);
   const where = whereFor(agencyId, opts, now);
+  if (opts.sort === "cancel_deadline") return byCancelDeadline(where, take, now);
   let cursor: { id: string } | undefined;
   if (opts.cursor) {
     // The cursor must be one of this agency's bookings; anything else starts from the top.
