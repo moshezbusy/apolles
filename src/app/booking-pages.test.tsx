@@ -528,6 +528,12 @@ describe("booking screens", () => {
     // One line per cell: the second lines (booked on, city, nights) show on hover or when the booking is opened.
     expect(html).toMatch(/<span class="[^"]*md:sr-only md:group-hover:not-sr-only[^"]*">Booked /);
     expect(html).toContain('href="/bookings/export?tab=all"');
+    // Owner decision 2026-12-08: free cancellation ending soon, and the nearest deadline first; kept on the tabs and the export.
+    expect(html).toContain('<option value="48h">Ends in 48 hours</option>');
+    expect(html).toContain('<option value="cancel_deadline">Cancellation deadline, nearest first</option>');
+    const soon = renderToStaticMarkup(await ListPage({ searchParams: Promise.resolve({ freeCancel: "7d", sort: "cancel_deadline" }) }));
+    expect(soon).toContain('href="/bookings/export?tab=all&amp;freeCancel=7d&amp;sort=cancel_deadline"');
+    expect(soon).toContain('href="/bookings?tab=upcoming&amp;freeCancel=7d&amp;sort=cancel_deadline"');
     expect(html).not.toContain("1 room"); // one room: as before plan 10
     signInAs("B");
     const other = renderToStaticMarkup(await ListPage({ searchParams: Promise.resolve({}) }));

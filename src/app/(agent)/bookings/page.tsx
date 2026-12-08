@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DateField } from "@/components/date-picker/DateField";
-import { btnPrimary, btnSecondary, cell, emptyState, input, link, pageTitle, table, tableWrap, tbody, td, th, thead, tr } from "@/components/ui";
+import { btnPrimary, btnSecondary, cell, emptyState, input, label, link, pageTitle, table, tableWrap, tbody, td, th, thead, tr } from "@/components/ui";
 import { formatUsd } from "@/lib/money";
 import { bookingSale } from "@/server/booking/selling";
 import { freeCancelText } from "@/server/booking/free-cancel";
@@ -73,7 +73,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
   const page = await listBookings(agencyId, { tab, ...(search ? { q: search } : {}), ...filters, take: shown });
-  const filtered = Boolean(search || filters.bookedFrom || filters.bookedTo || filters.checkinFrom || filters.checkinTo || filters.unpriced);
+  const filtered = Boolean(search || filters.bookedFrom || filters.bookedTo || filters.checkinFrom || filters.checkinTo || filters.unpriced || filters.freeCancel || filters.sort);
   // Links keep the tab, the search and the filters. Built as plain strings (no object inside a template).
   const hrefFor = (path: string, values: { tab: string; shown?: number }) => {
     const p = new URLSearchParams();
@@ -84,6 +84,8 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
       if (value) p.set(key, value);
     }
     if (filters.unpriced) p.set("unpriced", "1");
+    if (filters.freeCancel) p.set("freeCancel", filters.freeCancel);
+    if (filters.sort) p.set("sort", filters.sort);
     if (values.shown) p.set("shown", String(values.shown));
     return path + "?" + p.toString();
   };
@@ -143,6 +145,22 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
           <DateField name="bookedTo" label="Booked to" defaultValue={filters.bookedTo ?? ""} />
           <DateField name="checkinFrom" label="Check-in from" defaultValue={filters.checkinFrom ?? ""} />
           <DateField name="checkinTo" label="Check-in to" defaultValue={filters.checkinTo ?? ""} />
+          {/* Owner decision 2026-12-08: free cancellation ending soon, and the nearest deadline first. */}
+          <label className={label}>
+            Free cancellation
+            <select name="freeCancel" defaultValue={filters.freeCancel ?? ""} className={input}>
+              <option value="">Any</option>
+              <option value="48h">Ends in 48 hours</option>
+              <option value="7d">Ends in 7 days</option>
+            </select>
+          </label>
+          <label className={label}>
+            Sort by
+            <select name="sort" defaultValue={filters.sort ?? ""} className={input}>
+              <option value="">Newest booked</option>
+              <option value="cancel_deadline">Cancellation deadline, nearest first</option>
+            </select>
+          </label>
           <button type="submit" className={btnSecondary}>
             Apply filters
           </button>

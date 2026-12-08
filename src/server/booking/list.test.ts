@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { BookingStatus } from "@/generated/prisma/client";
 import { db } from "@/server/db";
 import { resetTestDb } from "@/test/db";
-import { bookingIdsByReference, bookingsCsv, listBookings } from "./list";
+import { bookingIdsByReference, bookingsCsv, listBookings, readBookingFilters } from "./list";
 
 const NOW = new Date("2027-03-01T10:00:00.000Z");
 
@@ -104,6 +104,56 @@ describe("listBookings", () => {
   it("without a selling price: live bookings with no selling price, as the reports count them", async () => {
     await db.booking.update({ where: { reference: "APL-A0000002" }, data: { sellMarkupType: "PERCENT", sellMarkupValue: 1_000 } });
     expect((await listBookings("A", { tab: "all", unpriced: true }, NOW)).rows.map((r) => r.reference)).toEqual(["APL-A0000001", "APL-A0000003"]);
+  });
+
+  // Owner decision 2026-12-08: free cancellation ending soon, and the nearest deadline first.
+  describe("free cancellation deadline", () => {
+    const HOUR = 3_600_000;
+    const at = (hours: number) => new Date(NOW.getTime() + hours * HOUR);
+    beforeEach(async () => {
+      await db.booking.update({ where: { reference: "APL-A0000001" }, data: { freeCancelEndsAt: at(100) } }); // in 4 days
+      await make("A", 7, "CONFIRMED", "2027-04-10");
+      await db.booking.update({ where: { reference: "APL-A0000007" }, data: { freeCancelEndsAt: at(24) } }); // tomorrow
+      await make("A", 8, "CONFIRMED", "2027-04-10");
+      await db.booking.update({ where: { reference: "APL-A0000008" }, data: { freeCancelEndsAt: at(-2) } }); // already over
+      await make("A", 9, "CONFIRMED", "2027-04-10");
+      await db.booking.update({ where: { reference: "APL-A0000009" }, data: { freeCancelEndsAt: at(400) } }); // in 16 days
+      await db.booking.update({ where: { reference: "APL-A0000004" }, data: { freeCancelEndsAt: at(10) } }); // cancelled: never
+      await db.booking.update({ where: { reference: "APL-B0000006" }, data: { freeCancelEndsAt: at(10) } }); // another agency
+    });
+
+    it("ends in 48 hours / in 7 days: confirmed bookings of the agency whose free cancellation is still open and ends in time", async () => {
+      expect((await listBookings("A", { tab: "all", freeCancel: "48h" }, NOW)).rows.map((r) => r.reference)).toEqual(["APL-A0000007"]);
+      const week = await listBookings("A", { tab: "all", freeCancel: "7d" }, NOW);
+      expect(week.rows.map((r) => r.reference)).toEqual(["APL-A0000001", "APL-A0000007"]);
+      expect(week.total).toBe(2);
+      expect((await listBookings("B", { tab: "all", freeCancel: "7d" }, NOW)).rows.map((r) => r.reference)).toEqual(["APL-B0000006"]);
+    });
+
+    it("sorted by cancellation deadline: the nearest open one first, then the rest newest first", async () => {
+      const page = await listBookings("A", { tab: "all", sort: "cancel_deadline" }, NOW);
+      expect(page.rows.map((r) => r.reference)).toEqual(["APL-A0000007", "APL-A0000001", "APL-A0000009", "APL-A0000002", "APL-A0000003", "APL-A0000004", "APL-A0000008"]);
+      expect(page.total).toBe(7);
+      // Paged by "Load more" (a bigger page): the first rows and whether there are more.
+      const first = await listBookings("A", { tab: "all", sort: "cancel_deadline", take: 2 }, NOW);
+      expect(first.rows.map((r) => r.reference)).toEqual(["APL-A0000007", "APL-A0000001"]);
+      expect(first.nextCursor).not.toBeNull();
+      const four = await listBookings("A", { tab: "all", sort: "cancel_deadline", take: 4 }, NOW);
+      expect(four.rows.map((r) => r.reference)).toEqual(["APL-A0000007", "APL-A0000001", "APL-A0000009", "APL-A0000002"]);
+      const all = await listBookings("A", { tab: "all", sort: "cancel_deadline", take: 7 }, NOW);
+      expect(all.nextCursor).toBeNull();
+    });
+
+    it("the filter and the sort come from the URL; anything else is left out", () => {
+      expect(readBookingFilters((k) => ({ freeCancel: "48h", sort: "cancel_deadline" })[k])).toEqual({ freeCancel: "48h", sort: "cancel_deadline" });
+      expect(readBookingFilters((k) => ({ freeCancel: "1y", sort: "price" })[k])).toEqual({});
+    });
+
+    it("CSV keeps the filter", async () => {
+      const csv = await bookingsCsv("A", { tab: "all", freeCancel: "48h" }, NOW);
+      expect(csv).toContain("APL-A0000007");
+      expect(csv).not.toContain("APL-A0000001");
+    });
   });
 
   it("booking ids by reference: the agency's own only", async () => {
