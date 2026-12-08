@@ -73,7 +73,9 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
   const page = await listBookings(agencyId, { tab, ...(search ? { q: search } : {}), ...filters, take: shown });
-  const filtered = Boolean(search || filters.bookedFrom || filters.bookedTo || filters.checkinFrom || filters.checkinTo || filters.unpriced || filters.freeCancel || filters.sort);
+  const filtered = Boolean(search || filters.bookedFrom || filters.bookedTo || filters.checkinFrom || filters.checkinTo || filters.unpriced || filters.freeCancel);
+  // "Clear filters" also clears the sort; the empty list blames only the filters.
+  const clearable = filtered || Boolean(filters.sort);
   // Links keep the tab, the search and the filters. Built as plain strings (no object inside a template).
   const hrefFor = (path: string, values: { tab: string; shown?: number }) => {
     const p = new URLSearchParams();
@@ -164,7 +166,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
           <button type="submit" className={btnSecondary}>
             Apply filters
           </button>
-          {filtered ? (
+          {clearable ? (
             <Link href={`/bookings?tab=${tab}`} className={`${link} self-center`}>
               Clear filters
             </Link>
@@ -252,7 +254,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
           </Link>
         </p>
       ) : page.nextCursor ? (
-        <p className="mt-4 text-[13px] text-muted">Showing the newest {MAX_SHOWN}. Narrow the list with the filters or the search box to see older bookings.</p>
+        <p className="mt-4 text-[13px] text-muted">Showing the first {MAX_SHOWN}. Narrow the list with the filters or the search box to see older bookings.</p>
       ) : null}
     </main>
   );
