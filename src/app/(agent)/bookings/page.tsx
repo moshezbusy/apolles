@@ -25,6 +25,16 @@ const TAB_LABEL: Record<BookingTab, string> = {
   not_finished: "Not finished",
 };
 
+// Owner decision 2026-12-08 (calmer design): five tabs. The other statuses stay one click away,
+// as a filter under the tabs, so nothing is lost.
+const MAIN_TABS: BookingTab[] = ["all", "upcoming", "in_stay", "pending", "cancelled"];
+const MORE_TABS: BookingTab[] = BOOKING_TABS.filter((t) => !MAIN_TABS.includes(t));
+
+// A cell's second line: on a phone always (no hover there); from md up only drawn when the row
+// is hovered or has the keyboard focus, so each cell reads as one line (owner decision
+// 2026-12-08). sr-only, not display:none: screen readers still read it.
+const second = "md:sr-only md:group-hover:not-sr-only md:group-focus-within:not-sr-only";
+
 const PAGE_SIZE = 20;
 const MAX_SHOWN = 200;
 
@@ -49,7 +59,7 @@ function one(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
-// Screen 13: the agency's bookings, with status tabs, search, booked and check-in date filters,
+// Screen 13: the agency's bookings, with five status tabs (the other statuses as "Also:" links), search, booked and check-in date filters,
 // a count, "Load more" (the next rows are added below the ones already shown) and a CSV export.
 export default async function BookingsPage({ searchParams }: { searchParams: SearchParams }) {
   const { agencyId } = await requireAgent();
@@ -94,12 +104,25 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
         </div>
       </div>
       <nav aria-label="Booking status" className="mt-5 flex flex-wrap gap-2">
-        {BOOKING_TABS.map((t) => (
+        {MAIN_TABS.map((t) => (
           <Link
             key={t}
             href={hrefFor("/bookings", { tab: t })}
             aria-current={t === tab ? "page" : undefined}
             className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold ${t === tab ? "bg-brand text-paper" : "bg-white text-[#4d5a54] hover:text-brand"}`}
+          >
+            {TAB_LABEL[t]}
+          </Link>
+        ))}
+      </nav>
+      <nav aria-label="More statuses" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
+        <span>Also:</span>
+        {MORE_TABS.map((t) => (
+          <Link
+            key={t}
+            href={hrefFor("/bookings", { tab: t })}
+            aria-current={t === tab ? "page" : undefined}
+            className={`font-semibold hover:text-brand hover:underline ${t === tab ? "text-brand underline" : "text-[#4d5a54]"}`}
           >
             {TAB_LABEL[t]}
           </Link>
@@ -159,31 +182,35 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
                 const sale = bookingSale(r);
                 const href = r.status === "DRAFT" ? `/book/${r.id}` : `/bookings/${r.id}`;
                 return (
-                  <tr key={r.id} className={tr}>
+                  <tr key={r.id} className={`${tr} group`}>
                     <td data-label="Reference" className={`${cell} font-mono`}>
                       <Link href={href} className={link}>
                         {r.reference}
                       </Link>
-                      <span className="block font-sans text-xs text-muted">
+                      <span className={`block font-sans text-xs text-muted ${second}`}>
                         {r.status === "DRAFT" ? "Started" : "Booked"} {shortDate(r.createdAt.toISOString().slice(0, 10))}
                       </span>
                     </td>
                     <td data-label="Hotel" className={td}>
                       {r.hotelName}
-                      <span className="block text-xs text-muted">{r.hotelCity}</span>
-                      {r.roomCount > 1 ? <span className="block text-xs font-semibold text-[#37413d]">{`${r.roomCount} rooms`}</span> : null}
+                      <span className={`block text-xs text-muted ${second}`}>
+                        {r.hotelCity}
+                        {r.roomCount > 1 ? <span className="font-semibold text-[#37413d]">{` · ${r.roomCount} rooms`}</span> : null}
+                      </span>
                     </td>
                     <td data-label="Lead guest" className={td}>
                       {r.leadGivenName} {r.leadFamilyName}
                     </td>
                     <td data-label="Stay" className={td}>
                       {shortDate(r.checkin)} to {shortDate(r.checkout)}
-                      <span className="block text-xs text-muted">{stayLine(r, today)}</span>
-                      {free ? <span className="block text-xs font-semibold text-[#2f7d4a]">{free}</span> : null}
+                      <span className={`block text-xs text-muted ${second}`}>
+                        {stayLine(r, today)}
+                        {free ? <span className="block font-semibold text-[#2f7d4a]">{free}</span> : null}
+                      </span>
                     </td>
                     <td data-label="Total" className={`${td} tabular-nums`}>
                       {formatUsd(r.totalMinor)}
-                      {sale.priced && sale.saleMinor > 0 ? <span className="block text-xs text-muted">Paid · profit {formatUsd(sale.profitMinor)}</span> : null}
+                      {sale.priced && sale.saleMinor > 0 ? <span className={`block text-xs text-muted ${second}`}>Paid · profit {formatUsd(sale.profitMinor)}</span> : null}
                     </td>
                     <td data-label="Status" className={td}>
                       <BookingStatusPill status={r.status} />

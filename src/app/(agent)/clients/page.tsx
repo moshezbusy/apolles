@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SectionTabs } from "@/components/SectionTabs";
 import { initials } from "@/components/Header";
 import { alertError, alertSuccess, btnPrimary, btnSecondary, card, cell, emptyState, input, pageTitle, table, tableWrap, tbody, td, th, thead, tr } from "@/components/ui";
 import { countryName, countryOptions } from "@/lib/countries";
@@ -85,6 +86,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Sear
 
   return (
     <main className="mx-auto w-[min(1260px,calc(100%-40px))] pb-16 pt-8">
+      <SectionTabs section="quotes" current="/clients" />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className={pageTitle}>Clients</h1>

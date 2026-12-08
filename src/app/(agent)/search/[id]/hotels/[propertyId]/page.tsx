@@ -25,10 +25,10 @@ export const metadata: Metadata = { title: "Hotel | Apolles", robots: { index: f
 type Params = Promise<{ id: string; propertyId: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-// The buttons of one rate: "Book room" opens guest details (screen 10) with the rate and the
+// The buttons of one rate: one primary "Book" (owner decision 2026-12-08) opens guest details (screen 10) with the rate and the
 // chosen bed type only; the price and the price-check token stay on the server. A rate with more
 // than one bed type has the choice next to its buttons (the room's bed options are named once, in
-// the room's header). "Add to quote" is one button with a menu (owner decision 2026-12-01). A
+// the room's header). "Add to quote" is a small text link with a menu (owner decisions 2026-12-01, 2026-12-08). A
 // search of several rooms cannot go into a quote (plan 10): the row says so instead.
 function RateActions({
   offer,
@@ -64,10 +64,10 @@ function RateActions({
           </select>
         ) : null}
         <button type="submit" className={`${btnPrimary} whitespace-nowrap`}>
-          Book room
+          Book
         </button>
       </form>
-      {severalRooms ? <p className="basis-full text-xs text-muted md:text-right">{QUOTES_ONE_ROOM}</p> : <AddToQuote formId={formId} quotes={quotes} defaultQuoteId={quoteId} action={addToQuoteAction} />}
+      {severalRooms ? <p className="basis-full text-xs text-muted md:text-right">{QUOTES_ONE_ROOM}</p> : <AddToQuote formId={formId} quotes={quotes} defaultQuoteId={quoteId} action={addToQuoteAction} variant="link" />}
     </>
   );
 }

@@ -139,7 +139,7 @@ describe("the admin's read-only view of an agent's search", () => {
     expect(tags.sort()).toEqual(["Fake", "Fake", "Hotelbeds"]);
     expect(html).toContain("Standard Double Room");
     expect(html).toContain(`href="/admin/searches/${id}"`);
-    for (const word of ["<form", "<button", "<select", "Book room", "Add to quote", "/book/new", "fake-11", 'href="/search']) expect(html, word).not.toContain(word);
+    for (const word of ["<form", "<button", "<select", ">Book</button>", "Add to quote", "/book/new", "fake-11", 'href="/search']) expect(html, word).not.toContain(word);
   });
 
   it("with the real main supplier the tag says Expedia", async () => {

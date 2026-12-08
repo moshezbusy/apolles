@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SectionTabs } from "@/components/SectionTabs";
 import { alertSuccess, btnPrimary, btnSecondary, card, emptyState, input, pageTitle } from "@/components/ui";
 import { requireAgent } from "@/server/auth/guards";
 import { getClient } from "@/server/clients";
@@ -75,6 +76,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Searc
 
   return (
     <main className="mx-auto w-[min(1260px,calc(100%-40px))] pb-16 pt-8">
+      <SectionTabs section="quotes" current="/quotes" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className={pageTitle}>Quotes</h1>
         <form action={createQuoteAction}>

@@ -135,7 +135,7 @@ function RateRow({
 
 const headCell = "px-4 py-3 font-semibold";
 
-// `renderActions`: the buttons of a rate (the agent's "Book room" and "Add to quote"); without
+// `renderActions`: the buttons of a rate (the agent's "Book" and "Add to quote"); without
 // it there is no actions column. It gets the rate's place in the table (0, 1, 2, ...), for an id
 // that no other row has (supplier ids joined together could run into each other). `supplierOf`: given only by the admin's read-only view
 // (requireAdmin), it adds the "Supplier" column; an agent page never passes it.

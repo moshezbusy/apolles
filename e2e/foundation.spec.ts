@@ -144,7 +144,7 @@ test("foundation: admin creates an agency, tops it up, the agent sees the balanc
     await agentPage.getByRole("button", { name: "Apply filters" }).click();
     await expect(agentPage.getByText("1 property found")).toBeVisible();
 
-    await agentPage.getByRole("link", { name: "View rooms" }).click();
+    await agentPage.getByRole("link", { name: "Choose room" }).click();
     await expect(agentPage.getByRole("heading", { name: /Hotel Lumiere/ })).toBeVisible();
     const rooms = agentPage.getByRole("region", { name: /Room options/ });
     await expect(rooms).toContainText("Non-refundable");
@@ -159,10 +159,10 @@ test("foundation: admin creates an agency, tops it up, the agent sees the balanc
   });
 
   await test.step("5d. the agent books a free-cancellation room from the balance, then cancels it", async () => {
-    await agentPage.getByRole("link", { name: "View rooms" }).click();
+    await agentPage.getByRole("link", { name: "Choose room" }).click();
     const rooms = agentPage.getByRole("region", { name: /Room options/ });
     // Rates are sorted by price: the second is the free-cancellation Superior King Room.
-    await rooms.getByRole("button", { name: "Book room" }).nth(1).click();
+    await rooms.getByRole("button", { name: "Book", exact: true }).nth(1).click();
     await expect(agentPage.getByRole("heading", { name: "Guest details" })).toBeVisible();
     const givens = agentPage.getByLabel("Given name");
     const families = agentPage.getByLabel("Family name");

@@ -222,6 +222,12 @@ describe("booking screens", () => {
     expect(html).toContain("After this booking");
     expect(html).toContain("Available balance");
     expect(html).not.toContain("fakebk-");
+    // Owner decision 2026-12-08: the hotel's policies are folded behind "Show" (still all in one box, AP3);
+    // the side stays in view and sums up net, profit and client price.
+    expect(html).toMatch(/<section id="policies"[^>]*><h2[^>]*>Hotel policies<\/h2>[\s\S]*?<details[^>]*><summary[\s\S]*?>Show</);
+    expect(html).toMatch(/<aside class="[^"]*lg:sticky/);
+    const summary = /<dl data-sale-summary[\s\S]*?<\/dl>/.exec(html)?.[0] ?? "";
+    for (const label of ["Net", "Your profit", "Client price"]) expect(summary).toContain(label);
   });
 
   it("selling price (11, 12, 13): saved for the agency's own booking, for reports only; the charge does not change", async () => {
@@ -512,7 +518,15 @@ describe("booking screens", () => {
     const { default: ListPage } = await import("./(agent)/bookings/page");
     const html = renderToStaticMarkup(await ListPage({ searchParams: Promise.resolve({}) }));
     expect(html).toContain(booking.reference);
-    for (const tab of ["All", "Upcoming", "Pending", "Cancelled"]) expect(html).toContain(`>${tab}<`);
+    // Owner decision 2026-12-08: five tabs; Completed, Not confirmed and Not finished stay as a filter.
+    const tabs = /<nav aria-label="Booking status"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "";
+    expect([...tabs.matchAll(/<a[^>]*>([^<]+)<\/a>/g)].map((m) => m[1])).toEqual(["All", "Upcoming", "In stay", "Pending", "Cancelled"]);
+    const more = /<nav aria-label="More statuses"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "";
+    for (const [tab, label] of [["completed", "Completed"], ["failed", "Not confirmed"], ["not_finished", "Not finished"]]) expect(more).toMatch(new RegExp(`href="/bookings\\?tab=${tab}"[^>]*>${label}<`));
+    const finished = renderToStaticMarkup(await ListPage({ searchParams: Promise.resolve({ tab: "not_finished" }) }));
+    expect(finished).toMatch(/<a[^>]*aria-current="page"[^>]*>Not finished</);
+    // One line per cell: the second lines (booked on, city, nights) show on hover or when the booking is opened.
+    expect(html).toMatch(/<span class="[^"]*md:sr-only md:group-hover:not-sr-only[^"]*">Booked /);
     expect(html).toContain('href="/bookings/export?tab=all"');
     expect(html).not.toContain("1 room"); // one room: as before plan 10
     signInAs("B");

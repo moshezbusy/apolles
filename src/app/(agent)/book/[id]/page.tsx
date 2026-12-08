@@ -35,7 +35,9 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 // Screen 11: the price checked again with the supplier, everything Expedia requires before
-// booking, the balance, one terms box, and one button.
+// booking, the balance, one terms box, and one button. The hotel's policies are folded behind
+// "Show"; the price, the summary (net, profit, client price) and "Book" stay in view at the side
+// (owner decision 2026-12-08).
 export default async function ReviewPage({ params }: { params: Params }) {
   const { agencyId, userId } = await requireAgent();
   const { id } = await params;
@@ -188,10 +190,11 @@ export default async function ReviewPage({ params }: { params: Params }) {
               <CancellationPolicy refundable={b.refundable} penalties={b.cancelPenalties as unknown as CancelPenalty[]} nonrefundableDateRanges={b.nonrefundableDateRanges as unknown as { start: string; end: string }[]} />
             </div>
           </section>
-          {content ? <Policies content={content} /> : null}
+          {content ? <Policies content={content} folded /> : null}
         </div>
 
-        <aside className="flex flex-col gap-5">
+        {/* Stays in view at the side while the page scrolls (owner decision 2026-12-08). */}
+        <aside className="flex flex-col gap-5 lg:sticky lg:top-[84px] lg:max-h-[calc(100vh-100px)] lg:self-start lg:overflow-y-auto">
           {fromQuote ? <FromQuote review={fromQuote} /> : null}
           <section aria-labelledby="price-title" className={`${card} bg-white p-5`}>
             <h2 id="price-title" className={sectionTitle}>
