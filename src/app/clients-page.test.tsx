@@ -210,13 +210,11 @@ describe("client actions", () => {
   });
 });
 
-it("the header links to Clients", () => {
+it("on /clients the header marks Quotes (Clients is a tab of the Quotes pages, owner decision 2026-12-08)", () => {
   const html = renderToStaticMarkup(<Header agencyName="Sunrise Travel" balanceCents={0} />);
-  expect(html).toMatch(/<a[^>]*href="\/clients"[^>]*>Clients<\/a>/);
-  // On /clients the Quotes section is marked, and Clients in the phone menu is the open page.
-  expect(html).toMatch(/<span class="font-bold text-brand[^"]*">Quotes<\/span>/);
-  expect(html).toMatch(/<a aria-current="page"[^>]*href="\/clients"/);
-  expect(html).not.toMatch(/<a[^>]*aria-current="page"[^>]*href="\/search"/);
+  expect(html).not.toContain('href="/clients"');
+  expect(html).toMatch(/<a[^>]*href="\/quotes"[^>]*aria-current="true"[^>]*>Quotes</);
+  expect(html).not.toMatch(/<a[^>]*href="\/search"[^>]*aria-current/);
   expect(html).not.toContain(" new<");
   // Quotes with a client selection not opened yet: a badge on Quotes.
   expect(renderToStaticMarkup(<Header agencyName="Sunrise Travel" balanceCents={0} newSelections={2} />)).toContain(">2 new<");
