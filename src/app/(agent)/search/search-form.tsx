@@ -5,6 +5,7 @@ import { alertError, btnPrimary, input, label } from "@/components/ui";
 import { DateRangeField } from "@/components/date-picker/DateRangeField";
 import { localToday } from "./dates";
 import { DestinationPicker } from "./destination-picker";
+import { SearchProgress } from "./search-progress";
 import type { SearchFormState, SearchFormValues } from "./form-state";
 
 // Search box (screens 07, 08, 09): destination or hotel, dates, and per room the adults and each child's
@@ -52,7 +53,7 @@ export function SearchForm({
     () => minDate,
   );
   return (
-    <form key={JSON.stringify(shown)} action={formAction} noValidate className="flex flex-col gap-3">
+    <form key={JSON.stringify(shown)} action={formAction} noValidate className="relative flex flex-col gap-3">
       {state ? (
         <p role="alert" className={alertError}>
           {state.message}
@@ -60,6 +61,7 @@ export function SearchForm({
       ) : null}
       {quoteId ? <input type="hidden" name="quote" value={quoteId} /> : null}
       <Fields shown={shown} minDate={earliest} maxDate={maxDate} pending={pending} multiRoomAllowed={multiRoomAllowed} countries={countries} showNationality={quoteId === null} />
+      <SearchProgress overlay active={pending} />
     </form>
   );
 }
