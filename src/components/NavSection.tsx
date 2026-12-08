@@ -23,20 +23,16 @@ export function sectionOf(path: string | null): NavSectionId | null {
 // The open section: brand green, bold, underlined (mockup 07, .nav-link.active).
 const ACTIVE = "font-bold text-brand underline decoration-2 underline-offset-[10px]";
 
-// A top-level header link (Search) that is marked while its section is open.
+// A header link (Search, Quotes, Bookings, Reporting) that is marked while its section is open.
 export function SectionLink({ section, href, className, children }: { section: NavSectionId; href: string; className: string; children: ReactNode }) {
-  const active = sectionOf(usePathname()) === section;
+  const path = usePathname();
+  const active = sectionOf(path) === section;
+  // "page" only on the page itself; elsewhere in its section "true" (the page's own tabs mark the page).
   return (
-    <Link href={href} aria-current={active ? "page" : undefined} className={`${className} ${active ? ACTIVE : ""}`}>
+    <Link href={href} aria-current={active ? (path === href ? "page" : "true") : undefined} className={`${className} ${active ? ACTIVE : ""}`}>
       {children}
     </Link>
   );
-}
-
-// The label of a header menu (Quotes, Bookings, Reporting), marked while its section is open.
-export function SectionLabel({ section, children }: { section: NavSectionId; children: ReactNode }) {
-  const active = sectionOf(usePathname()) === section;
-  return <span className={active ? ACTIVE : undefined}>{children}</span>;
 }
 
 // A link in a menu or the phone menu: marked (aria-current) when it is the page that is open.

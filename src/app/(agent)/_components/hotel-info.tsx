@@ -48,14 +48,12 @@ export function Policies({ content, folded = false }: { content: PropertyContent
   }
   return (
     <section id="policies" aria-labelledby="policies-title" className={`${card} bg-white p-5`}>
+      <h2 id="policies-title" className={sectionTitle}>
+        Hotel policies
+      </h2>
       <details className="group">
-        <summary className="flex cursor-pointer list-none items-baseline justify-between gap-3 [&::-webkit-details-marker]:hidden">
-          <div>
-            <h2 id="policies-title" className={sectionTitle}>
-              Hotel policies
-            </h2>
-            <p className="text-xs text-muted">Check-in, check-out, fees and what to know before you go</p>
-          </div>
+        <summary className="flex cursor-pointer list-none items-baseline justify-between gap-3 text-xs text-muted [&::-webkit-details-marker]:hidden">
+          <span>Check-in, check-out, fees and what to know before you go</span>
           <span className="text-sm font-semibold text-brand group-open:hidden">Show</span>
           <span className="hidden text-sm font-semibold text-brand group-open:inline">Hide</span>
         </summary>

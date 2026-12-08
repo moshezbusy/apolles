@@ -194,7 +194,7 @@ export default async function ReviewPage({ params }: { params: Params }) {
         </div>
 
         {/* Stays in view at the side while the page scrolls (owner decision 2026-12-08). */}
-        <aside className="flex flex-col gap-5 lg:sticky lg:top-[84px] lg:self-start">
+        <aside className="flex flex-col gap-5 lg:sticky lg:top-[84px] lg:max-h-[calc(100vh-100px)] lg:self-start lg:overflow-y-auto">
           {fromQuote ? <FromQuote review={fromQuote} /> : null}
           <section aria-labelledby="price-title" className={`${card} bg-white p-5`}>
             <h2 id="price-title" className={sectionTitle}>

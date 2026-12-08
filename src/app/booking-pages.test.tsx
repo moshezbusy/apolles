@@ -224,10 +224,10 @@ describe("booking screens", () => {
     expect(html).not.toContain("fakebk-");
     // Owner decision 2026-12-08: the hotel's policies are folded behind "Show" (still all in one box, AP3);
     // the side stays in view and sums up net, profit and client price.
-    expect(html).toMatch(/<section id="policies"[^>]*><details[^>]*><summary[\s\S]*Hotel policies[\s\S]*>Show</);
+    expect(html).toMatch(/<section id="policies"[^>]*><h2[^>]*>Hotel policies<\/h2>[\s\S]*?<details[^>]*><summary[\s\S]*?>Show</);
     expect(html).toMatch(/<aside class="[^"]*lg:sticky/);
     const summary = /<dl data-sale-summary[\s\S]*?<\/dl>/.exec(html)?.[0] ?? "";
-    for (const label of ["Net (you pay)", "Your profit", "Client price"]) expect(summary).toContain(label);
+    for (const label of ["Net", "Your profit", "Client price"]) expect(summary).toContain(label);
   });
 
   it("selling price (11, 12, 13): saved for the agency's own booking, for reports only; the charge does not change", async () => {
@@ -526,7 +526,7 @@ describe("booking screens", () => {
     const finished = renderToStaticMarkup(await ListPage({ searchParams: Promise.resolve({ tab: "not_finished" }) }));
     expect(finished).toMatch(/<a[^>]*aria-current="page"[^>]*>Not finished</);
     // One line per cell: the second lines (booked on, city, nights) show on hover or when the booking is opened.
-    expect(html).toMatch(/<span class="[^"]*md:hidden md:group-hover:block[^"]*">Booked /);
+    expect(html).toMatch(/<span class="[^"]*md:sr-only md:group-hover:not-sr-only[^"]*">Booked /);
     expect(html).toContain('href="/bookings/export?tab=all"');
     expect(html).not.toContain("1 room"); // one room: as before plan 10
     signInAs("B");

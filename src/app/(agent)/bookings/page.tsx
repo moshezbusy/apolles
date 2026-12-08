@@ -30,9 +30,10 @@ const TAB_LABEL: Record<BookingTab, string> = {
 const MAIN_TABS: BookingTab[] = ["all", "upcoming", "in_stay", "pending", "cancelled"];
 const MORE_TABS: BookingTab[] = BOOKING_TABS.filter((t) => !MAIN_TABS.includes(t));
 
-// A cell's second line: on a phone always (no hover there); from md up only when the row is
-// hovered or has the keyboard focus, so each cell reads as one line (owner decision 2026-12-08).
-const second = "md:hidden md:group-hover:block md:group-focus-within:block";
+// A cell's second line: on a phone always (no hover there); from md up only drawn when the row
+// is hovered or has the keyboard focus, so each cell reads as one line (owner decision
+// 2026-12-08). sr-only, not display:none: screen readers still read it.
+const second = "md:sr-only md:group-hover:not-sr-only md:group-focus-within:not-sr-only";
 
 const PAGE_SIZE = 20;
 const MAX_SHOWN = 200;

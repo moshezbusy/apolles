@@ -56,7 +56,7 @@ export function SellingPrice({
       {/* The summary (owner decision 2026-12-08): what the agency pays, its profit, the client's price. */}
       <dl data-sale-summary className="flex flex-col gap-1 rounded-[10px] bg-cream p-3 text-[13px] text-[#37413d]">
         <div className="flex justify-between gap-3">
-          <dt>Net (you pay)</dt>
+          <dt>Net</dt>
           <dd className="tabular-nums">{formatUsd(netMinor)}</dd>
         </div>
         <div className="flex justify-between gap-3">
