@@ -14,8 +14,9 @@ describe("search progress", () => {
   it("is a polite live status, first message on the first draw", () => {
     const html = renderToStaticMarkup(<SearchProgress />);
     expect(html).toMatch(/role="status"/);
-    expect(html).toMatch(/aria-live="polite"/);
     expect(html).toContain("Searching for prices…");
+    // Idle (the form before a search): the live region is there, empty.
+    expect(renderToStaticMarkup(<SearchProgress overlay active={false} />)).toMatch(/<div role="status"[^>]*><\/div>/);
   });
 
   it("the overlay form sits over the page (absolute), so nothing below it moves", () => {

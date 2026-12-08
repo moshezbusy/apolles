@@ -61,7 +61,7 @@ export function SearchForm({
       ) : null}
       {quoteId ? <input type="hidden" name="quote" value={quoteId} /> : null}
       <Fields shown={shown} minDate={earliest} maxDate={maxDate} pending={pending} multiRoomAllowed={multiRoomAllowed} countries={countries} showNationality={quoteId === null} />
-      {pending ? <SearchProgress overlay /> : null}
+      <SearchProgress overlay active={pending} />
     </form>
   );
 }
