@@ -391,7 +391,8 @@ describe("results page (screen 08)", () => {
     const hotel = await db.searchHotel.findFirstOrThrow({ where: { snapshotId: id, propertyId: "11" } });
     const offers = hotel.offers as { bedGroups: { priceCheckToken: string }[] }[];
     const card = html.slice(html.indexOf("<article"), html.indexOf("</article>"));
-    expect(card).toMatch(new RegExp(`<a[^>]*href="/search/${id}/hotels/11"[^>]*>Choose room</a>`));
+    const choose = /<a[^>]*href="([^"]*)"[^>]*>Choose room<\/a>/.exec(card);
+    expect(choose?.[1]).toBe(`/search/${id}/hotels/11`);
     expect(card.match(/<a /g)).toHaveLength(2); // the hotel's name and "Choose room"
     for (const word of ["<form", "<button", "<select", "Book this room", "Add to quote", "Room:", "data-rate-line"]) expect(card, word).not.toContain(word);
     for (const o of offers) for (const b of o.bedGroups) expect(html).not.toContain(b.priceCheckToken);
