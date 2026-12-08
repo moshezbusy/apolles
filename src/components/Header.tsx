@@ -1,32 +1,25 @@
 import Link from "next/link";
-import { createQuoteAction } from "@/app/(agent)/quotes/actions";
-import { MenuLink, SectionLabel, SectionLink, type NavSectionId } from "@/components/NavSection";
+import { MenuLink, SectionLink, type NavSectionId } from "@/components/NavSection";
 import { PhoneMenu, PhoneMenuSection, phoneMenuItem } from "@/components/PhoneMenu";
 import { SignOutButton } from "@/components/SignOutButton";
 import { formatUsd } from "@/lib/money";
 
-// Agent header (mockup 07). Quotes (All quotes, New quote, Clients), Bookings (All, Upcoming
-// stays, Completed, Cancelled) and Reporting (Overview, Balance history) are menus: plain <details> elements, so they need no client JavaScript.
-// Below lg the menus do not fit: a "Menu" button opens one panel with all of them, the agency's
-// settings and Sign out (plan 9). data-menu: MenuCloser closes an open menu on a tap outside.
-// The section of the open page is marked (NavSection.tsx), in the bar and in the phone menu.
+// Agent header (mockup 07; owner decision 2026-12-08, calmer design): four plain words, Search,
+// Quotes, Bookings and Reporting, with no menus. The pages under them are tabs inside each page
+// (SectionTabs.tsx: Quotes has All quotes and Clients, Reporting has Overview and Balance history;
+// Bookings has its status tabs). The balance and the agency menu stay. Below lg the words do not
+// fit: a "Menu" button opens one panel with them, the agency's settings and Sign out (plan 9).
+// data-menu: MenuCloser closes an open menu on a tap outside. The section of the open page is
+// marked (NavSection.tsx), in the bar and in the phone menu.
 
-const BOOKINGS = [
-  { href: "/bookings", label: "All bookings" },
-  { href: "/bookings?tab=upcoming", label: "Upcoming stays" },
-  { href: "/bookings?tab=completed", label: "Completed" },
-  { href: "/bookings?tab=cancelled", label: "Cancelled" },
-] as const;
+const SECTIONS: { section: NavSectionId; href: string; label: string }[] = [
+  { section: "search", href: "/search", label: "Search" },
+  { section: "quotes", href: "/quotes", label: "Quotes" },
+  { section: "bookings", href: "/bookings", label: "Bookings" },
+  { section: "reporting", href: "/reporting", label: "Reporting" },
+];
 
-const REPORTING = [
-  { href: "/reporting", label: "Overview" },
-  { href: "/balance", label: "Balance history" },
-] as const;
-
-const dropdown =
-  "absolute left-0 z-40 mt-2.5 flex w-[170px] flex-col rounded-[11px] border border-[#e1e6e3] bg-white p-[7px] shadow-[0_15px_38px_rgba(19,47,39,0.14)]";
 const dropdownItem = "rounded-[7px] px-2.5 py-2 text-left text-[12.5px] text-[#4d5a54] hover:bg-[#f1f6f3] hover:text-brand";
-const menuSummary = "flex cursor-pointer list-none items-center gap-1 font-semibold text-[#4d5a54] hover:text-brand";
 
 // "Test Travel" → "TT", "Caryotrip" → "CA". Shown in the avatar circle.
 export function initials(name: string): string {
@@ -44,18 +37,6 @@ function NewBadge({ count }: { count: number }) {
   ) : null;
 }
 
-function DesktopMenu({ label, section, badge = 0, children }: { label: string; section: NavSectionId; badge?: number; children: React.ReactNode }) {
-  return (
-    <details data-menu="nav" className="relative">
-      <summary className={menuSummary}>
-        <SectionLabel section={section}>{label}</SectionLabel>
-        <NewBadge count={badge} /> <span aria-hidden="true" className="text-[11px] text-[#8a938e]">▾</span>
-      </summary>
-      <div className={dropdown}>{children}</div>
-    </details>
-  );
-}
-
 // `newSelections`: the agency's quotes with a client selection not opened yet (a badge on Quotes).
 export function Header({ agencyName, balanceCents, newSelections = 0 }: { agencyName: string; balanceCents: number; newSelections?: number }) {
   return (
@@ -66,37 +47,12 @@ export function Header({ agencyName, balanceCents, newSelections = 0 }: { agency
         </Link>
 
         <nav aria-label="Main" className="hidden h-full items-center gap-6 text-[13px] lg:flex">
-          <SectionLink section="search" href="/search" className="flex h-full items-center font-semibold text-[#4d5a54] hover:text-brand">
-            Search
-          </SectionLink>
-          <DesktopMenu label="Quotes" section="quotes" badge={newSelections}>
-            <Link href="/quotes" className={dropdownItem}>
-              All quotes
-              <NewBadge count={newSelections} />
-            </Link>
-            <form action={createQuoteAction}>
-              <button type="submit" className={`w-full ${dropdownItem}`}>
-                New quote
-              </button>
-            </form>
-            <Link href="/clients" className={dropdownItem}>
-              Clients
-            </Link>
-          </DesktopMenu>
-          <DesktopMenu label="Bookings" section="bookings">
-            {BOOKINGS.map((item) => (
-              <Link key={item.href} href={item.href} className={dropdownItem}>
-                {item.label}
-              </Link>
-            ))}
-          </DesktopMenu>
-          <DesktopMenu label="Reporting" section="reporting">
-            {REPORTING.map((item) => (
-              <Link key={item.href} href={item.href} className={dropdownItem}>
-                {item.label}
-              </Link>
-            ))}
-          </DesktopMenu>
+          {SECTIONS.map((item) => (
+            <SectionLink key={item.href} section={item.section} href={item.href} className="flex h-full items-center font-semibold text-[#4d5a54] hover:text-brand">
+              {item.label}
+              {item.section === "quotes" ? <NewBadge count={newSelections} /> : null}
+            </SectionLink>
+          ))}
         </nav>
 
         <div className="ml-auto flex items-center gap-2.5 sm:gap-3.5">
@@ -135,35 +91,10 @@ export function Header({ agencyName, balanceCents, newSelections = 0 }: { agency
 
           <PhoneMenu className="lg:hidden">
             <PhoneMenuSection>
-              <MenuLink href="/search" className={phoneMenuItem}>
-                Search hotels
-              </MenuLink>
-            </PhoneMenuSection>
-            <PhoneMenuSection title="Quotes">
-              <MenuLink href="/quotes" className={phoneMenuItem}>
-                All quotes
-                <NewBadge count={newSelections} />
-              </MenuLink>
-              <form action={createQuoteAction}>
-                <button type="submit" className={phoneMenuItem}>
-                  New quote
-                </button>
-              </form>
-              <MenuLink href="/clients" className={phoneMenuItem}>
-                Clients
-              </MenuLink>
-            </PhoneMenuSection>
-            <PhoneMenuSection title="Bookings">
-              {BOOKINGS.map((item) => (
+              {SECTIONS.map((item) => (
                 <MenuLink key={item.href} href={item.href} className={phoneMenuItem}>
                   {item.label}
-                </MenuLink>
-              ))}
-            </PhoneMenuSection>
-            <PhoneMenuSection title="Reporting">
-              {REPORTING.map((item) => (
-                <MenuLink key={item.href} href={item.href} className={phoneMenuItem}>
-                  {item.label}
+                  {item.section === "quotes" ? <NewBadge count={newSelections} /> : null}
                 </MenuLink>
               ))}
             </PhoneMenuSection>

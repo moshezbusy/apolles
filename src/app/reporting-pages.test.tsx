@@ -48,6 +48,8 @@ describe("reporting (19)", () => {
     expect(html).not.toContain("7,777.00");
     for (const label of ["This month", "Last 7 days", "Last month", "This year", "Custom range"]) expect(html).toContain(label);
     expect(html).toContain('href="/reporting/export?range=month"');
+    // The pages of Reporting are tabs on the page (owner decision 2026-12-08).
+    expect(html).toMatch(/<nav aria-label="Reporting pages"[\s\S]*href="\/balance"[^>]*>Balance history</);
     const custom = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ range: "custom", from: "2020-01-01", to: "2020-01-31" }) }));
     expect(custom).toContain("No bookings in this period.");
   });

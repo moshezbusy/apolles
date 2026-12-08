@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SectionTabs } from "@/components/SectionTabs";
 import { btnSecondary, card, cell, emptyState, link, pageTitle, table, tableWrap, tbody, td, th, thead, tr } from "@/components/ui";
 import { formatUsd } from "@/lib/money";
 import { requireAgent } from "@/server/auth/guards";
@@ -53,6 +54,7 @@ export default async function BalancePage({ searchParams }: { searchParams: Sear
   return (
     <main className="flex-1">
       <div className="mx-auto flex w-[min(1260px,calc(100%-40px))] flex-col gap-6 pb-16 pt-8">
+        <SectionTabs section="reporting" current="/balance" />
         <div>
           <h1 className={pageTitle}>Balance</h1>
           <p className="mt-1 text-[13px] text-muted">Your prepaid USD balance, top-ups and charges.</p>

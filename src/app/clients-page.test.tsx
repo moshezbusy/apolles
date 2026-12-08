@@ -59,6 +59,8 @@ describe("/clients page", () => {
     const html = await render();
     expect(requireAgent).toHaveBeenCalled();
     expect(html).toContain("Clients");
+    // Clients is a tab of Quotes (owner decision 2026-12-08).
+    expect(html).toMatch(/<nav aria-label="Quotes pages"[\s\S]*href="\/quotes"[^>]*>All quotes</);
     expect(html).toContain("Daniel Levy");
     expect(html).toContain("1 client");
     expect(html).not.toContain("Secret");

@@ -298,7 +298,9 @@ describe("search action and destinations (screen 07)", () => {
     const { default: SearchPage } = await import("./(agent)/search/page");
     const html = renderToStaticMarkup(await SearchPage({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("Hotel search");
-    expect(html).toContain("Search hotel availability and rates."); // not "live": the demo shows sample data
+    // Owner decision 2026-12-08: no explanation sentence; the search box comes straight after the title.
+    expect(html).not.toContain("Search hotel availability and rates.");
+    expect(html).toMatch(/<h1[^>]*>Hotel search<\/h1>\s*<section/);
     expect(html).toContain('name="checkin"');
     expect(html).toContain('name="room_adults"');
     expect(html).toContain('name="nationality"');
@@ -376,26 +378,22 @@ describe("results page (screen 08)", () => {
     expect(html).toContain("2 nights, 2 rooms, 4 adults, 1 child");
     expect([...html.matchAll(/name="room_adults" value="(\d+)"/g)].map((m) => m[1])).toEqual(["2", "2"]);
     expect(html).toContain("2 rooms · 5 guests");
-    // Quotes are for one room (plan 10): the card says so instead of offering "Add to quote".
-    expect(html).toContain("Quotes are for one room for now.");
+    // The card has one button, "Choose room" (owner decision 2026-12-08); the room is chosen on the hotel page.
     expect(html).not.toContain("Add to quote");
-    expect(html).toContain("Book this room");
+    expect(html).toContain(">Choose room</a>");
   });
 
-  it("each card shows the room behind its price, with Book this room and Add to quote for that rate (no price-check token)", async () => {
+  // Owner decision 2026-12-08 (calmer design): one button per card, the price is the biggest thing.
+  it("each card has one button, Choose room, that opens the hotel's rooms; no form, no price-check token", async () => {
     signInAs("A");
     const id = await search("A");
     const html = await renderResults(id);
     const hotel = await db.searchHotel.findFirstOrThrow({ where: { snapshotId: id, propertyId: "11" } });
-    const offers = hotel.offers as { rateId: string; roomName: string; price: { total: { minor: number } }; bedGroups: { priceCheckToken: string }[] }[];
-    const best = [...offers].sort((x, y) => x.price.total.minor - y.price.total.minor)[0]!;
-    expect(html).toContain("<strong>Room:</strong> ");
-    expect(html).toContain(best.roomName.replace(/&/g, "&amp;"));
-    // The rate is named by its room and its rate id together.
-    const bestRoomId = (hotel.offers as { rateId: string; roomId: string }[]).find((o) => o.rateId === best.rateId)!.roomId;
-    expect(html).toContain(`name="r" value="${bestRoomId}~${best.rateId}"`);
-    expect(html).toContain("Book this room");
-    expect(html).toContain("Add to quote");
+    const offers = hotel.offers as { bedGroups: { priceCheckToken: string }[] }[];
+    const card = html.slice(html.indexOf("<article"), html.indexOf("</article>"));
+    expect(card).toMatch(new RegExp(`<a[^>]*href="/search/${id}/hotels/11"[^>]*>Choose room</a>`));
+    expect(card.match(/<a /g)).toHaveLength(2); // the hotel's name and "Choose room"
+    for (const word of ["<form", "<button", "<select", "Book this room", "Add to quote", "Room:", "data-rate-line"]) expect(card, word).not.toContain(word);
     for (const o of offers) for (const b of o.bedGroups) expect(html).not.toContain(b.priceCheckToken);
   });
 
@@ -406,18 +404,15 @@ describe("results page (screen 08)", () => {
     expect(html).toContain(`href="/search/${id}/hotels/11?sort=price_asc&amp;cursor=0"`);
   });
 
-  // Owner decision 2026-12-01 (docs/plans/2026-12-01-admin-supplier-tag-and-search-screens.md).
-  it("the card has one line with the board and the cancellation of the room shown, and no free-cancellation badge", async () => {
+  it("the card says free cancellation in one green line only when the room shown has it", async () => {
     signInAs("A");
     const id = await search("A");
     const html = await renderResults(id);
-    expect(html).toMatch(/<p[^>]*data-rate-line[^>]*><span[^>]*>Room only<\/span> · <span[^>]*>Non-refundable<\/span><\/p>/);
-    expect(html).not.toContain("Free cancellation on other rooms");
-    expect(html).not.toContain("Free cancellation available");
+    expect(html).not.toContain("data-free-cancel");
+    expect(html).not.toContain("Non-refundable");
     // With the filter, the room shown is the cheapest one with free cancellation: the line says so.
     const free = await renderResults(id, { free: "1" });
-    expect(free).toMatch(/<p[^>]*data-rate-line[^>]*><span[^>]*>Breakfast<\/span> · <span[^>]*>Free cancellation until [^<]+<\/span><\/p>/);
-    expect(free).not.toContain("on other rooms");
+    expect(free).toMatch(/<p[^>]*data-free-cancel[^>]*>Free cancellation until [^<]+<\/p>/);
   });
 
   it("the stars sit right next to the hotel's name", async () => {
@@ -442,21 +437,6 @@ describe("results page (screen 08)", () => {
     const html = await renderResults(id, { room: "family" });
     expect(html).toContain("More to pay at the property");
     expect(await renderResults(id)).not.toContain("More to pay at the property");
-  });
-
-  it("one Add to quote button with a menu: the open quotes and New quote, no separate picker", async () => {
-    await db.user.create({ data: { id: "user-1", email: "a@t.local", name: "A", role: "AGENT", agencyId: "A" } });
-    const quote = await db.quote.create({ data: { agencyId: "A", createdById: "user-1", title: "Paris Spring", editedAt: new Date() } });
-    signInAs("A");
-    const html = await renderResults(await search("A"));
-    const card = html.slice(html.indexOf("<article"), html.indexOf("</article>"));
-    expect(card.match(/Add to quote/g)).toHaveLength(1);
-    expect(card).not.toContain('<select name="quoteId"');
-    expect(card).not.toContain('aria-label="Quote"');
-    expect(card).toMatch(/<summary[^>]*>Add to quote/);
-    expect([...card.matchAll(/<button[^>]*data-quote-id="([a-z0-9]+)"[^>]*>/g)].map((m) => m[1])).toEqual([quote.id, "new"]);
-    expect(card).toContain("Paris Spring");
-    expect(card).toContain("New quote");
   });
 
   it("an agent never gets the supplier's name, also for a rate of the second supplier", async () => {
@@ -771,8 +751,10 @@ describe("hotel page (screen 09)", () => {
     // Both rates of the room are there, each with its own form.
     expect(html).toContain('name="r" value="room-0~rate-0-0"');
     expect(html).toContain('name="r" value="room-0~rate-extra"');
-    expect(html.match(/>Book room</g)).toHaveLength(4);
+    expect(html.match(/>Book<\/button>/g)).toHaveLength(4);
     expect(html.match(/Add to quote/g)).toHaveLength(4);
+    // One primary button per rate; "Add to quote" is a small text link (owner decision 2026-12-08).
+    expect(html.match(/<summary[^>]*data-add-to-quote="link"/g)).toHaveLength(4);
   });
 
   it("on a phone the price still says what it is for (the column header is hidden there)", async () => {
@@ -785,7 +767,7 @@ describe("hotel page (screen 09)", () => {
     await addRate(id, "11", 0, { rateId: "rate-nobed", bedGroups: [] });
     const html = await renderHotel(id);
     const form = /<form id="book-rate-\d+"[^>]*>(?:(?!<\/form>).)*name="r" value="room-0~rate-nobed"(?:(?!<\/form>).)*<\/form>/.exec(html)?.[0] ?? "";
-    expect(form).toContain("Book room");
+    expect(form).toContain(">Book</button>");
     expect(form).not.toContain('name="b"');
   });
 
@@ -853,6 +835,6 @@ describe("hotel page (screen 09)", () => {
     const several = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id: snapshotId, propertyId: "11" }), searchParams: Promise.resolve({}) }));
     expect(several).toContain("Quotes are for one room for now.");
     expect(several).not.toContain("Add to quote");
-    expect(several).toContain("Book room");
+    expect(several).toContain(">Book</button>");
   });
 });

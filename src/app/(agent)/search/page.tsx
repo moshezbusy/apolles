@@ -73,8 +73,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
 
   return (
     <main className="mx-auto w-[min(1260px,calc(100%-40px))] py-10">
+      {/* Owner decision 2026-12-08: no explanation under the title; the search box comes first. */}
       <h1 className={pageTitle}>Hotel search</h1>
-      <p className="mt-1 text-sm text-muted">Search hotel availability and rates.</p>
       {quote ? (
         <p className={`${alertInfo} mt-4`}>
           Adding hotels to {quoteCode(quote.number)} {quote.title ? `· ${quote.title}` : ""}. Choose a room, then &quot;Add to quote&quot;.
@@ -85,7 +85,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
           Those dates have passed. Pick new dates.
         </p>
       ) : null}
-      <section className={`${card} mt-6 p-5`}>
+      <section className={`${card} mt-4 p-5`}>
         <SearchForm
           key={again?.id ?? "new"}
           action={startSearchAction}

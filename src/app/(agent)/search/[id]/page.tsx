@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { alertError, alertInfo, btnPrimary, btnSecondary, card, emptyState, input, inputUnsized, label, link } from "@/components/ui";
+import { alertError, alertInfo, btnPrimary, btnSecondary, card, emptyState, input, label, link } from "@/components/ui";
 import { requireAgent } from "@/server/auth/guards";
 import { minorToUsdText, parseListOptions, priceProblem } from "@/server/search/list-options";
-import { listResults, offerRef, searchSummary, type ListOptions } from "@/server/search/search";
+import { listResults, searchSummary, type ListOptions } from "@/server/search/search";
 import { searchAgainAction, startSearchAction } from "../actions";
 import { searchDateRange } from "../dates";
 import { formValuesOf, shortDate, stayText } from "../parts";
@@ -15,12 +15,8 @@ import { FiltersPanel, SortSelect } from "./filters-panel";
 import { keptParams, resultsHref } from "../kept-params";
 import { quoteParam } from "../quote-param";
 import { SubmitButton } from "../../_components/submit-button";
-import { addToQuoteAction } from "../../quotes/actions";
-import { AddToQuote } from "../../quotes/add-to-quote";
-import { QUOTES_ONE_ROOM, openQuotes } from "@/server/quotes/quotes";
 import { multiRoomAllowed } from "@/server/supplier";
 import { countryOptions } from "@/lib/countries";
-import type { HotelCard } from "@/server/search/search";
 
 export const metadata: Metadata = { title: "Search results | Apolles", robots: { index: false, follow: false } };
 
@@ -85,53 +81,6 @@ function priceField(minor: number | undefined): string {
   return minor === undefined ? "" : minorToUsdText(minor);
 }
 
-// The actions of a card, for the rate behind its price: "Book this room" opens guest details and
-// "Add to quote" adds it; the server reads the room and the price from the search (plan 8d-3).
-// One button each (owner decision 2026-12-01): "Add to quote" opens a menu of the open quotes.
-// A search of several rooms cannot go into a quote (plan 10): the card says so instead.
-function CardActions({
-  best,
-  place,
-  snapshotId,
-  quotes,
-  quoteId,
-  severalRooms,
-}: {
-  best: NonNullable<HotelCard["best"]>;
-  place: number; // the card's place on the page: its form's id (never built from supplier ids)
-  snapshotId: string;
-  quotes: { id: string; label: string }[];
-  quoteId: string | null;
-  severalRooms: boolean;
-}) {
-  const { offer } = best;
-  const formId = `card-${place}`;
-  return (
-    <>
-      <form id={formId} method="get" action="/book/new" className="flex flex-col gap-2">
-        <input type="hidden" name="s" value={snapshotId} />
-        <input type="hidden" name="p" value={offer.propertyId} />
-        <input type="hidden" name="r" value={offerRef(offer)} />
-        {offer.bedGroups.length === 1 ? (
-          <input type="hidden" name="b" value={offer.bedGroups[0]!.id} />
-        ) : (
-          <select name="b" aria-label="Bed type" defaultValue={offer.bedGroups[0]?.id} className={`${inputUnsized} w-full text-base sm:text-xs`}>
-            {offer.bedGroups.map((bed) => (
-              <option key={bed.id} value={bed.id}>
-                {bed.description}
-              </option>
-            ))}
-          </select>
-        )}
-        <button type="submit" className={`${btnPrimary} w-full whitespace-nowrap`}>
-          Book this room
-        </button>
-      </form>
-      {severalRooms ? <p className="text-xs text-muted">{QUOTES_ONE_ROOM}</p> : <AddToQuote formId={formId} quotes={quotes} defaultQuoteId={quoteId} action={addToQuoteAction} />}
-    </>
-  );
-}
-
 // Screen 08: the results of one search, read from its stored snapshot (filters, sorting and
 // paging never call the supplier). No map in phase 1. Prices are the supplier's totals for
 // the whole stay, never divided per night (BP5).
@@ -165,9 +114,6 @@ export default async function ResultsPage({ params, searchParams }: { params: Pa
   const partOf = result.hasMoreFromSupplier ? `the first ${result.loaded.toLocaleString("en-US")} of ${result.candidates.toLocaleString("en-US")} hotels in this destination` : null;
   const loadNotice = noticeText(LOAD_MORE_NOTICE, query.notice);
   const againNotice = noticeText(SEARCH_AGAIN_NOTICE, query.again);
-  // Plan 5b: "Add to quote" lists the agency's open quotes; one opened from a quote is preselected.
-  const severalRooms = summary.rooms.length > 1;
-  const quotes = summary.expired || severalRooms ? [] : (await openQuotes(agencyId, quoteId)).map((q) => ({ id: q.id, label: q.label }));
 
   return (
     <main className="mx-auto w-[min(1260px,calc(100%-40px))] py-6">
@@ -294,17 +240,14 @@ export default async function ResultsPage({ params, searchParams }: { params: Pa
                   </p>
                 )
               ) : (
-                result.hotels.map((hotel, place) => {
+                result.hotels.map((hotel) => {
                   const href = `/search/${id}/hotels/${encodeURIComponent(hotel.propertyId)}${backTo ? `?${backTo}` : ""}`;
+                  // One button (owner decision 2026-12-08): the room, the bed and "Add to quote" are on the hotel page.
                   return (
                     <ResultCard key={hotel.propertyId} hotel={hotel} href={href} stay={stayText(summary)} now={now}>
-                      {hotel.best ? (
-                        <CardActions best={hotel.best} place={place} snapshotId={id} quotes={quotes} quoteId={quoteId} severalRooms={severalRooms} />
-                      ) : (
-                        <Link href={href} className={`${btnPrimary} w-full`}>
-                          View rooms
-                        </Link>
-                      )}
+                      <Link href={href} className={`${btnPrimary} w-full`}>
+                        Choose room
+                      </Link>
                     </ResultCard>
                   );
                 })

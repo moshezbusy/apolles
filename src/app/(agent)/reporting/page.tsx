@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DateField } from "@/components/date-picker/DateField";
 import Link from "next/link";
+import { SectionTabs } from "@/components/SectionTabs";
 import { btnPrimary, btnSecondary, card, cell, link, pageTitle, table, tableWrap, tbody, td, th, thead, tr } from "@/components/ui";
 import { formatUsd } from "@/lib/money";
 import { requireAgent } from "@/server/auth/guards";
@@ -72,6 +73,7 @@ export default async function ReportingPage({
 
   return (
     <main className="mx-auto flex w-[min(1260px,calc(100%-40px))] flex-col gap-6 pb-16 pt-8">
+      <SectionTabs section="reporting" current="/reporting" />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className={pageTitle}>Reporting</h1>

@@ -15,6 +15,8 @@ type Action = (previous: ActionState, formData: FormData) => Promise<ActionState
 // the box is as wide as the card or the actions cell, so the panel never runs off a phone screen.
 const panel =
   "absolute right-0 z-20 mt-1.5 flex w-[min(340px,calc(100vw-56px))] flex-col rounded-[11px] border border-[#e1e6e3] bg-white p-[7px] text-left shadow-[0_15px_38px_rgba(19,47,39,0.14)]";
+// The small text link form: the look of the page's other text links, at the rate row's size.
+const linkSummary = "inline-flex min-h-10 items-center text-[13px] font-semibold text-brand hover:underline";
 const item =
   "flex w-full items-center justify-between gap-2 rounded-[7px] px-2.5 py-2 text-left text-[12.5px] text-[#4d5a54] hover:bg-[#f1f6f3] hover:text-brand disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -33,11 +35,14 @@ export function AddToQuote({
   quotes,
   defaultQuoteId,
   action,
+  variant = "button",
 }: {
   formId: string;
   quotes: { id: string; label: string }[];
   defaultQuoteId: string | null;
   action: Action;
+  // "link": a small text link next to the rate's one primary button (hotel page, owner decision 2026-12-08).
+  variant?: "button" | "link";
 }) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(action, null);
   // After an add, the quote it went to comes first (also a quote just made by "New quote"), so
@@ -71,7 +76,10 @@ export function AddToQuote({
   return (
     <>
       <details data-menu="nav">
-        <summary className={`${btnSecondary} w-full cursor-pointer list-none gap-1.5 whitespace-nowrap [&::-webkit-details-marker]:hidden`}>
+        <summary
+          data-add-to-quote={variant}
+          className={`${variant === "link" ? linkSummary : `${btnSecondary} w-full`} cursor-pointer list-none gap-1.5 whitespace-nowrap [&::-webkit-details-marker]:hidden`}
+        >
           {pending ? "Adding…" : "Add to quote"}
           <span aria-hidden="true" className="text-[11px] text-[#8a938e]">
             ▾

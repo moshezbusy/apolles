@@ -66,19 +66,23 @@ describe("Header", () => {
   // The phone Menu (plan 9): the panel of the <details data-menu="nav"> whose summary is "Menu".
   const phoneMenu = /<details[^>]*data-menu="nav"[^>]*>\s*<summary[^>]*aria-label="Menu"[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
 
-  it("has a Menu for phones, hidden from lg up, with every page of the desktop menus", () => {
+  it("has a Menu for phones, hidden from lg up, with the four sections and the agency's pages", () => {
     expect(phoneMenu).toMatch(/<details[^>]*class="[^"]*lg:hidden/);
-    for (const href of ["/search", "/quotes", "/clients", "/bookings", "/bookings?tab=upcoming", "/bookings?tab=completed", "/bookings?tab=cancelled", "/reporting", "/balance", "/settings"]) {
+    for (const href of ["/search", "/quotes", "/bookings", "/reporting", "/balance", "/settings"]) {
       expect(phoneMenu, href).toContain(`href="${href}"`);
     }
-    expect(phoneMenu).toContain(">New quote</button>");
     expect(phoneMenu).toMatch(/<form[^>]*action="\/logout"/);
     expect(phoneMenu).toContain("Test Travel");
   });
 
-  it("the desktop menus and the agency menu are menus that close on a tap outside (data-menu)", () => {
+  // Owner decision 2026-12-08 (calmer design): four plain words, no dropdowns or chevrons.
+  it("the bar is four plain links: Search, Quotes, Bookings, Reporting; only the agency menu opens", () => {
+    const nav = /<nav aria-label="Main"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "";
+    expect([...nav.matchAll(/<a[^>]*href="([^"]+)"[^>]*>([^<]+)</g)].map((m) => `${m[1]} ${m[2]}`)).toEqual(["/search Search", "/quotes Quotes", "/bookings Bookings", "/reporting Reporting"]);
+    expect(nav).not.toContain("<details");
+    expect(nav).not.toContain("▾");
     const menus = [...html.matchAll(/<details[^>]*>/g)].map((m) => m[0]);
-    expect(menus.length).toBeGreaterThanOrEqual(5);
+    expect(menus).toHaveLength(2); // the agency menu and the phone Menu
     for (const tag of menus) expect(tag).toMatch(/data-menu="nav"/);
   });
 
@@ -86,13 +90,11 @@ describe("Header", () => {
     expect(html).toContain("Apolles");
   });
 
-  it("shows Search as a link, and Quotes and Reporting as menus", () => {
-    expect(html).toMatch(/<a[^>]*href="\/search"[^>]*>Search<\/a>/);
-    expect(html).toMatch(/<a[^>]*href="\/quotes"[^>]*>All quotes<\/a>/);
-    expect(html).toMatch(/<a[^>]*href="\/clients"[^>]*>Clients<\/a>/);
-    expect(html).toMatch(/<a[^>]*href="\/reporting"[^>]*>Overview<\/a>/);
-    expect(html).toMatch(/<a[^>]*href="\/balance"[^>]*>Balance history<\/a>/);
-    expect(html).not.toContain("Coming soon");
+  it("Quotes shows how many quotes have a new client selection", () => {
+    const withNew = renderToStaticMarkup(<Header agencyName="Test Travel" balanceCents={0} newSelections={2} />);
+    const nav = /<nav aria-label="Main"[\s\S]*?<\/nav>/.exec(withNew)?.[0] ?? "";
+    expect(nav).toMatch(/href="\/quotes"[\s\S]*2 new/);
+    expect(html).not.toContain(" new<");
   });
 
   it("shows the balance chip of the mockup: the amount with a small 'Balance' label", () => {
@@ -110,14 +112,6 @@ describe("Header", () => {
     const summary = [...html.matchAll(/<summary[^>]*>[\s\S]*?<\/summary>/g)].map((m) => m[0]).find((s) => s.includes("Test Travel")) ?? "";
     expect(summary).toMatch(/<span class="[^"]*sr-only[^"]*">Test Travel<\/span>/);
     expect(summary).not.toMatch(/class="hidden[^"]*">Test Travel</);
-  });
-
-  it("Bookings is a menu: all bookings, upcoming stays, completed, cancelled", () => {
-    expect(html).toMatch(/<a[^>]*href="\/bookings"[^>]*>All bookings<\/a>/);
-    expect(html).toMatch(/<a[^>]*href="\/bookings\?tab=upcoming"[^>]*>Upcoming stays<\/a>/);
-    expect(html).toMatch(/<a[^>]*href="\/bookings\?tab=completed"[^>]*>Completed<\/a>/);
-    expect(html).toMatch(/<a[^>]*href="\/bookings\?tab=cancelled"[^>]*>Cancelled<\/a>/);
-    expect(html).toContain(">New quote</button>");
   });
 
   it("shows the balance as a link to /balance", () => {

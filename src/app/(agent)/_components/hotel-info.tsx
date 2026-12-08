@@ -33,14 +33,42 @@ export function SupplierText({ html }: { html: string | null | undefined }) {
   );
 }
 
-export function Policies({ content }: { content: PropertyContent }) {
+// `folded` (review and book, owner decision 2026-12-08): the same policies, all together in one
+// box (AP3), behind a "Show" the agent opens; the box and its title are always on the page.
+export function Policies({ content, folded = false }: { content: PropertyContent; folded?: boolean }) {
+  if (!folded) {
+    return (
+      <section id="policies" aria-labelledby="policies-title" className={`${card} bg-white p-5`}>
+        <h2 id="policies-title" className={sectionTitle}>
+          Policies
+        </h2>
+        <PolicyList content={content} />
+      </section>
+    );
+  }
+  return (
+    <section id="policies" aria-labelledby="policies-title" className={`${card} bg-white p-5`}>
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-baseline justify-between gap-3 [&::-webkit-details-marker]:hidden">
+          <div>
+            <h2 id="policies-title" className={sectionTitle}>
+              Hotel policies
+            </h2>
+            <p className="text-xs text-muted">Check-in, check-out, fees and what to know before you go</p>
+          </div>
+          <span className="text-sm font-semibold text-brand group-open:hidden">Show</span>
+          <span className="hidden text-sm font-semibold text-brand group-open:inline">Hide</span>
+        </summary>
+        <PolicyList content={content} />
+      </details>
+    </section>
+  );
+}
+
+function PolicyList({ content }: { content: PropertyContent }) {
   const { checkin, checkout, fees } = content;
   const checkinTime = [checkin.beginTime, checkin.endTime].filter(Boolean).join(" to ");
   return (
-    <section id="policies" aria-labelledby="policies-title" className={`${card} bg-white p-5`}>
-      <h2 id="policies-title" className={sectionTitle}>
-        Policies
-      </h2>
       <dl className="mt-4 grid gap-5 md:grid-cols-2">
         <div>
           <dt className="text-sm font-bold text-ink">Check-in</dt>
@@ -80,7 +108,6 @@ export function Policies({ content }: { content: PropertyContent }) {
           </div>
         ) : null}
       </dl>
-    </section>
   );
 }
 

@@ -37,3 +37,7 @@ Rules that still win over a mockup: Expedia's requirements, then the approved sp
 and no card data is ever taken. A "Mockup demo only" box in a mockup is not part of the screen.
 
 Owner decision about which screens to build: `docs/decisions/2026-11-17-build-all-mockup-screens.md`.
+Later owner decisions change some screens; where they differ from a mockup, the decision wins:
+- `docs/decisions/2026-12-08-calmer-design-and-booking-tools.md`: a header of four plain words with tabs inside
+  the pages, one button per result card, one "Book" per rate, folded policies on review and book, and five
+  booking tabs.
