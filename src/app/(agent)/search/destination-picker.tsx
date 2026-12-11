@@ -142,7 +142,7 @@ export function DestinationPicker({ defaultId, defaultLabel, defaultPropertyId =
         <ul
           id={listId}
           role="listbox"
-          className="absolute left-0 right-0 z-40 mt-1.5 max-h-72 overflow-auto rounded-[11px] border border-[#e1e6e3] bg-white p-1.5 shadow-[0_15px_38px_rgba(19,47,39,0.14)]"
+          className="absolute left-0 right-0 z-40 mt-1.5 max-h-72 overflow-auto rounded-[11px] border border-[#e2e6ee] bg-white p-1.5 shadow-[0_15px_38px_rgba(12,13,14,0.14)]"
         >
           {options.map((option, index) => (
             <li
@@ -150,7 +150,7 @@ export function DestinationPicker({ defaultId, defaultLabel, defaultPropertyId =
               id={`${listId}-${index}`}
               role="option"
               aria-selected={index === active}
-              className={`cursor-pointer rounded-[7px] px-2.5 py-2 text-[13px] ${index === active ? "bg-[#f1f6f3] text-brand" : "text-ink"}`}
+              className={`cursor-pointer rounded-[7px] px-2.5 py-2 text-[13px] ${index === active ? "bg-[#f2f4fa] text-brand" : "text-ink"}`}
               onMouseDown={(event) => {
                 event.preventDefault();
                 pick(option);
@@ -165,7 +165,7 @@ export function DestinationPicker({ defaultId, defaultLabel, defaultPropertyId =
       {showNoMatch || showLimited ? (
         <p
           role="status"
-          className="absolute left-0 right-0 z-40 mt-1.5 rounded-[11px] border border-[#e1e6e3] bg-white px-4 py-3 text-[13px] text-muted shadow-[0_15px_38px_rgba(19,47,39,0.14)]"
+          className="absolute left-0 right-0 z-40 mt-1.5 rounded-[11px] border border-[#e2e6ee] bg-white px-4 py-3 text-[13px] text-muted shadow-[0_15px_38px_rgba(12,13,14,0.14)]"
         >
           {showLimited ? TOO_MANY_TEXT : noMatchText(text.trim())}
         </p>

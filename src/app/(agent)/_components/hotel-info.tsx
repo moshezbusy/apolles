@@ -16,7 +16,7 @@ export function SupplierText({ html }: { html: string | null | undefined }) {
   if (blocks.length === 0) return null;
   const items = blocks.filter((b) => b.kind === "li");
   return (
-    <div className="flex flex-col gap-1.5 text-[13.5px] leading-relaxed text-[#37413d]">
+    <div className="flex flex-col gap-1.5 text-[13.5px] leading-relaxed text-[#3a3e48]">
       {blocks
         .filter((b) => b.kind === "p")
         .map((b, i) => (
@@ -70,7 +70,7 @@ function PolicyList({ content }: { content: PropertyContent }) {
       <dl className="mt-4 grid gap-5 md:grid-cols-2">
         <div>
           <dt className="text-sm font-bold text-ink">Check-in</dt>
-          <dd className="mt-1 flex flex-col gap-1.5 text-[13.5px] text-[#37413d]">
+          <dd className="mt-1 flex flex-col gap-1.5 text-[13.5px] text-[#3a3e48]">
             {checkinTime ? <p>From {checkinTime}</p> : null}
             {checkin.minAge ? <p>Minimum check-in age: {checkin.minAge}</p> : null}
             <SupplierText html={checkin.instructions} />
@@ -78,7 +78,7 @@ function PolicyList({ content }: { content: PropertyContent }) {
         </div>
         <div>
           <dt className="text-sm font-bold text-ink">Check-out</dt>
-          <dd className="mt-1 text-[13.5px] text-[#37413d]">{checkout.time ? `By ${checkout.time}` : "See the hotel's instructions"}</dd>
+          <dd className="mt-1 text-[13.5px] text-[#3a3e48]">{checkout.time ? `By ${checkout.time}` : "See the hotel's instructions"}</dd>
         </div>
         {checkin.specialInstructions ? (
           <div>
@@ -121,7 +121,7 @@ export function PriceDetails({ price, stay, compact = false }: { price: PriceBre
     <div>
       <p className={`${compact ? "text-[17px] leading-tight" : "text-[20px]"} font-extrabold tabular-nums text-ink`}>{money(price.total)}</p>
       <p className={`text-xs text-muted ${compact ? "md:hidden" : ""}`}>Total for {stay}</p>
-      <dl className={`${compact ? "mt-1 max-w-[230px]" : "mt-2"} flex flex-col gap-0.5 text-xs text-[#37413d]`}>
+      <dl className={`${compact ? "mt-1 max-w-[230px]" : "mt-2"} flex flex-col gap-0.5 text-xs text-[#3a3e48]`}>
         {price.lines.map((line) => (
           <div key={line.kind} className="flex justify-between gap-3">
             <dt>{LINE_LABEL[line.kind]}</dt>
@@ -170,7 +170,7 @@ export function CancellationPolicy({
 }) {
   const terms = { refundable, cancelPenalties: penalties, nonrefundableDateRanges, ...(total && nights ? { price: { total, nights } } : {}) };
   return (
-    <ul className="flex flex-col gap-1 text-xs text-[#37413d]">
+    <ul className="flex flex-col gap-1 text-xs text-[#3a3e48]">
       {penalties.map((p, i) => (
         <li key={i}>{penaltyText(p)}</li>
       ))}

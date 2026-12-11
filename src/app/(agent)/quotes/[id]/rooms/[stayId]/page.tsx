@@ -46,8 +46,8 @@ export default async function OtherRoomsPage({ params, searchParams }: { params:
               <li key={`${offer.rateId}-${bed.id}`} className={`${card} flex flex-wrap items-center justify-between gap-3 bg-white p-4`}>
                 <div className="min-w-[220px] flex-1">
                   <p className="text-[15px] font-bold text-ink">{offer.roomName}</p>
-                  <p className="text-[13px] text-[#37413d]">{bed.description}</p>
-                  <RateIncludes amenities={offer.amenities} className="text-[13px] text-[#37413d]" />
+                  <p className="text-[13px] text-[#3a3e48]">{bed.description}</p>
+                  <RateIncludes amenities={offer.amenities} className="text-[13px] text-[#3a3e48]" />
                   <p className={`text-[13px] font-bold ${cancel.refundable ? "text-[#2f7d4a]" : "text-[#9b3b2e]"}`}>{cancel.text}</p>
                 </div>
                 <div className="text-right">

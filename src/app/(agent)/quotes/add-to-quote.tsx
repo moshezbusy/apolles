@@ -14,11 +14,11 @@ type Action = (previous: ActionState, formData: FormData) => Promise<ActionState
 // itself is not positioned, so the panel is placed against that box, which must be `relative`):
 // the box is as wide as the card or the actions cell, so the panel never runs off a phone screen.
 const panel =
-  "absolute right-0 z-20 mt-1.5 flex w-[min(340px,calc(100vw-56px))] flex-col rounded-[11px] border border-[#e1e6e3] bg-white p-[7px] text-left shadow-[0_15px_38px_rgba(19,47,39,0.14)]";
+  "absolute right-0 z-20 mt-1.5 flex w-[min(340px,calc(100vw-56px))] flex-col rounded-[11px] border border-[#e2e6ee] bg-white p-[7px] text-left shadow-[0_15px_38px_rgba(12,13,14,0.14)]";
 // The small text link form: the look of the page's other text links, at the rate row's size.
 const linkSummary = "inline-flex min-h-10 items-center text-[13px] font-semibold text-brand hover:underline";
 const item =
-  "flex w-full items-center justify-between gap-2 rounded-[7px] px-2.5 py-2 text-left text-[12.5px] text-[#4d5a54] hover:bg-[#f1f6f3] hover:text-brand disabled:cursor-not-allowed disabled:opacity-60";
+  "flex w-full items-center justify-between gap-2 rounded-[7px] px-2.5 py-2 text-left text-[12.5px] text-[#4a4f5c] hover:bg-[#f2f4fa] hover:text-brand disabled:cursor-not-allowed disabled:opacity-60";
 
 // "Add to quote" on the results cards (screen 08) and the rate rows (screen 09): one button that
 // opens a menu of the agency's open quotes and "New quote" (owner decision 2026-12-01). A choice
@@ -81,14 +81,14 @@ export function AddToQuote({
           className={`${variant === "link" ? linkSummary : `${btnSecondary} w-full`} cursor-pointer list-none gap-1.5 whitespace-nowrap [&::-webkit-details-marker]:hidden`}
         >
           {pending ? "Adding…" : "Add to quote"}
-          <span aria-hidden="true" className="text-[11px] text-[#8a938e]">
+          <span aria-hidden="true" className="text-[11px] text-[#8a8f9c]">
             ▾
           </span>
         </summary>
         <div className={panel}>
           {ordered.length > 0 ? (
             <>
-              <p className="px-2.5 pb-1 pt-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#5f6863]">Your open quotes</p>
+              <p className="px-2.5 pb-1 pt-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#5a5f6c]">Your open quotes</p>
               <div className="flex max-h-60 flex-col overflow-y-auto">
                 {ordered.map((q) => (
                   <button key={q.id} type="button" data-quote-id={q.id} title={q.label} onClick={() => add(q.id)} disabled={pending} className={item}>

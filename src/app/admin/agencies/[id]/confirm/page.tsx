@@ -26,7 +26,7 @@ export default async function ConfirmStatusPage({ params, searchParams }: Props)
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-16">
       <div className={`w-full max-w-[460px] p-6 ${card}`}>
-        <h1 className="mb-2 font-serif text-[28px] font-medium leading-tight text-ink">
+        <h1 className="mb-2 text-[28px] font-bold leading-tight text-ink">
           {suspend ? "Suspend agency?" : "Reactivate agency?"}
         </h1>
         <p className="mb-6 text-sm text-muted">

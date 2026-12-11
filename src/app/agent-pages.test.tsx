@@ -86,8 +86,15 @@ describe("Header", () => {
     for (const tag of menus) expect(tag).toMatch(/data-menu="nav"/);
   });
 
-  it("shows the Apolles wordmark", () => {
-    expect(html).toContain("Apolles");
+  // Owner decision 2026-12-11: "apolles" with a neon dot; screen readers hear "Apolles".
+  it("shows the apolles wordmark with its neon dot", () => {
+    const wordmark = /<a [^>]*href="\/search"[^>]*>apolles<span [^>]*>\.<\/span><\/a>/.exec(html)?.[0] ?? "";
+    expect(wordmark).toContain('aria-label="Apolles"');
+    expect(wordmark).toMatch(/<span aria-hidden="true" class="text-accent">\.<\/span>/);
+  });
+
+  it("draws the header dark", () => {
+    expect(html).toMatch(/<header class="[^"]*\bbg-night\b/);
   });
 
   it("Quotes shows how many quotes have a new client selection", () => {

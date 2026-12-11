@@ -98,15 +98,15 @@ export default async function QuotesPage({ searchParams }: { searchParams: Searc
           {clientId ? <input type="hidden" name="client" value={clientId} /> : null}
           <input type="search" name="q" aria-label="Search quotes" defaultValue={q} maxLength={100} placeholder="Search by quote name, number, destination, hotel or client" className={input} />
         </form>
-        <nav aria-label="Quote status" className="flex flex-wrap gap-1 rounded-[10px] bg-[#f4f2ed] p-1">
+        <nav aria-label="Quote status" className="flex flex-wrap gap-1 rounded-[10px] bg-[#f5f6fa] p-1">
           {QUOTE_TABS.map((t) => (
             <Link
               key={t}
               href={hrefFor({ tab: t })}
               aria-current={t === tab ? "page" : undefined}
-              className={`rounded-lg px-3 py-1.5 text-[12.5px] font-semibold ${t === tab ? "bg-white text-ink shadow-sm" : "text-[#5f6863] hover:text-brand"}`}
+              className={`rounded-lg px-3 py-1.5 text-[12.5px] font-semibold ${t === tab ? "bg-white text-ink shadow-sm" : "text-[#5a5f6c] hover:text-brand"}`}
             >
-              {TAB_LABEL[t]} <span className="text-[#8a938e]">{counts[t]}</span>
+              {TAB_LABEL[t]} <span className="text-[#8a8f9c]">{counts[t]}</span>
             </Link>
           ))}
         </nav>
@@ -144,7 +144,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Searc
 }
 
 function QuoteCard({ quote, now }: { quote: QuoteListItem; now: Date }) {
-  const head = "text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8a938e]";
+  const head = "text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8a8f9c]";
   return (
     <li className="overflow-hidden rounded-[14px] border border-line bg-white">
       <div className="grid items-center gap-4 p-4 md:grid-cols-[1.6fr_1fr_1fr_0.9fr_auto_auto]">
@@ -158,7 +158,7 @@ function QuoteCard({ quote, now }: { quote: QuoteListItem; now: Date }) {
           </p>
           <p className="mt-1.5 flex flex-wrap gap-1.5">
             {quote.destinations.map((d) => (
-              <span key={d} className="rounded-md bg-[#f1efe9] px-2 py-0.5 text-xs font-semibold text-[#4d5a54]">
+              <span key={d} className="rounded-md bg-[#f2f4fa] px-2 py-0.5 text-xs font-semibold text-[#4a4f5c]">
                 {d.split(",")[0]}
               </span>
             ))}
@@ -221,7 +221,7 @@ function QuoteCard({ quote, now }: { quote: QuoteListItem; now: Date }) {
         <QuoteMenu quote={quote} />
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-line bg-[#faf9f6] px-4 py-2.5 text-xs text-muted">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-line bg-[#f7f9ff] px-4 py-2.5 text-xs text-muted">
         {quote.firstCheckin && quote.lastCheckout ? (
           <span className="font-bold text-ink">
             {shortDate(quote.firstCheckin)} to {shortDate(quote.lastCheckout)}
@@ -242,14 +242,14 @@ function QuoteCard({ quote, now }: { quote: QuoteListItem; now: Date }) {
 // "⋮" on a quote (mockup 14): Duplicate; Delete for a draft that was never sent, Archive or
 // Unarchive for the others. Delete and Archive ask first.
 function QuoteMenu({ quote }: { quote: QuoteListItem }) {
-  const item = "w-full rounded-md px-3 py-2 text-left text-[13px] font-semibold hover:bg-[#f4f2ed] disabled:opacity-60";
+  const item = "w-full rounded-md px-3 py-2 text-left text-[13px] font-semibold hover:bg-[#f5f6fa] disabled:opacity-60";
   const name = quote.title || "Untitled quote";
   return (
     <details className="relative">
-      <summary aria-label="More actions" className="grid h-[42px] w-10 cursor-pointer list-none place-items-center rounded-lg border border-[#d9e1dc] bg-white text-lg text-[#4d5a54] hover:border-[#bcd0c6] [&::-webkit-details-marker]:hidden">
+      <summary aria-label="More actions" className="grid h-[42px] w-10 cursor-pointer list-none place-items-center rounded-lg border border-[#dde1ea] bg-white text-lg text-[#4a4f5c] hover:border-[#c9ced9] [&::-webkit-details-marker]:hidden">
         ⋮
       </summary>
-      <div className="absolute right-0 z-20 mt-1 flex w-56 flex-col gap-0.5 rounded-[12px] border border-line bg-white p-1.5 shadow-[0_15px_38px_rgba(19,47,39,0.14)]">
+      <div className="absolute right-0 z-20 mt-1 flex w-56 flex-col gap-0.5 rounded-[12px] border border-line bg-white p-1.5 shadow-[0_15px_38px_rgba(12,13,14,0.14)]">
         <ActionForm action={duplicateQuoteAction} className="flex flex-col">
           <input type="hidden" name="quoteId" value={quote.id} />
           <PendingButton className={`${item} text-ink`} pendingText="Duplicating…">

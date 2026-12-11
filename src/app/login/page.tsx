@@ -35,7 +35,7 @@ export default async function LoginPage({
       <p className="mt-3 text-center text-xs text-muted">
         For your security, you are signed out automatically after 12 hours.
       </p>
-      <p className="mt-4 border-t border-[#f2ede6] pt-4 text-center text-[13px] text-muted">
+      <p className="mt-4 border-t border-[#f2f4fa] pt-4 text-center text-[13px] text-muted">
         Don&apos;t have an account?{" "}
         <Link href="/join" className="font-semibold text-brand hover:underline">
           Apply for access

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { alertError, btnPrimary, input, label } from "@/components/ui";
+import { alertError, btnAccent, btnPrimary, input, label } from "@/components/ui";
 import { DateRangeField } from "@/components/date-picker/DateRangeField";
 import { localToday } from "./dates";
 import { DestinationPicker } from "./destination-picker";
@@ -136,7 +136,7 @@ function Fields({
           <span>
             {rooms.length} {rooms.length === 1 ? "room" : "rooms"} · {guests} {guests === 1 ? "guest" : "guests"}
           </span>
-          <span aria-hidden="true" className="text-[11px] text-[#8a938e]">
+          <span aria-hidden="true" className="text-[11px] text-[#8a8f9c]">
             ▾
           </span>
         </summary>
@@ -144,7 +144,7 @@ function Fields({
             or lengthens the page: under the field from sm up, a sheet fixed to the bottom of the
             screen on a phone. The room list scrolls inside it, with "+ Add a room" and Done
             always at the bottom. */}
-        <div className="absolute right-0 z-40 mt-1.5 flex w-[min(380px,calc(100vw-40px))] flex-col rounded-[14px] border border-[#e1e6e3] bg-white shadow-[0_15px_38px_rgba(19,47,39,0.14)] max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-50 max-sm:mt-0 max-sm:w-full max-sm:rounded-b-none max-sm:rounded-t-[18px] max-sm:shadow-[0_-12px_38px_rgba(19,47,39,0.18)]">
+        <div className="absolute right-0 z-40 mt-1.5 flex w-[min(380px,calc(100vw-40px))] flex-col rounded-[14px] border border-[#e2e6ee] bg-white shadow-[0_15px_38px_rgba(12,13,14,0.14)] max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-50 max-sm:mt-0 max-sm:w-full max-sm:rounded-b-none max-sm:rounded-t-[18px] max-sm:shadow-[0_-12px_38px_rgba(12,13,14,0.18)]">
           <div ref={scroller} data-rooms-scroll="true" className="max-h-[min(420px,calc(100dvh-260px))] overflow-y-auto overscroll-contain px-4 pb-3 pt-4 max-sm:max-h-[62dvh]">
             {rooms.map((room, index) => (
               <RoomFields
@@ -161,7 +161,7 @@ function Fields({
             {rooms.length > 1 ? <p className="mt-3 text-xs text-muted">Same room type for all rooms.</p> : null}
             {!multiRoomAllowed && rooms.length === 1 ? <p className="mt-3 text-xs text-muted">One room per booking.</p> : null}
           </div>
-          <div className="flex items-center gap-3 border-t border-[#eeeae5] px-4 py-3 max-sm:pb-[max(12px,env(safe-area-inset-bottom))]">
+          <div className="flex items-center gap-3 border-t border-[#eceff5] px-4 py-3 max-sm:pb-[max(12px,env(safe-area-inset-bottom))]">
             {multiRoomAllowed && rooms.length < MAX_ROOMS ? (
               <button
                 type="button"
@@ -204,7 +204,7 @@ function Fields({
           </select>
         </label>
       ) : null}
-      <button type="submit" disabled={pending} className={btnPrimary}>
+      <button type="submit" disabled={pending} className={btnAccent}>
         {pending ? "Searching…" : "Search"}
       </button>
     </div>
@@ -237,7 +237,7 @@ function RoomFields({
   const min = ADULTS[0] ?? 1;
   const max = ADULTS[ADULTS.length - 1] ?? 8;
   return (
-    <div role="group" aria-label={`Room ${number}`} className={index > 0 ? "mt-4 border-t border-[#e1e6e3] pt-4" : ""}>
+    <div role="group" aria-label={`Room ${number}`} className={index > 0 ? "mt-4 border-t border-[#e2e6ee] pt-4" : ""}>
       <div className="flex items-center justify-between">
         <span className="text-base font-bold text-ink">Room {number}</span>
         {onRemove ? (
@@ -251,13 +251,13 @@ function RoomFields({
       <div className="mt-2.5 grid grid-cols-[auto_1fr] items-start gap-4">
         <div className={label}>
           <span>Adults</span>
-          <div className="flex h-10 items-center rounded-lg border border-[#d9e1dc] bg-paper">
+          <div className="flex h-10 items-center rounded-lg border border-[#dde1ea] bg-paper">
             <button
               type="button"
               disabled={room.adults <= min}
               aria-label={`Fewer adults${inRoom}`}
               onClick={() => onAdults(Math.max(min, room.adults - 1))}
-              className="grid h-10 w-10 place-items-center rounded-l-lg text-xl text-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:text-[#c3c9c5] disabled:hover:bg-transparent"
+              className="grid h-10 w-10 place-items-center rounded-l-lg text-xl text-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:text-[#c9ced9] disabled:hover:bg-transparent"
             >
               −
             </button>
@@ -269,7 +269,7 @@ function RoomFields({
               disabled={room.adults >= max}
               aria-label={`More adults${inRoom}`}
               onClick={() => onAdults(Math.min(max, room.adults + 1))}
-              className="grid h-10 w-10 place-items-center rounded-r-lg text-xl text-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:text-[#c3c9c5] disabled:hover:bg-transparent"
+              className="grid h-10 w-10 place-items-center rounded-r-lg text-xl text-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:text-[#c9ced9] disabled:hover:bg-transparent"
             >
               +
             </button>
@@ -284,7 +284,7 @@ function RoomFields({
           ) : (
             <div className="flex flex-wrap items-center gap-1.5">
               {room.ages.map((age, child) => (
-                <span key={child} className="inline-flex h-9 items-center gap-0.5 rounded-lg bg-[#f1f4f2] pl-3 pr-1 text-sm font-medium text-ink">
+                <span key={child} className="inline-flex h-9 items-center gap-0.5 rounded-lg bg-[#f2f4fa] pl-3 pr-1 text-sm font-medium text-ink">
                   {ageText(age)}
                   <button
                     type="button"
@@ -331,7 +331,7 @@ function AddChild({ onAdd, label: name, compact }: { onAdd: (age: string) => voi
           aria-controls={listId}
           aria-label={name}
           onClick={() => setOpen((o) => !o)}
-          className="grid h-9 w-12 place-items-center rounded-lg border border-[#d9e1dc] bg-paper text-xl text-[#8a938e] hover:border-[#bcd0c6] hover:text-brand"
+          className="grid h-9 w-12 place-items-center rounded-lg border border-[#dde1ea] bg-paper text-xl text-[#8a8f9c] hover:border-[#c9ced9] hover:text-brand"
         >
           +
         </button>
@@ -345,13 +345,13 @@ function AddChild({ onAdd, label: name, compact }: { onAdd: (age: string) => voi
           className={`${input} flex items-center justify-between text-left`}
         >
           Add a child
-          <span aria-hidden="true" className="text-[11px] text-[#8a938e]">
+          <span aria-hidden="true" className="text-[11px] text-[#8a8f9c]">
             {open ? "▴" : "▾"}
           </span>
         </button>
       )}
       {open ? (
-        <div ref={list} id={listId} role="group" aria-label="Age of the child" className="mt-1.5 max-h-56 basis-full overflow-y-auto rounded-[11px] border border-[#e1e6e3] bg-white p-1.5 shadow-[0_10px_26px_rgba(19,47,39,0.12)]">
+        <div ref={list} id={listId} role="group" aria-label="Age of the child" className="mt-1.5 max-h-56 basis-full overflow-y-auto rounded-[11px] border border-[#e2e6ee] bg-white p-1.5 shadow-[0_10px_26px_rgba(12,13,14,0.12)]">
           {AGES.map((n) => (
             <button
               key={n}
@@ -360,7 +360,7 @@ function AddChild({ onAdd, label: name, compact }: { onAdd: (age: string) => voi
                 onAdd(String(n));
                 setOpen(false);
               }}
-              className="flex min-h-10 w-full items-center rounded-[7px] px-2.5 text-left text-sm font-normal text-ink hover:bg-[#f1f6f3] hover:text-brand"
+              className="flex min-h-10 w-full items-center rounded-[7px] px-2.5 text-left text-sm font-normal text-ink hover:bg-[#f2f4fa] hover:text-brand"
             >
               {ageText(String(n))}
             </button>

@@ -54,7 +54,7 @@ export function SellingPrice({
         <input name="markupValue" inputMode="decimal" maxLength={12} value={value} onChange={(e) => setValue(e.target.value)} aria-label="Markup value" placeholder="0" className={input} />
       </div>
       {/* The summary (owner decision 2026-12-08): what the agency pays, its profit, the client's price. */}
-      <dl data-sale-summary className="flex flex-col gap-1 rounded-[10px] bg-cream p-3 text-[13px] text-[#37413d]">
+      <dl data-sale-summary className="flex flex-col gap-1 rounded-[10px] bg-cream p-3 text-[13px] text-[#3a3e48]">
         <div className="flex justify-between gap-3">
           <dt>Net</dt>
           <dd className="tabular-nums">{formatUsd(netMinor)}</dd>

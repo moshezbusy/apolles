@@ -35,9 +35,9 @@ export function ResultCard({
   const cancel = best ? cancellationLabel(best.offer, now) : null;
   return (
     <article className={`${card} grid gap-4 bg-white p-3.5 sm:grid-cols-[140px_1fr_200px] md:grid-cols-[200px_1fr_230px] xl:grid-cols-[200px_1fr_260px]`}>
-      <HotelPhoto url={hotel.heroImage?.url} alt={hotel.name} className="h-40 w-full rounded-[12px] sm:h-full sm:min-h-36" />
+      <HotelPhoto url={hotel.heroImage?.url} alt={hotel.name} className="h-40 w-full rounded-xl sm:h-full sm:min-h-36" />
       <div className="flex min-w-0 flex-col gap-1.5 py-1">
-        <h3 className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 font-serif text-[24px] leading-tight text-ink">
+        <h3 className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-[20px] font-semibold leading-tight text-ink">
           <Link href={href} className="hover:underline">
             {hotel.name}
           </Link>
@@ -50,13 +50,13 @@ export function ResultCard({
           </p>
         ) : null}
       </div>
-      <div className="flex flex-col justify-center gap-1 border-t border-line pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0 sm:text-right">
+      <div className="flex flex-col justify-center gap-1 border-t border-line pt-3 sm:border-t-0 sm:pr-2 sm:pt-0 sm:text-right">
         {supplierName ? (
           <p>
             <SupplierTag name={supplierName} />
           </p>
         ) : null}
-        <strong className="text-[28px] font-extrabold tabular-nums leading-tight text-ink">{formatMinor(hotel.minTotal.minor, hotel.minTotal.currency)}</strong>
+        <strong className="text-[26px] font-bold tabular-nums leading-tight tracking-[-0.5px] text-ink">{formatMinor(hotel.minTotal.minor, hotel.minTotal.currency)}</strong>
         <span className="text-xs text-muted">Total for {stay}, taxes included</span>
         {hotel.feesAtProperty ? <span className="text-xs font-semibold text-[#6f5a20]">More to pay at the property</span> : null}
         {children ? <div className="mt-2 flex w-full flex-col">{children}</div> : null}

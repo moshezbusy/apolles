@@ -6,7 +6,7 @@ export function SupplierTag({ name, className = "" }: { name: string; className?
     <span
       data-supplier-tag
       title="Supplier (admins only)"
-      className={`inline-flex items-center whitespace-nowrap rounded-md border border-line bg-cream px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5f6863] ${className}`}
+      className={`inline-flex items-center whitespace-nowrap rounded-md border border-line bg-cream px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5a5f6c] ${className}`}
     >
       {name}
     </span>

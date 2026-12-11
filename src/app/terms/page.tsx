@@ -11,8 +11,8 @@ export const metadata: Metadata = { title: "Terms and conditions | Apolles" };
 export default function TermsPage() {
   return (
     <AuthShell title="Terms and conditions" wide headerLink={{ href: "/", label: "Back to Apolles" }}>
-      <p className="text-sm text-[#37413d]">The full Apolles terms and conditions for travel agents will be published on this page before bookings open.</p>
-      <p className="mt-4 flex flex-wrap gap-4 border-t border-[#f2ede6] pt-4">
+      <p className="text-sm text-[#3a3e48]">The full Apolles terms and conditions for travel agents will be published on this page before bookings open.</p>
+      <p className="mt-4 flex flex-wrap gap-4 border-t border-[#f2f4fa] pt-4">
         <Link href="/search" className={link}>
           Back to search
         </Link>

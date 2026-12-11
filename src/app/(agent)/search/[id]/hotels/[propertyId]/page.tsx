@@ -157,11 +157,11 @@ export default async function HotelPage({ params, searchParams }: { params: Para
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <HotelPhoto url={content?.heroImage?.url} alt={name} className="h-28 w-full rounded-[14px] sm:w-44" />
         <div>
-          <h1 className="flex flex-wrap items-center gap-3 font-serif text-[34px] leading-tight text-ink">
+          <h1 className="flex flex-wrap items-center gap-3 font-semibold text-[34px] leading-tight text-ink">
             {name} <Stars rating={content?.starRating ?? hotel.starRating} />
           </h1>
           <p className="text-[13px] text-muted">{address}</p>
-          <p className="mt-1 text-[13px] text-[#37413d]">
+          <p className="mt-1 text-[13px] text-[#3a3e48]">
             {shortDate(summary.checkin)} to {shortDate(summary.checkout)} · {stay}
           </p>
         </div>
@@ -175,7 +175,7 @@ export default async function HotelPage({ params, searchParams }: { params: Para
           {[...back.entries()].map(([k, v], i) => (
             <input key={`${k}-${i}`} type="hidden" name={k} value={v} />
           ))}
-          <label className="flex flex-col gap-1 font-semibold text-[#37413d]">
+          <label className="flex flex-col gap-1 font-semibold text-[#3a3e48]">
             Room name
             <input type="search" name="rq" defaultValue={one(query.rq)} maxLength={60} placeholder="e.g. Ocean view, King" className="rounded-[10px] border border-line bg-white px-3 py-2 font-normal" />
           </label>
@@ -183,7 +183,7 @@ export default async function HotelPage({ params, searchParams }: { params: Para
             <input type="checkbox" name="rf" value="1" defaultChecked={freeOnly} className="h-4 w-4 accent-brand" />
             Free cancellation only
           </label>
-          <label className="flex flex-col gap-1 font-semibold text-[#37413d]">
+          <label className="flex flex-col gap-1 font-semibold text-[#3a3e48]">
             Sort
             <select name="rs" defaultValue={desc ? "price_desc" : "price_asc"} className="rounded-[10px] border border-line bg-white px-3 py-2 font-normal">
               <option value="price_asc">Price: low to high</option>
@@ -229,7 +229,7 @@ export default async function HotelPage({ params, searchParams }: { params: Para
                 <h2 id="amenities-title" className={sectionTitle}>
                   Amenities
                 </h2>
-                <ul className="mt-3 grid grid-cols-2 gap-1.5 text-[13px] text-[#37413d]">
+                <ul className="mt-3 grid grid-cols-2 gap-1.5 text-[13px] text-[#3a3e48]">
                   {content.amenities.slice(0, 40).map((a) => (
                     <li key={a}>✓ {a}</li>
                   ))}

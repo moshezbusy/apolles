@@ -41,3 +41,7 @@ Later owner decisions change some screens; where they differ from a mockup, the 
 - `docs/decisions/2026-12-08-calmer-design-and-booking-tools.md`: a header of four plain words with tabs inside
   the pages, one button per result card, one "Book" per rate, folded policies on review and book, and five
   booking tabs.
+- `docs/decisions/2026-12-11-black-and-neon-green-look.md`: black and neon green colours and the Heebo font
+  everywhere; the "apolles." wordmark and a dark header in the agent pages; a dark band under the header on search
+  and results. Where a mockup's colours or font
+  differ, this decision wins.

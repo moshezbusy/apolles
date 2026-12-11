@@ -37,7 +37,7 @@ function Messages({ overlay }: { overlay: boolean }) {
   }, []);
   return (
     <p
-      className={`flex items-center gap-2.5 text-sm font-semibold text-brand ${overlay ? "rounded-[12px] border border-[#d3e3da] bg-brand-soft px-4 py-3 shadow-[0_10px_28px_rgba(19,47,39,0.10)]" : ""}`}
+      className={`flex items-center gap-2.5 text-sm font-semibold text-brand ${overlay ? "rounded-[12px] border border-[#dde1ea] bg-brand-soft px-4 py-3 shadow-[0_10px_28px_rgba(12,13,14,0.10)]" : ""}`}
     >
       <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />
       {progressMessage(elapsed)}

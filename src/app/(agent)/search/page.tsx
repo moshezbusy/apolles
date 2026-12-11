@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { alertInfo, card, link, pageTitle } from "@/components/ui";
+import { alertInfo, card, link } from "@/components/ui";
 import { formatDmy } from "@/components/date-picker/calendar";
 import { requireAgent } from "@/server/auth/guards";
 import { destinationById } from "@/server/search/destinations";
@@ -72,33 +72,40 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   }
 
   return (
-    <main className="mx-auto w-[min(1260px,calc(100%-40px))] py-10">
-      {/* Owner decision 2026-12-08: no explanation under the title; the search box comes first. */}
-      <h1 className={pageTitle}>Hotel search</h1>
-      {quote ? (
-        <p className={`${alertInfo} mt-4`}>
-          Adding hotels to {quoteCode(quote.number)} {quote.title ? `· ${quote.title}` : ""}. Choose a room, then &quot;Add to quote&quot;.
-        </p>
-      ) : null}
-      {datesPassed ? (
-        <p role="status" className={`${alertInfo} mt-4`}>
-          Those dates have passed. Pick new dates.
-        </p>
-      ) : null}
-      <section className={`${card} mt-4 p-5`}>
-        <SearchForm
-          key={again?.id ?? "new"}
-          action={startSearchAction}
-          values={values}
-          minDate={minDate}
-          maxDate={maxDate}
-          quoteId={quote?.id ?? null}
-          multiRoomAllowed={multiRoomAllowed()}
-          countries={countryOptions()}
-        />
+    <main>
+      {/* Owner decision 2026-12-11 (black and neon green): the title and the search box sit on a
+          near-black band; the cards below overlap its lower edge. Owner decision 2026-12-08 still
+          holds: no explanation under the title, the search box comes first. */}
+      <section className={`bg-night pt-10 sm:pt-14 ${quote ? "pb-10" : "pb-[88px]"}`}>
+        <div className="mx-auto w-[min(1260px,calc(100%-40px))]">
+          <h1 className="text-[32px] font-bold leading-[1.1] tracking-[-1px] text-white sm:text-[44px]">Hotel search</h1>
+          {quote ? (
+            <p className={`${alertInfo} mt-4`}>
+              Adding hotels to {quoteCode(quote.number)} {quote.title ? `· ${quote.title}` : ""}. Choose a room, then &quot;Add to quote&quot;.
+            </p>
+          ) : null}
+          {datesPassed ? (
+            <p role="status" className={`${alertInfo} mt-4`}>
+              Those dates have passed. Pick new dates.
+            </p>
+          ) : null}
+          <section className="mt-6 rounded-2xl bg-paper p-4 sm:p-5">
+            <SearchForm
+              key={again?.id ?? "new"}
+              action={startSearchAction}
+              values={values}
+              minDate={minDate}
+              maxDate={maxDate}
+              quoteId={quote?.id ?? null}
+              multiRoomAllowed={multiRoomAllowed()}
+              countries={countryOptions()}
+            />
+          </section>
+        </div>
       </section>
       {!quote ? (
-        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div className="relative mx-auto -mt-10 w-[min(1260px,calc(100%-40px))] pb-14">
+        <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <section aria-labelledby="recent-title" className={`${card} p-5`}>
             <div className="flex items-baseline justify-between gap-2">
               <h2 id="recent-title" className="text-base font-bold text-ink">
@@ -117,7 +124,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             ) : (
               <ul className="mt-3 flex flex-col gap-2">
                 {recent.map((r) => (
-                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-line bg-white p-3 text-[13px]">
+                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-4 py-3.5 text-[13px]">
                     <span>
                       <strong className="block text-ink">{r.destinationName}</strong>
                       <span className="text-muted">
@@ -133,23 +140,23 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
               </ul>
             )}
           </section>
-          <section aria-labelledby="attention-title" className={`${card} p-5`}>
-            <h2 id="attention-title" className="text-base font-bold text-ink">
+          <section aria-labelledby="attention-title" className="rounded-2xl border border-night-line bg-night p-5 text-white">
+            <h2 id="attention-title" className="text-base font-bold text-white">
               Needs attention
             </h2>
             {!selected || selected.quotes.length === 0 ? (
-              <p className="mt-2 text-sm text-muted">Nothing waiting for you.</p>
+              <p className="mt-2 text-sm text-night-muted">Nothing waiting for you.</p>
             ) : (
               <ul className="mt-3 flex flex-col gap-2">
                 {selected.quotes.slice(0, 5).map((q) => (
-                  <li key={q.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#d3e3da] bg-brand-soft p-3 text-[13px]">
+                  <li key={q.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-night-line p-3 text-[13px]">
                     <span>
-                      <strong className="block text-ink">Client selected an option</strong>
-                      <span className="text-[#37413d]">
+                      <strong className="block text-white">Client selected an option</strong>
+                      <span className="text-night-muted">
                         {quoteCode(q.number)} {q.title ? `· ${q.title}` : ""} {q.client ? `· ${q.client.firstName} ${q.client.lastName}` : ""}
                       </span>
                     </span>
-                    <Link href={`/quotes/${q.id}#selections`} className={link}>
+                    <Link href={`/quotes/${q.id}#selections`} className="text-sm font-semibold text-accent hover:underline">
                       Open quote
                     </Link>
                   </li>
@@ -158,6 +165,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             )}
           </section>
         </div>
+      </div>
       ) : null}
     </main>
   );

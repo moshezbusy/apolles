@@ -56,7 +56,7 @@ function one(v: string | string[] | undefined): string {
 const sectionHead = "text-base font-bold text-ink";
 const sectionSub = "text-xs text-muted";
 const iconBtn =
-  "grid h-8 w-8 place-items-center rounded-lg border border-[#d9e1dc] bg-white text-[13px] text-[#4d5a54] hover:border-[#bcd0c6] hover:text-brand disabled:opacity-40";
+  "grid h-8 w-8 place-items-center rounded-lg border border-[#dde1ea] bg-white text-[13px] text-[#4a4f5c] hover:border-[#c9ced9] hover:text-brand disabled:opacity-40";
 
 function nights(checkin: string, checkout: string): number {
   return Math.round((Date.parse(`${checkout}T00:00:00Z`) - Date.parse(`${checkin}T00:00:00Z`)) / 86_400_000);
@@ -129,7 +129,7 @@ export default async function QuoteEditorPage({ params, searchParams }: { params
               maxLength={80}
               defaultValue={quote.title}
               placeholder="Untitled quote"
-              className={`${inputUnsized} font-serif text-[22px]`}
+              className={`${inputUnsized} font-semibold text-[22px]`}
             />
             <p className="mt-2 text-[13px] text-muted">
               {quote.client ? `${quote.client.firstName} ${quote.client.lastName} · ` : ""}
@@ -168,11 +168,11 @@ export default async function QuoteEditorPage({ params, searchParams }: { params
             {quote.client ? (
               <dl className="grid grid-cols-2 gap-2 text-[13px]">
                 <div>
-                  <dt className="text-xs font-semibold text-[#37413d]">Email</dt>
+                  <dt className="text-xs font-semibold text-[#3a3e48]">Email</dt>
                   <dd className="break-all text-ink">{quote.client.email ?? "None"}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-semibold text-[#37413d]">WhatsApp phone</dt>
+                  <dt className="text-xs font-semibold text-[#3a3e48]">WhatsApp phone</dt>
                   <dd className="text-ink">{quote.client.phone}</dd>
                 </div>
               </dl>
@@ -206,7 +206,7 @@ export default async function QuoteEditorPage({ params, searchParams }: { params
               Message to client
               <textarea name="message" rows={3} maxLength={1000} defaultValue={quote.message} className={input} />
             </label>
-            <label className="flex items-start gap-2 rounded-lg bg-[#f6f4ef] p-3 text-[13px] text-ink">
+            <label className="flex items-start gap-2 rounded-lg bg-[#f5f6fa] p-3 text-[13px] text-ink">
               <input type="checkbox" name="showCancellation" defaultChecked={quote.showCancellation} className="mt-0.5" />
               <span>
                 <strong>Show cancellation terms to the client</strong>
@@ -265,15 +265,15 @@ export default async function QuoteEditorPage({ params, searchParams }: { params
             </div>
             <p className={sectionSub}>Sets the selling price of every room from its net price. Rooms where you typed a price keep your price.</p>
             <dl className="grid grid-cols-3 gap-2 text-[13px]">
-              <div className="rounded-lg bg-[#f6f4ef] p-2.5">
+              <div className="rounded-lg bg-[#f5f6fa] p-2.5">
                 <dt className="text-xs text-muted">Options</dt>
                 <dd className="font-bold text-ink">{totals.options}</dd>
               </div>
-              <div className="rounded-lg bg-[#f6f4ef] p-2.5">
+              <div className="rounded-lg bg-[#f5f6fa] p-2.5">
                 <dt className="text-xs text-muted">Lowest sell</dt>
                 <dd className="font-bold text-ink">{money(totals.lowestSell)}</dd>
               </div>
-              <div className="rounded-lg bg-[#f6f4ef] p-2.5">
+              <div className="rounded-lg bg-[#f5f6fa] p-2.5">
                 <dt className="text-xs text-muted">Profit range</dt>
                 <dd className="font-bold text-ink">
                   {totals.profitMin === null ? "" : totals.profitMin === totals.profitMax ? money(totals.profitMin) : `${money(totals.profitMin)} to ${money(totals.profitMax)}`}
@@ -563,14 +563,14 @@ function RoomBlock({ quote, stay, room, frozen, canPick, canBook }: { quote: Quo
   const canSetDate = !frozen && supplier.kind === "free" && latestClientDay !== null && latestClientDay >= tomorrow;
   const picked = stay.selectedRoomId === room.id;
   return (
-    <div className={`border-t border-line p-3 ${picked ? "bg-brand-soft/60" : "bg-[#fbfaf7]"}`}>
+    <div className={`border-t border-line p-3 ${picked ? "bg-brand-soft/60" : "bg-[#fafbfe]"}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="flex flex-wrap items-center gap-2 text-[13.5px] font-bold text-ink">
             {room.roomName}
             {picked ? <PickBadge byAgent={stay.selectedByAgent} /> : null}
           </p>
-          <RateIncludes amenities={room.amenities} className="text-xs text-[#37413d]" />
+          <RateIncludes amenities={room.amenities} className="text-xs text-[#3a3e48]" />
           <p className="text-xs text-muted">
             {room.bedDescription}
             {atHotel ? ` · + ${formatMinor(atHotel.minor, atHotel.currency)} paid at the hotel` : ""}
@@ -599,12 +599,12 @@ function RoomBlock({ quote, stay, room, frozen, canPick, canBook }: { quote: Quo
       </div>
       <div className="mt-3 grid items-end gap-3 md:grid-cols-[0.8fr_1.2fr_0.8fr_1.6fr_auto]">
         <div className="text-[13px]">
-          <p className="text-xs font-semibold text-[#37413d]">Net</p>
+          <p className="text-xs font-semibold text-[#3a3e48]">Net</p>
           <p className="font-bold text-ink">{money(room.netMinor, room.currency)}</p>
         </div>
         {frozen ? (
           <div className="text-[13px]">
-            <p className="text-xs font-semibold text-[#37413d]">Selling price</p>
+            <p className="text-xs font-semibold text-[#3a3e48]">Selling price</p>
             <p className="font-bold text-ink">{money(sell, room.currency)}</p>
           </div>
         ) : (
@@ -628,7 +628,7 @@ function RoomBlock({ quote, stay, room, frozen, canPick, canBook }: { quote: Quo
           </ActionForm>
         )}
         <div className="text-[13px]">
-          <p className="text-xs font-semibold text-[#37413d]">Profit</p>
+          <p className="text-xs font-semibold text-[#3a3e48]">Profit</p>
           <p className={`font-bold ${profit <= 0 ? "text-[#9b3b2e]" : "text-ink"}`}>{formatMinor(profit, room.currency)}</p>
         </div>
         {canSetDate && latestClientDay ? (
@@ -730,7 +730,7 @@ function ClientSelections({ quote, bookings }: { quote: QuoteDetail; bookings: M
           <h2 id="selections-title" className="text-base font-bold">
             Client selections
           </h2>
-          <p className="text-xs text-[#cfe2d8]">
+          <p className="text-xs text-[#dde1ea]">
             {quote.selectedAt ? `Client sent ${dayMonth.format(quote.selectedAt)}. ` : ""}The client can change a destination until you book it.
           </p>
         </div>
@@ -740,15 +740,15 @@ function ClientSelections({ quote, bookings }: { quote: QuoteDetail; bookings: M
       </div>
       <div className="grid gap-3 p-4 md:grid-cols-3">
         {rows.map(({ stay, hotel, room }) => (
-          <div key={stay.id} className={`rounded-[12px] border p-3 ${room ? "border-[#bcd0c6] bg-brand-soft" : "border-dashed border-line"}`}>
-            <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#5f6863]">{stay.destinationName.split(",")[0]}</p>
+          <div key={stay.id} className={`rounded-[12px] border p-3 ${room ? "border-[#c9ced9] bg-brand-soft" : "border-dashed border-line"}`}>
+            <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#5a5f6c]">{stay.destinationName.split(",")[0]}</p>
             {room && hotel ? (
               <>
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-[14px] font-bold text-ink">
                   {hotel.name}
                   <PickBadge byAgent={stay.selectedByAgent} />
                 </p>
-                <p className="text-[13px] text-[#37413d]">{room.roomName}</p>
+                <p className="text-[13px] text-[#3a3e48]">{room.roomName}</p>
                 <p className="text-xs text-muted">
                   {shortDate(stay.checkin)} to {shortDate(stay.checkout)}
                 </p>

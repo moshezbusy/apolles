@@ -20,8 +20,9 @@ export function sectionOf(path: string | null): NavSectionId | null {
   return null;
 }
 
-// The open section: brand green, bold, underlined (mockup 07, .nav-link.active).
-const ACTIVE = "font-bold text-brand underline decoration-2 underline-offset-[10px]";
+// The open section (owner decision 2026-12-11): white, with a 3px neon line at the bottom of
+// the dark header.
+const ACTIVE = "!text-white shadow-[inset_0_-3px_0_var(--color-accent)]";
 
 // A header link (Search, Quotes, Bookings, Reporting) that is marked while its section is open.
 export function SectionLink({ section, href, className, children }: { section: NavSectionId; href: string; className: string; children: ReactNode }) {

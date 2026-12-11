@@ -17,7 +17,7 @@ export function SectionTabs({ section, current }: { section: keyof typeof TABS; 
           key={t.href}
           href={t.href}
           aria-current={t.href === current ? "page" : undefined}
-          className={`-mb-px border-b-2 pb-2.5 font-semibold ${t.href === current ? "border-brand text-brand" : "border-transparent text-[#4d5a54] hover:text-brand"}`}
+          className={`-mb-px border-b-2 pb-2.5 font-semibold ${t.href === current ? "border-brand text-brand" : "border-transparent text-[#4a4f5c] hover:text-brand"}`}
         >
           {t.label}
         </Link>

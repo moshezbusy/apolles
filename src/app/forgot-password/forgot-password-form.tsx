@@ -22,7 +22,7 @@ export function ForgotPasswordForm() {
         <p role="status" className={alertSuccess}>
           {FORGOT_PASSWORD_SENT_COPY}
         </p>
-        <ul className="flex flex-col gap-1 text-[13px] text-[#4d5a54]">
+        <ul className="flex flex-col gap-1 text-[13px] text-[#4a4f5c]">
           <li>The link can be used once. The email says how long it works.</li>
           <li>Don&apos;t see it? Check your spam folder.</li>
         </ul>
@@ -55,7 +55,7 @@ export function ForgotPasswordForm() {
         {pending ? "Sending…" : "Send reset link"}
       </button>
 
-      <div className="border-t border-[#f2ede6] pt-3.5 text-center">
+      <div className="border-t border-[#f2f4fa] pt-3.5 text-center">
         <Link href="/login" className={backLink}>
           Back to sign in
         </Link>

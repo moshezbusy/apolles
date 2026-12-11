@@ -115,7 +115,7 @@ export function Selection({ token, quote, photos, details, lang }: { token: stri
       </div>
 
       {notice ? (
-        <div role="status" className="rounded-[14px] border border-[#d3e3da] bg-brand-soft p-4 text-brand">
+        <div role="status" className="rounded-[14px] border border-[#dde1ea] bg-brand-soft p-4 text-brand">
           <strong className="block">{notice.title}</strong>
           <span className="text-[14px]">{notice.text}</span>
         </div>
@@ -134,7 +134,7 @@ export function Selection({ token, quote, photos, details, lang }: { token: stri
                   {day(stay.checkin, lang)} {t.to} {day(stay.checkout, lang)} · {t.nights(n)}
                 </p>
               </div>
-              <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${pick ? "bg-brand-soft text-brand" : "bg-[#f1efe9] text-[#5f6863]"}`}>
+              <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${pick ? "bg-brand-soft text-brand" : "bg-[#f2f4fa] text-[#5a5f6c]"}`}>
                 {stay.confirmed ? t.bookedStay : stay.booked ? t.bookingStay : stay.past ? t.pastStay : pick ? t.selected : t.noSelection}
               </span>
             </header>
@@ -154,7 +154,7 @@ export function Selection({ token, quote, photos, details, lang }: { token: stri
                       className="flex w-full items-center gap-3 p-3 text-start"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element -- supplier image host only (i.travelapi.com), checked on the server */}
-                      {photo ? <img src={photo} alt="" className="h-[66px] w-[84px] shrink-0 rounded-[10px] object-cover" referrerPolicy="no-referrer" /> : <span className="h-[66px] w-[84px] shrink-0 rounded-[10px] bg-[#e9e4da]" />}
+                      {photo ? <img src={photo} alt="" className="h-[66px] w-[84px] shrink-0 rounded-[10px] object-cover" referrerPolicy="no-referrer" /> : <span className="h-[66px] w-[84px] shrink-0 rounded-[10px] bg-[#e2e6ee]" />}
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2 text-[15px] font-bold text-ink">
                           {hotel.name}
@@ -182,7 +182,7 @@ export function Selection({ token, quote, photos, details, lang }: { token: stri
                       </button>
                     </div>
                     {isOpen ? (
-                      <ul className="flex flex-col gap-2 border-t border-line bg-[#fbfaf7] p-3">
+                      <ul className="flex flex-col gap-2 border-t border-line bg-[#fafbfe] p-3">
                         {hotel.rooms.map((room) => {
                           const on = pick === room.id;
                           return (
@@ -192,13 +192,13 @@ export function Selection({ token, quote, photos, details, lang }: { token: stri
                                 onClick={() => toggle(stay.id, room.id)}
                                 aria-pressed={on}
                                 disabled={locked || stay.booked || stay.past}
-                                className={`flex w-full flex-wrap items-center justify-between gap-2 rounded-[12px] border bg-white p-3 text-start ${on ? "border-brand ring-2 ring-brand/30" : "border-line hover:border-[#bcd0c6]"}`}
+                                className={`flex w-full flex-wrap items-center justify-between gap-2 rounded-[12px] border bg-white p-3 text-start ${on ? "border-brand ring-2 ring-brand/30" : "border-line hover:border-[#c9ced9]"}`}
                               >
                                 <span className="min-w-0">
                                   <span className="block text-[14px] font-bold text-ink">{room.roomName}</span>
                                   <span className="block text-xs text-muted">{room.bedDescription}</span>
                                   {room.amenities.length > 0 ? (
-                                    <span className="block text-xs text-[#37413d]">
+                                    <span className="block text-xs text-[#3a3e48]">
                                       {t.rateIncludes}: {room.amenities.join(", ")}
                                     </span>
                                   ) : null}
@@ -237,7 +237,7 @@ export function Selection({ token, quote, photos, details, lang }: { token: stri
         );
       })}
 
-      <p className="rounded-[14px] bg-[#f1efe9] p-4 text-[13px] text-[#4d5a54]">{t.note}</p>
+      <p className="rounded-[14px] bg-[#f2f4fa] p-4 text-[13px] text-[#4a4f5c]">{t.note}</p>
 
       {!locked ? (
         <label className="flex flex-col gap-1.5 text-[14px] font-semibold text-ink">
@@ -248,13 +248,13 @@ export function Selection({ token, quote, photos, details, lang }: { token: stri
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder={t.notePlaceholder}
-            className="rounded-[12px] border border-[#d9e1dc] bg-white p-3 text-[14px] font-normal text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            className="rounded-[12px] border border-[#dde1ea] bg-white p-3 text-[14px] font-normal text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
           />
         </label>
       ) : null}
 
       {!locked ? (
-        <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-line bg-white p-3 shadow-[0_15px_38px_rgba(19,47,39,0.14)]">
+        <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-line bg-white p-3 shadow-[0_15px_38px_rgba(12,13,14,0.14)]">
           <div className="min-w-0">
             <p className="text-[14px] font-bold text-ink">{t.barTitle}</p>
             <p role={message?.kind === "error" ? "alert" : "status"} className={`text-[13px] ${message?.kind === "error" ? "text-[#9b3b2e]" : message ? "text-brand" : "text-muted"}`}>
@@ -294,7 +294,7 @@ function Confirmed({ quote, hotel, lang }: { quote: ClientQuote; hotel: string |
   const t = texts(lang);
   const phone = quote.agency.phoneE164;
   return (
-    <div role="status" className="m-3 mb-0 rounded-[14px] border border-[#d3e3da] bg-brand-soft p-4 text-brand">
+    <div role="status" className="m-3 mb-0 rounded-[14px] border border-[#dde1ea] bg-brand-soft p-4 text-brand">
       <strong className="block text-[15px]">{t.confirmedTitle(hotel)}</strong>
       <span className="block text-[14px]">{t.confirmedText}</span>
       <span className="mt-2 flex flex-wrap items-center gap-2 text-[13px] font-semibold">
@@ -304,13 +304,13 @@ function Confirmed({ quote, hotel, lang }: { quote: ClientQuote; hotel: string |
             <a href={`https://wa.me/${phone}`} target="_blank" rel="noopener noreferrer" className="rounded-full bg-brand px-3 py-1 text-paper hover:bg-brand-dark">
               {t.whatsapp}
             </a>
-            <a href={`tel:+${phone}`} className="rounded-full border border-[#bcd0c6] bg-white px-3 py-1 text-ink">
+            <a href={`tel:+${phone}`} className="rounded-full border border-[#c9ced9] bg-white px-3 py-1 text-ink">
               {t.call}
             </a>
           </>
         ) : null}
         {quote.agency.contactEmail ? (
-          <a href={`mailto:${quote.agency.contactEmail}`} className="rounded-full border border-[#bcd0c6] bg-white px-3 py-1 text-ink">
+          <a href={`mailto:${quote.agency.contactEmail}`} className="rounded-full border border-[#c9ced9] bg-white px-3 py-1 text-ink">
             {t.emailLabel}
           </a>
         ) : null}
@@ -331,7 +331,7 @@ function DetailsSheet({ name, details, lang, onClose }: { name: string; details:
   const paragraphs = details?.description.filter((b) => b.kind === "p") ?? [];
   const items = details?.description.filter((b) => b.kind === "li") ?? [];
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#13201b]/40 sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#0c0d0e]/40 sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-labelledby="hotel-sheet-title" className="flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-[20px] bg-white sm:w-[min(720px,100%)] sm:rounded-[20px]">
         <div className="flex items-center justify-between gap-3 border-b border-line p-4">
           <h3 id="hotel-sheet-title" className="text-[17px] font-bold text-ink">
@@ -357,7 +357,7 @@ function DetailsSheet({ name, details, lang, onClose }: { name: string; details:
             </p>
           ) : null}
           {paragraphs.length > 0 || items.length > 0 ? (
-            <section className="flex flex-col gap-1.5 text-[14px] leading-relaxed text-[#37413d]">
+            <section className="flex flex-col gap-1.5 text-[14px] leading-relaxed text-[#3a3e48]">
               <h4 className="font-bold text-ink">{t.about}</h4>
               {paragraphs.map((b, i) => (
                 <p key={`p${i}`}>{b.text}</p>

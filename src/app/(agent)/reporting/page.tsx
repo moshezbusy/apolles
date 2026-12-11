@@ -95,7 +95,7 @@ export default async function ReportingPage({
               key={range.id}
               href={`/reporting?range=${range.id}`}
               aria-current={period.range === range.id ? "page" : undefined}
-              className={`rounded-full border px-3 py-1.5 text-[13px] font-semibold ${period.range === range.id ? "border-brand bg-brand text-paper" : "border-line bg-white text-[#4d5a54] hover:border-brand"}`}
+              className={`rounded-full border px-3 py-1.5 text-[13px] font-semibold ${period.range === range.id ? "border-brand bg-brand text-paper" : "border-line bg-white text-[#4a4f5c] hover:border-brand"}`}
             >
               {range.label}
             </Link>
@@ -205,7 +205,7 @@ export default async function ReportingPage({
               ] as const
             ).map(([name, count]) => (
               <li key={name} className="flex justify-between">
-                <span className="text-[#37413d]">{name}</span>
+                <span className="text-[#3a3e48]">{name}</span>
                 <strong className="tabular-nums">{count}</strong>
               </li>
             ))}
@@ -314,7 +314,7 @@ function Kpi({
 
 function Metric({ label: name, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[12px] bg-[#f7f5f0] p-3">
+    <div className="rounded-[12px] bg-[#f7f9ff] p-3">
       <dt className="text-xs text-muted">{name}</dt>
       <dd className="text-[17px] font-bold tabular-nums text-ink">{value}</dd>
     </div>
@@ -344,7 +344,7 @@ function WeeklyChart({ weekly }: { weekly: Report["weekly"] }) {
         aria-label="Sales and profit by week"
         className="h-auto w-full"
       >
-        <line x1="0" y1={H} x2={W} y2={H} stroke="#e1e6e3" />
+        <line x1="0" y1={H} x2={W} y2={H} stroke="#e2e6ee" />
         {weekly.map((w, i) => {
           const x = i * slot + slot / 2;
           const hs = (w.salesMinor / max) * (H - 10);
@@ -372,7 +372,7 @@ function WeeklyChart({ weekly }: { weekly: Report["weekly"] }) {
                 x={x}
                 y={H + 16}
                 textAnchor="middle"
-                className="fill-[#8a938e] text-[11px]"
+                className="fill-[#8a8f9c] text-[11px]"
               >
                 {day(w.start)}
               </text>

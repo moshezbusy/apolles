@@ -46,7 +46,7 @@ export default async function AdminSearchPage({ params, searchParams }: { params
       </Link>
       <header>
         <h1 className={pageTitle}>{summary.destinationLabel || "Search"}</h1>
-        <p className="mt-1 text-[13px] text-[#37413d]">
+        <p className="mt-1 text-[13px] text-[#3a3e48]">
           {shortDate(summary.checkin)} to {shortDate(summary.checkout)} · {stay}
         </p>
         <p className="text-[13px] text-muted">
