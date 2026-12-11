@@ -4,7 +4,9 @@ import { PhoneMenu, PhoneMenuSection, phoneMenuItem } from "@/components/PhoneMe
 import { SignOutButton } from "@/components/SignOutButton";
 import { formatUsd } from "@/lib/money";
 
-// Agent header (mockup 07; owner decision 2026-12-08, calmer design): four plain words, Search,
+// Agent header (mockup 07; owner decision 2026-12-08, calmer design; owner decision 2026-12-11,
+// black and neon green: a near-black bar, the open section white with a neon line under it,
+// the "apolles." wordmark with a neon dot): four plain words, Search,
 // Quotes, Bookings and Reporting, with no menus. The pages under them are tabs inside each page
 // (SectionTabs.tsx: Quotes has All quotes and Clients, Reporting has Overview and Balance history;
 // Bookings has its status tabs). The balance and the agency menu stay. Below lg the words do not
@@ -19,7 +21,7 @@ const SECTIONS: { section: NavSectionId; href: string; label: string }[] = [
   { section: "reporting", href: "/reporting", label: "Reporting" },
 ];
 
-const dropdownItem = "rounded-[7px] px-2.5 py-2 text-left text-[12.5px] text-[#4d5a54] hover:bg-[#f1f6f3] hover:text-brand";
+const dropdownItem = "rounded-[7px] px-2.5 py-2 text-left text-[12.5px] text-[#4a4f5c] hover:bg-[#f2f4fa] hover:text-brand";
 
 // "Test Travel" → "TT", "Caryotrip" → "CA". Shown in the avatar circle.
 export function initials(name: string): string {
@@ -31,7 +33,7 @@ export function initials(name: string): string {
 // "2 new": quotes with a client selection or message the agent has not opened yet.
 function NewBadge({ count }: { count: number }) {
   return count > 0 ? (
-    <span className="ml-1 rounded-full bg-brand px-1.5 py-0.5 text-[10.5px] font-bold leading-none text-paper">
+    <span className="ml-1 rounded-full bg-accent px-1.5 py-0.5 text-[10.5px] font-bold leading-none text-night">
       {count} new<span className="sr-only"> {count === 1 ? "quote with a client selection" : "quotes with client selections"}</span>
     </span>
   ) : null;
@@ -40,15 +42,15 @@ function NewBadge({ count }: { count: number }) {
 // `newSelections`: the agency's quotes with a client selection not opened yet (a badge on Quotes).
 export function Header({ agencyName, balanceCents, newSelections = 0 }: { agencyName: string; balanceCents: number; newSelections?: number }) {
   return (
-    <header className="sticky top-0 z-30 h-[68px] border-b border-line bg-white">
+    <header className="sticky top-0 z-30 h-16 bg-night">
       <div className="mx-auto flex h-full w-[min(1260px,calc(100%-40px))] items-center gap-4 sm:gap-7">
-        <Link href="/search" className="font-serif text-[22px] text-ink sm:text-[27px]">
-          Apolles
+        <Link href="/search" aria-label="Apolles" className="text-[22px] font-bold tracking-[-0.5px] text-white">
+          apolles<span aria-hidden="true" className="text-accent">.</span>
         </Link>
 
-        <nav aria-label="Main" className="hidden h-full items-center gap-6 text-[13px] lg:flex">
+        <nav aria-label="Main" className="hidden h-full items-center gap-7 text-[15px] lg:flex">
           {SECTIONS.map((item) => (
-            <SectionLink key={item.href} section={item.section} href={item.href} className="flex h-full items-center font-semibold text-[#4d5a54] hover:text-brand">
+            <SectionLink key={item.href} section={item.section} href={item.href} className="flex h-full items-center font-medium text-night-muted hover:text-white">
               {item.label}
               {item.section === "quotes" ? <NewBadge count={newSelections} /> : null}
             </SectionLink>
@@ -60,36 +62,36 @@ export function Header({ agencyName, balanceCents, newSelections = 0 }: { agency
               "Balance" label is drawn above it with flex-col-reverse, as in the mockup. */}
           <Link
             href="/balance"
-            className="flex flex-col-reverse items-end rounded-[10px] border border-[#dce6e0] bg-[#f7faf8] px-[11px] py-1.5 text-[12.5px] font-bold leading-tight tabular-nums text-brand hover:border-[#bcd0c6]"
+            className="flex flex-col-reverse items-end rounded-[10px] border border-night-line px-[11px] py-1.5 text-[12.5px] font-semibold leading-tight tabular-nums text-white hover:border-night-muted"
           >
             {formatUsd(balanceCents)}
-            <small className="text-[11px] font-semibold text-muted">Balance</small>
+            <small className="text-[11px] font-medium text-night-muted">Balance</small>
           </Link>
 
           <details data-menu="nav" className="relative hidden lg:block">
-            <summary className="flex cursor-pointer list-none items-center gap-2 text-[12.5px] text-[#4d5a54]">
+            <summary className="flex cursor-pointer list-none items-center gap-2 text-[12.5px] text-night-muted hover:text-white">
               <span
                 aria-hidden="true"
-                className="grid h-[30px] w-[30px] place-items-center rounded-full bg-[#e5eee9] text-[11px] font-extrabold text-brand"
+                className="grid h-9 w-9 place-items-center rounded-full bg-accent text-[13px] font-bold text-night"
               >{initials(agencyName)}</span>
               <span className="sr-only sm:not-sr-only sm:max-w-[220px] sm:truncate">{agencyName}</span>
-              <span aria-hidden="true" className="text-[11px] text-[#8a938e]">
+              <span aria-hidden="true" className="text-[11px]">
                 ▾
               </span>
             </summary>
-            <div className="absolute right-0 z-40 mt-2.5 flex w-[190px] flex-col rounded-[11px] border border-[#e1e6e3] bg-white p-[7px] shadow-[0_15px_38px_rgba(19,47,39,0.14)]">
+            <div className="absolute right-0 z-40 mt-2.5 flex w-[190px] flex-col rounded-[11px] border border-[#e2e6ee] bg-white p-[7px] shadow-[0_15px_38px_rgba(12,13,14,0.14)]">
               <Link href="/settings" className={dropdownItem}>
                 Agency settings
               </Link>
               <Link href="/balance" className={dropdownItem}>
                 Balance &amp; top-ups
               </Link>
-              <div className="mx-0.5 my-[5px] h-px bg-[#eeeae5]" />
+              <div className="mx-0.5 my-[5px] h-px bg-[#eceff5]" />
               <SignOutButton className={`w-full ${dropdownItem}`} />
             </div>
           </details>
 
-          <PhoneMenu className="lg:hidden">
+          <PhoneMenu className="lg:hidden" dark>
             <PhoneMenuSection>
               {SECTIONS.map((item) => (
                 <MenuLink key={item.href} href={item.href} className={phoneMenuItem}>

@@ -11,9 +11,17 @@ describe("globals.css", () => {
     expect(css).not.toContain("prefers-color-scheme");
   });
 
-  it("defines the mockup colours as theme tokens", () => {
-    expect(css).toContain("--color-brand: #173f35;");
-    expect(css).toContain("--color-ink: #17211d;");
-    expect(css).toContain("--color-canvas: #faf9f6;");
+  // Owner decision 2026-12-11: black and neon green (design "Apolles new look").
+  it("defines the black and neon green colours as theme tokens", () => {
+    expect(css).toContain("--color-brand: #0c0d0e;");
+    expect(css).toContain("--color-ink: #14161c;");
+    expect(css).toContain("--color-canvas: #f7f9ff;");
+    expect(css).toContain("--color-night: #0c0d0e;");
+    expect(css).toContain("--color-accent: #d9f45b;");
+  });
+
+  it("uses the Heebo font for text and titles", () => {
+    expect(css).toMatch(/--font-sans: var\(--font-heebo\)/);
+    expect(css).toMatch(/--font-serif: var\(--font-heebo\)/);
   });
 });

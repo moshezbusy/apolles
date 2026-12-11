@@ -30,7 +30,7 @@ export function TopUpByBankTransfer({ reference }: { reference: string | null })
         </p>
       )}
       {reference ? (
-        <p className="mt-4 rounded-[9px] border border-[#d3e3da] bg-brand-soft px-3 py-2.5 text-sm font-semibold text-brand">
+        <p className="mt-4 rounded-[9px] border border-[#dde1ea] bg-brand-soft px-3 py-2.5 text-sm font-semibold text-brand">
           Your reference: <span className="font-mono">{reference}</span>
         </p>
       ) : null}

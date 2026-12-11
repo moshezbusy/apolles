@@ -1,23 +1,33 @@
 @import "tailwindcss";
 
-/* Colours and fonts copied from the owner's mockups (Apolles-Mockups.zip, 2026).
+/* Owner decision 2026-12-11 (design "Apolles new look: black and neon green"): a near-black
+   header and hero, one neon green accent, cool grey neutrals and the Heebo font. The token
+   names stay, so every screen follows: "brand" is now the near-black of buttons and links.
    Light theme only: a dark-mode rule made text unreadable on white cards. */
 @theme {
-  --color-ink: #17211d;
-  --color-muted: #6d756f;
-  --color-brand: #173f35;
-  --color-brand-2: #245c4e;
-  --color-brand-dark: #12352d;
-  --color-brand-soft: #eef3f0;
-  --color-line: #e7e2d8;
-  --color-cream: #f7f4ed;
-  --color-paper: #fffdf8;
+  --color-ink: #14161c;
+  --color-muted: #6b7080;
+  --color-brand: #0c0d0e;
+  --color-brand-2: #3a3e48;
+  --color-brand-dark: #000000;
+  --color-brand-soft: #f3fbd3;
+  --color-line: #e2e6ee;
+  --color-cream: #f2f4fa;
+  --color-paper: #ffffff;
   --color-gold: #b89155;
-  --color-canvas: #faf9f6;
-  --color-footer: #102d26;
+  --color-canvas: #f7f9ff;
+  --color-footer: #0c0d0e;
+  /* The dark header and hero, and what sits on them. */
+  --color-night: #0c0d0e;
+  --color-night-2: #1a1c22;
+  --color-night-line: #2a2d35;
+  --color-night-muted: #a9aebb;
+  /* The neon green accent: the active tab, the search button, the logo dot. Text on it is night. */
+  --color-accent: #d9f45b;
 
-  --font-sans: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-serif: Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-heebo), ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* No serif face in the new look: titles use Heebo too, bolder. */
+  --font-serif: var(--font-heebo), ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 html {

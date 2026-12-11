@@ -18,7 +18,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
   return (
     <AuthShell eyebrow="New device" title="Check your email" subtitle={`We sent a 6-digit code to ${masked}. It expires in 10 minutes.`}>
       <VerifyForm verify={verifyCodeAction} resend={resendCodeAction} next={next} />
-      <div className="mt-4 border-t border-[#f2ede6] pt-3.5 text-center text-[12.5px] text-muted">
+      <div className="mt-4 border-t border-[#f2f4fa] pt-3.5 text-center text-[12.5px] text-muted">
         Not you? <SignOutButton className="font-semibold text-brand hover:underline" />
       </div>
     </AuthShell>

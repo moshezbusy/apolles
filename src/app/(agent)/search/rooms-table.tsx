@@ -58,7 +58,7 @@ function CancellationCell({ offer, now }: { offer: Offer; now: Date }) {
       <p className="text-[13.5px] leading-snug">
         {at > 0 ? (
           <>
-            <span className={`font-bold ${colour}`}>{cancel.text.slice(0, at)}</span> <span className="block text-xs text-[#37413d]">{cancel.text.slice(at + 1)}</span>
+            <span className={`font-bold ${colour}`}>{cancel.text.slice(0, at)}</span> <span className="block text-xs text-[#3a3e48]">{cancel.text.slice(at + 1)}</span>
           </>
         ) : (
           <span className={`font-bold ${colour}`}>{cancel.text}</span>
@@ -107,7 +107,7 @@ function RateRow({
         {/* What the supplier named (plan 8f), when it says more than the board does. */}
         {named !== "" && named.toLowerCase() !== board.toLowerCase() ? <p className="mt-0.5 text-xs text-muted">{named}</p> : null}
         {bed ? (
-          <p data-rate-bed className="mt-0.5 text-xs text-[#37413d]">
+          <p data-rate-bed className="mt-0.5 text-xs text-[#3a3e48]">
             {bed}
           </p>
         ) : null}
@@ -157,7 +157,7 @@ export function RoomsTable({
   // Each rate's place in the whole table, counted across the room types.
   const firstRow = groups.map((_, i) => groups.slice(0, i).reduce((n, g) => n + g.offers.length, 0));
   return (
-    <div className="mt-3 rounded-[18px] border border-line bg-white shadow-[0_14px_36px_rgba(19,47,39,0.08)]">
+    <div className="mt-3 rounded-[18px] border border-line bg-white shadow-[0_14px_36px_rgba(12,13,14,0.08)]">
       <table className="w-full text-left text-sm max-md:block">
         <thead className="bg-brand text-paper max-md:hidden">
           <tr>
@@ -177,7 +177,7 @@ export function RoomsTable({
             <tr className="max-md:block">
               <th scope="rowgroup" colSpan={columns} className="bg-cream px-4 py-2.5 text-left font-normal max-md:block max-md:group-first-of-type:rounded-t-[17px]">
                 <span className="block text-[15px] font-bold text-ink">{group.name}</span>
-                <span className="block text-xs text-[#37413d]">
+                <span className="block text-xs text-[#3a3e48]">
                   {group.beds.length > 0 ? `${group.beds.join(" or ")}. ` : ""}
                   <span className="text-muted">Bed type is a request and not guaranteed.</span>
                 </span>

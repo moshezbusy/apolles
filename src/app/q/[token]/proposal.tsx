@@ -67,7 +67,7 @@ export function Proposal({ quote, token, logoSrc, content }: { quote: ClientQuot
             // eslint-disable-next-line @next/next/no-img-element -- our own route, found by the token
             <img src={logoSrc} alt={quote.agency.name} className="h-10 max-w-[160px] object-contain" />
           ) : (
-            <span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-[10px] bg-[#efe8da] font-serif text-[15px] text-[#8a6a3a]">
+            <span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-[10px] bg-[#efe8da] font-semibold text-[15px] text-[#8a6a3a]">
               {initials(quote.agency.name)}
             </span>
           )}
@@ -82,7 +82,7 @@ export function Proposal({ quote, token, logoSrc, content }: { quote: ClientQuot
               <a href={`https://wa.me/${phoneDigits}`} target="_blank" rel="noopener noreferrer" className="rounded-full bg-brand px-4 py-2 text-[13px] font-bold text-paper hover:bg-brand-dark">
                 {t.whatsapp}
               </a>
-              <a href={`tel:+${phoneDigits}`} className="rounded-full border border-line px-4 py-2 text-[13px] font-bold text-ink hover:border-[#bcd0c6]">
+              <a href={`tel:+${phoneDigits}`} className="rounded-full border border-line px-4 py-2 text-[13px] font-bold text-ink hover:border-[#c9ced9]">
                 {t.call}
               </a>
             </>
@@ -92,9 +92,9 @@ export function Proposal({ quote, token, logoSrc, content }: { quote: ClientQuot
 
       <main className="mx-auto flex w-[min(1000px,calc(100%-32px))] flex-col gap-5 py-6">
         <section className="rounded-[22px] bg-gradient-to-br from-brand to-brand-2 p-6 text-paper sm:p-8">
-          <p className={`text-xs font-extrabold text-[#cfe2d8] ${lang === "HE" ? "" : "uppercase tracking-[0.16em]"}`}>{t.proposal}</p>
-          <h1 className="mt-2 font-serif text-[30px] leading-tight sm:text-[40px]">{quote.title || t.proposal}</h1>
-          <p className="mt-3 max-w-[680px] whitespace-pre-line text-[15px] text-[#e3eee8]">{greeting}</p>
+          <p className={`text-xs font-extrabold text-[#dde1ea] ${lang === "HE" ? "" : "uppercase tracking-[0.16em]"}`}>{t.proposal}</p>
+          <h1 className="mt-2 font-semibold text-[30px] leading-tight sm:text-[40px]">{quote.title || t.proposal}</h1>
+          <p className="mt-3 max-w-[680px] whitespace-pre-line text-[15px] text-[#e2e6ee]">{greeting}</p>
           <p className="mt-4 flex flex-wrap gap-2 text-[13px] font-bold">
             {checkins[0] && checkouts.at(-1) ? (
               <span className="rounded-full bg-white/15 px-3 py-1">
@@ -137,11 +137,11 @@ export function Busy() {
   return (
     <main className="mx-auto flex w-[min(640px,calc(100%-32px))] flex-1 flex-col gap-6 py-16 text-center">
       <section>
-        <h1 className="font-serif text-[28px] text-ink">{en.busyTitle}</h1>
+        <h1 className="font-semibold text-[28px] text-ink">{en.busyTitle}</h1>
         <p className="mt-2 text-[14px] text-muted">{en.busyText}</p>
       </section>
       <section dir="rtl" lang="he">
-        <h2 className="font-serif text-[24px] text-ink">{he.busyTitle}</h2>
+        <h2 className="font-semibold text-[24px] text-ink">{he.busyTitle}</h2>
         <p className="mt-2 text-[14px] text-muted">{he.busyText}</p>
       </section>
     </main>
@@ -154,11 +154,11 @@ export function Gone() {
   return (
     <main className="mx-auto flex w-[min(640px,calc(100%-32px))] flex-1 flex-col gap-6 py-16 text-center">
       <section>
-        <h1 className="font-serif text-[28px] text-ink">{en.goneTitle}</h1>
+        <h1 className="font-semibold text-[28px] text-ink">{en.goneTitle}</h1>
         <p className="mt-2 text-[14px] text-muted">{en.goneText}</p>
       </section>
       <section dir="rtl" lang="he">
-        <h2 className="font-serif text-[24px] text-ink">{he.goneTitle}</h2>
+        <h2 className="font-semibold text-[24px] text-ink">{he.goneTitle}</h2>
         <p className="mt-2 text-[14px] text-muted">{he.goneText}</p>
       </section>
     </main>

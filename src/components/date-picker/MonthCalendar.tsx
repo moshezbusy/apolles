@@ -80,7 +80,7 @@ export function Calendar(props: CalendarProps) {
   };
 
   return (
-    <div ref={root} role="group" aria-label={label} onKeyDown={onKeyDown} className="rounded-[14px] border border-[#e1e6e3] bg-white p-3 shadow-[0_18px_42px_rgba(19,47,39,0.16)]">
+    <div ref={root} role="group" aria-label={label} onKeyDown={onKeyDown} className="rounded-[14px] border border-[#e2e6ee] bg-white p-3 shadow-[0_18px_42px_rgba(12,13,14,0.16)]">
       <div className="flex gap-6">
         {/* With two months, the first one's "next" arrow shows only on a phone, where the
             second month is hidden. */}
@@ -173,8 +173,8 @@ function MonthTable({
                         isSelected
                           ? "bg-brand font-bold text-paper"
                           : disabled
-                            ? "cursor-not-allowed text-[#c3c9c5]"
-                            : `text-ink hover:bg-[#e3ece7] ${day === today ? "font-bold text-brand underline decoration-2 underline-offset-4" : ""}`
+                            ? "cursor-not-allowed text-[#c9ced9]"
+                            : `text-ink hover:bg-[#e2e6ee] ${day === today ? "font-bold text-brand underline decoration-2 underline-offset-4" : ""}`
                       }`}
                     >
                       {Number(day.slice(8, 10))}

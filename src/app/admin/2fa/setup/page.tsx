@@ -41,20 +41,20 @@ export default async function TwoFactorSetupPage() {
       />
       <p className="mb-4 text-center text-[13px] text-muted">Can&apos;t scan? Enter this key instead.</p>
 
-      <p className="mb-1.5 text-xs font-semibold text-[#37413d]">Key</p>
+      <p className="mb-1.5 text-xs font-semibold text-[#3a3e48]">Key</p>
       <p className="mb-4 rounded-lg border border-line bg-cream px-3 py-2 font-mono text-lg tracking-wide text-ink">
         {groupSecret(secret)}
       </p>
 
-      <p className="mb-1.5 text-xs font-semibold text-[#37413d]">Setup link (otpauth)</p>
-      <p className="mb-5 break-all rounded-lg border border-line bg-cream px-3 py-2 font-mono text-xs text-[#4d5a54]">
+      <p className="mb-1.5 text-xs font-semibold text-[#3a3e48]">Setup link (otpauth)</p>
+      <p className="mb-5 break-all rounded-lg border border-line bg-cream px-3 py-2 font-mono text-xs text-[#4a4f5c]">
         {otpauthUrl}
       </p>
 
       <TotpCodeForm action={confirmTotpAction} />
 
       {/* Two separate forms (a form cannot hold another). Sign out ends this half-signed-in session. */}
-      <div className="mt-4 flex items-center justify-between border-t border-[#f2ede6] pt-3.5">
+      <div className="mt-4 flex items-center justify-between border-t border-[#f2f4fa] pt-3.5">
         <form action={regenerateTotpKeyAction}>
           <button type="submit" className={link}>
             Generate a new key

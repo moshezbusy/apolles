@@ -36,7 +36,7 @@ export function SetPasswordForm({ token, title, invitation = false, role = "AGEN
 
   return (
     <form action={formAction} className="flex flex-col gap-3.5" noValidate>
-      <h1 className="text-center font-serif text-[30px] font-medium leading-tight tracking-[-0.02em] text-ink">{title}</h1>
+      <h1 className="text-center text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink">{title}</h1>
 
       {state && "error" in state ? (
         <p role="alert" className={alertError}>
@@ -74,7 +74,7 @@ export function SetPasswordForm({ token, title, invitation = false, role = "AGEN
         ))}
       </ul>
       {tooCommon ? <p className="-mt-1 text-xs text-[#8a3f32]">{COMMON_PASSWORD_COPY}</p> : null}
-      <label className="-mt-1 flex items-center gap-2 text-xs text-[#4d5a54]">
+      <label className="-mt-1 flex items-center gap-2 text-xs text-[#4a4f5c]">
         <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="h-4 w-4 accent-brand" />
         Show passwords
       </label>

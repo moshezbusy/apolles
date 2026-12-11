@@ -5,14 +5,14 @@ import { STATUS_LABEL } from "@/server/booking/list";
 // A booking's status as a coloured pill with a dot (mockups 12 and 13), the same on the bookings
 // list and the booking page. A draft reads "Not finished": guest details entered, not booked yet.
 const TONE: Record<BookingStatus, string> = {
-  DRAFT: "bg-[#f1efe9] text-[#5f6863]",
+  DRAFT: "bg-[#f2f4fa] text-[#5a5f6c]",
   PENDING_CONFIRMATION: "bg-[#fff2c7] text-[#6f5a20]",
   CONFIRMED: "bg-brand-soft text-brand",
   FAILED: "bg-[#fbecea] text-[#9b3b2e]",
   CANCEL_PENDING: "bg-[#fff2c7] text-[#6f5a20]",
-  CANCELLED: "bg-[#f1efe9] text-[#5f6863]",
+  CANCELLED: "bg-[#f2f4fa] text-[#5a5f6c]",
   CANCELLED_BY_SUPPLIER: "bg-[#fbecea] text-[#9b3b2e]",
-  EXPIRED: "bg-[#f1efe9] text-[#5f6863]",
+  EXPIRED: "bg-[#f2f4fa] text-[#5a5f6c]",
 };
 
 export function BookingStatusPill({ status }: { status: BookingStatus }) {

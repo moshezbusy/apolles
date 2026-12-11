@@ -86,8 +86,13 @@ describe("Header", () => {
     for (const tag of menus) expect(tag).toMatch(/data-menu="nav"/);
   });
 
-  it("shows the Apolles wordmark", () => {
-    expect(html).toContain("Apolles");
+  // Owner decision 2026-12-11: "apolles" with a neon dot; screen readers hear "Apolles".
+  it("shows the apolles wordmark with its neon dot", () => {
+    expect(html).toMatch(/<a aria-label="Apolles"[^>]*href="\/search">apolles<span aria-hidden="true" class="text-accent">\.<\/span><\/a>/);
+  });
+
+  it("draws the header dark", () => {
+    expect(html).toMatch(/<header class="[^"]*\bbg-night\b/);
   });
 
   it("Quotes shows how many quotes have a new client selection", () => {

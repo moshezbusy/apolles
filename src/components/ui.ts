@@ -5,20 +5,25 @@
 export const btnPrimary =
   "inline-flex min-h-[42px] items-center justify-center rounded-lg bg-brand px-4 text-sm font-bold text-paper hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60";
 
+// The one neon button of a screen (owner decision 2026-12-11): Search, and Change search on the
+// results. Dark text on neon green.
+export const btnAccent =
+  "inline-flex min-h-[42px] items-center justify-center rounded-lg bg-accent px-5 text-sm font-bold text-night hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60";
+
 export const btnSecondary =
-  "inline-flex min-h-[42px] items-center justify-center rounded-lg border border-[#d9e1dc] bg-white px-4 text-sm font-bold text-brand hover:border-[#bcd0c6] hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-[42px] items-center justify-center rounded-lg border border-[#dde1ea] bg-white px-4 text-sm font-bold text-brand hover:border-[#c9ced9] hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-60";
 
 export const btnDanger =
   "inline-flex min-h-[42px] items-center justify-center rounded-lg bg-[#8a3f32] px-4 text-sm font-bold text-paper hover:bg-[#74342a] disabled:cursor-not-allowed disabled:opacity-60";
 
 export const link = "text-sm font-semibold text-brand hover:underline disabled:opacity-60";
 
-export const label = "flex flex-col gap-1.5 text-xs font-semibold text-[#37413d]";
+export const label = "flex flex-col gap-1.5 text-xs font-semibold text-[#3a3e48]";
 
 // Focus: a solid brand-green border and ring, clearly visible for keyboard users (WCAG 2.4.7).
 // Size and weight are not in the base, so the code input can set its own without a conflict.
 const inputBase =
-  "min-h-10 w-full rounded-lg border border-[#d9e1dc] bg-paper px-3 py-2 text-ink placeholder:text-[#9ba29e] outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/40";
+  "min-h-10 w-full rounded-lg border border-[#dde1ea] bg-paper px-3 py-2 text-ink placeholder:text-[#9ca1ad] outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/40";
 // 16px on a phone: iPhone Safari zooms the page in on any field smaller than that (plan 9).
 export const input = `${inputBase} text-base font-normal sm:text-sm`;
 // For a field with its own text size (both sizes: 16px or more on a phone). Never add a size to
@@ -30,14 +35,14 @@ export const codeInput = `${inputBase} text-center text-xl font-bold tracking-[0
 export const hint = "text-xs text-muted";
 
 export const card =
-  "rounded-[18px] border border-[#ece7de] bg-paper shadow-[0_8px_24px_rgba(23,63,53,0.06)]";
+  "rounded-2xl border border-line bg-paper";
 
 const alertBase = "rounded-[9px] border px-3 py-2.5 text-[13px] leading-normal";
 export const alertError = `${alertBase} border-[#edd9d4] bg-[#fbf4f2] text-[#8a3f32]`;
 export const alertInfo = `${alertBase} border-[#eadfbe] bg-[#fff9e9] text-[#6f5a20]`;
-export const alertSuccess = `${alertBase} border-[#d3e3da] bg-brand-soft text-brand`;
+export const alertSuccess = `${alertBase} border-[#dde1ea] bg-brand-soft text-brand`;
 
-export const pageTitle = "font-serif text-[34px] font-medium leading-tight tracking-tight text-ink";
+export const pageTitle = "text-[34px] font-bold leading-tight tracking-[-0.5px] text-ink";
 export const sectionTitle = "text-base font-bold text-ink";
 export const eyebrow = "text-xs font-extrabold uppercase tracking-[0.16em] text-brand-2";
 
@@ -46,23 +51,23 @@ export const eyebrow = "text-xs font-extrabold uppercase tracking-[0.16em] text-
 // its column name above the value (the cell's data-label, drawn with ::before); the first cell
 // is the card's title and spans the row. Every <td> needs data-label (ui.test.ts checks).
 export const tableWrap =
-  "overflow-x-auto rounded-[18px] border border-line bg-white shadow-[0_14px_36px_rgba(19,47,39,0.08)]";
+  "overflow-x-auto rounded-[18px] border border-line bg-white shadow-[0_14px_36px_rgba(12,13,14,0.08)]";
 export const table = "w-full text-left text-sm max-md:block";
 export const thead = "border-b border-line max-md:hidden";
-export const th = "px-4 py-3 text-[11px] font-bold uppercase tracking-[0.08em] text-[#5f6863]";
+export const th = "px-4 py-3 text-[11px] font-bold uppercase tracking-[0.08em] text-[#5a5f6c]";
 // A body row.
 export const tr = "max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:px-4 max-md:py-4";
 // `cell` has no colour: use it when a cell sets its own (two colour classes on one element
 // conflict, and the winner depends on CSS order, not class order). `td` is the dark default.
 const cellPhone =
-  "max-md:block max-md:min-w-0 max-md:break-words max-md:p-0 max-md:text-left max-md:first:col-span-2 max-md:before:mb-0.5 max-md:before:block max-md:before:text-[10.5px] max-md:before:font-bold max-md:before:uppercase max-md:before:tracking-[0.08em] max-md:before:text-[#5f6863] max-md:before:content-[attr(data-label)]";
+  "max-md:block max-md:min-w-0 max-md:break-words max-md:p-0 max-md:text-left max-md:first:col-span-2 max-md:before:mb-0.5 max-md:before:block max-md:before:text-[10.5px] max-md:before:font-bold max-md:before:uppercase max-md:before:tracking-[0.08em] max-md:before:text-[#5a5f6c] max-md:before:content-[attr(data-label)]";
 export const cell = `px-4 py-3.5 align-middle ${cellPhone}`;
 // A cell with tall content, aligned to the top of its row (the rooms table on the hotel page).
 export const cellTop = `px-4 py-4 align-top ${cellPhone}`;
 // A cell whose content needs the card's full width on a phone (actions, long text).
 export const cellWide = "max-md:col-span-2";
 export const td = `${cell} text-ink`;
-export const tbody = "divide-y divide-[#f0ece4] max-md:block";
+export const tbody = "divide-y divide-[#eceff5] max-md:block";
 
 // Status pills (mockup 13): a dot and a soft background.
 const pillBase = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold";

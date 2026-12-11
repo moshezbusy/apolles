@@ -116,7 +116,7 @@ export function BrandingForm({
         </div>
         <div className="p-4">
           <p className="text-xs text-muted">Your travel proposal</p>
-          <p className="font-serif text-xl text-ink">Mexico Honeymoon</p>
+          <p className="font-semibold text-xl text-ink">Mexico Honeymoon</p>
           <span className="mt-3 inline-block rounded-[10px] px-3 py-2 text-xs font-bold text-white" style={{ backgroundColor: shownColor }}>
             WhatsApp
           </span>
@@ -146,7 +146,7 @@ export function DefaultsForm({
       <div className="grid gap-4 sm:grid-cols-3">
         <div className={label}>
           Currency
-          <p className="rounded-[10px] border border-line bg-[#f7f5f0] px-3 py-2.5 text-sm font-normal text-ink">USD</p>
+          <p className="rounded-[10px] border border-line bg-[#f7f9ff] px-3 py-2.5 text-sm font-normal text-ink">USD</p>
           <span className={hint}>USD only for now.</span>
         </div>
         <label className={label}>

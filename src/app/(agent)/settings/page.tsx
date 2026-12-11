@@ -118,7 +118,7 @@ function ProfileTab({ profile }: { profile: Profile }) {
                   className="max-h-[80px] max-w-[200px] object-contain"
                 />
               ) : (
-                <span aria-hidden="true" className="grid h-14 w-14 place-items-center rounded-full bg-[#e5eee9] text-lg font-extrabold text-brand">
+                <span aria-hidden="true" className="grid h-14 w-14 place-items-center rounded-full bg-[#eceff5] text-lg font-extrabold text-brand">
                   {initials(profile.name)}
                 </span>
               )}
@@ -218,10 +218,10 @@ function AssistantsTab({ connections, connectorUrl }: { connections: ConnectionL
       {connectorUrl ? (
         <details className="mt-5 rounded-xl border border-line bg-white p-4">
           <summary className="cursor-pointer text-sm font-semibold text-brand">Connect assistant</summary>
-          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[13px] text-[#37413d]">
+          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[13px] text-[#3a3e48]">
             <li>In Claude or ChatGPT, add a custom connector.</li>
             <li>
-              Paste this address: <code className="select-all rounded bg-[#f5f7f5] px-1.5 py-0.5 text-[12.5px] text-ink">{connectorUrl}</code>
+              Paste this address: <code className="select-all rounded bg-[#f5f6fa] px-1.5 py-0.5 text-[12.5px] text-ink">{connectorUrl}</code>
             </li>
             <li>Sign in to Apolles when asked, and allow search only.</li>
           </ol>
@@ -229,8 +229,8 @@ function AssistantsTab({ connections, connectorUrl }: { connections: ConnectionL
       ) : (
         <p className="mt-5 text-[13px] text-muted">Connecting an AI assistant is not available yet.</p>
       )}
-      <ul className="mt-4 divide-y divide-[#f0eeea] overflow-hidden rounded-xl border border-line" aria-label="Connected assistants">
-        {connections.length === 0 ? <li className="bg-[#fbfcfb] px-3 py-3.5 text-center text-xs text-muted">No assistants connected.</li> : null}
+      <ul className="mt-4 divide-y divide-[#eef0f5] overflow-hidden rounded-xl border border-line" aria-label="Connected assistants">
+        {connections.length === 0 ? <li className="bg-[#fafbfe] px-3 py-3.5 text-center text-xs text-muted">No assistants connected.</li> : null}
         {connections.map((c) => (
           <li key={c.id} className="flex items-center justify-between gap-4 bg-white px-3 py-2.5">
             <div className="flex flex-col">

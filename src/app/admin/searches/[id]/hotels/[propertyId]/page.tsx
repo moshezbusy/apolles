@@ -69,11 +69,11 @@ export default async function AdminSearchHotelPage({ params }: { params: Params;
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <HotelPhoto url={content?.heroImage?.url} alt={name} className="h-28 w-full rounded-[14px] sm:w-44" />
         <div>
-          <h1 className="flex flex-wrap items-baseline gap-x-3 font-serif text-[34px] leading-tight text-ink">
+          <h1 className="flex flex-wrap items-baseline gap-x-3 font-semibold text-[34px] leading-tight text-ink">
             {name} <Stars rating={content?.starRating ?? hotel.starRating} />
           </h1>
           <p className="text-[13px] text-muted">{address}</p>
-          <p className="mt-1 text-[13px] text-[#37413d]">
+          <p className="mt-1 text-[13px] text-[#3a3e48]">
             {shortDate(summary.checkin)} to {shortDate(summary.checkout)} · {stay}
           </p>
           <p className="text-[13px] text-muted">

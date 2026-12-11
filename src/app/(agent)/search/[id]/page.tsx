@@ -116,10 +116,15 @@ export default async function ResultsPage({ params, searchParams }: { params: Pa
   const againNotice = noticeText(SEARCH_AGAIN_NOTICE, query.again);
 
   return (
-    <main className="mx-auto w-[min(1260px,calc(100%-40px))] py-6">
-      <section className={`${card} p-4`}>
-        <SearchForm action={startSearchAction} values={formValuesOf(summary)} minDate={minDate} maxDate={maxDate} quoteId={quoteId} multiRoomAllowed={multiRoomAllowed()} countries={countryOptions()} />
-      </section>
+    <main>
+      {/* Owner decision 2026-12-11 (black and neon green): the search box stays on the dark band
+          under the header, so the agent can change the search without leaving the results. */}
+      <div className="bg-night pb-5 pt-2">
+        <section className="mx-auto w-[min(1260px,calc(100%-40px))] rounded-2xl bg-paper p-4">
+          <SearchForm action={startSearchAction} values={formValuesOf(summary)} minDate={minDate} maxDate={maxDate} quoteId={quoteId} multiRoomAllowed={multiRoomAllowed()} countries={countryOptions()} />
+        </section>
+      </div>
+      <div className="mx-auto w-[min(1260px,calc(100%-40px))] pb-6">
 
       {summary.expired ? (
         <>
@@ -184,7 +189,7 @@ export default async function ResultsPage({ params, searchParams }: { params: Pa
                   <input type="text" name="room" maxLength={100} defaultValue={options.roomName ?? ""} placeholder="Search room" className={input} />
                 </label>
                 <fieldset className="flex flex-col gap-1.5">
-                  <legend className="mb-1.5 text-xs font-semibold text-[#37413d]">Total price (USD)</legend>
+                  <legend className="mb-1.5 text-xs font-semibold text-[#3a3e48]">Total price (USD)</legend>
                   <div className="grid grid-cols-2 gap-2">
                     <input type="text" inputMode="decimal" name="min" aria-label="Minimum price" placeholder="Min" defaultValue={priceField(options.minPriceMinor)} className={input} />
                     <input type="text" inputMode="decimal" name="max" aria-label="Maximum price" placeholder="Max" defaultValue={priceField(options.maxPriceMinor)} className={input} />
@@ -196,7 +201,7 @@ export default async function ResultsPage({ params, searchParams }: { params: Pa
                   ) : null}
                 </fieldset>
                 <fieldset className="flex flex-col gap-1.5">
-                  <legend className="mb-1.5 text-xs font-semibold text-[#37413d]">Star rating</legend>
+                  <legend className="mb-1.5 text-xs font-semibold text-[#3a3e48]">Star rating</legend>
                   {[5, 4, 3, 2, 1].map((s) => (
                     <label key={s} className="flex items-center gap-2 text-[13px] text-ink">
                       <input type="checkbox" name="stars" value={s} defaultChecked={options.stars?.includes(s) ?? false} />
@@ -279,6 +284,7 @@ export default async function ResultsPage({ params, searchParams }: { params: Pa
           </div>
         </>
       )}
+      </div>
     </main>
   );
 }

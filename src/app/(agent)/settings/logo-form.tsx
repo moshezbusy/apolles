@@ -30,7 +30,7 @@ export function LogoForm({ action, rule, maxBytes }: { action: Action; rule: str
           {state.message}
         </p>
       ) : null}
-      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#37413d]">
+      <label className="flex flex-col gap-1.5 text-xs font-semibold text-[#3a3e48]">
         Upload a logo
         <input
           type="file"
@@ -38,7 +38,7 @@ export function LogoForm({ action, rule, maxBytes }: { action: Action; rule: str
           accept="image/png,image/jpeg"
           required
           aria-describedby="logo-rule"
-          className="text-sm text-ink file:mr-3 file:rounded-lg file:border file:border-[#d9e1dc] file:bg-white file:px-3 file:py-2 file:text-sm file:font-bold file:text-brand hover:file:bg-brand-soft"
+          className="text-sm text-ink file:mr-3 file:rounded-lg file:border file:border-[#dde1ea] file:bg-white file:px-3 file:py-2 file:text-sm file:font-bold file:text-brand hover:file:bg-brand-soft"
         />
       </label>
       <p id="logo-rule" className={hint}>

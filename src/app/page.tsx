@@ -37,16 +37,16 @@ export default function Home() {
     <div className="flex flex-1 flex-col bg-canvas">
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex h-[72px] w-[min(1200px,calc(100%-40px))] items-center gap-6">
-          <Link href="/" className="font-serif text-[27px] text-ink">
+          <Link href="/" className="font-semibold text-[27px] text-ink">
             Apolles
           </Link>
-          <nav aria-label="Main" className="hidden items-center gap-6 text-[13px] font-semibold text-[#4d5a54] md:flex">
+          <nav aria-label="Main" className="hidden items-center gap-6 text-[13px] font-semibold text-[#4a4f5c] md:flex">
             <a href="#features" className="hover:text-brand">Platform Features</a>
             <a href="#how" className="hover:text-brand">How It Works</a>
             <a href="#faq" className="hover:text-brand">FAQ</a>
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <Link href="/login" className="hidden text-[13px] font-semibold text-[#4d5a54] hover:text-brand sm:block">
+            <Link href="/login" className="hidden text-[13px] font-semibold text-[#4a4f5c] hover:text-brand sm:block">
               Agent Login
             </Link>
             <Link href="/join" className={btnPrimary}>
@@ -60,8 +60,8 @@ export default function Home() {
         <section className="mx-auto grid w-[min(1200px,calc(100%-40px))] items-center gap-10 py-16 lg:grid-cols-[1fr_1.05fr]">
           <div>
             <p className={eyebrow}>Built for travel professionals</p>
-            <h1 className="mt-3 font-serif text-[44px] leading-[1.05] text-ink sm:text-[56px]">Hotel booking, built for travel agents</h1>
-            <p className="mt-4 max-w-[520px] text-[17px] text-[#4d5a54]">Search live rates, compare rooms, create client quotes and manage bookings in one place.</p>
+            <h1 className="mt-3 font-semibold text-[44px] leading-[1.05] text-ink sm:text-[56px]">Hotel booking, built for travel agents</h1>
+            <p className="mt-4 max-w-[520px] text-[17px] text-[#4a4f5c]">Search live rates, compare rooms, create client quotes and manage bookings in one place.</p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="/join" className={btnPrimary}>
                 Join as a Travel Agent
@@ -78,14 +78,14 @@ export default function Home() {
         <section id="features" className="border-y border-line bg-white py-16">
           <div className="mx-auto w-[min(1200px,calc(100%-40px))]">
             <p className={eyebrow}>One professional workspace</p>
-            <h2 className="mt-2 font-serif text-[34px] text-ink">The core tools agents need</h2>
-            <p className="mt-2 max-w-[640px] text-[15px] text-[#4d5a54]">Everything from the first search to the confirmed booking, without switching between supplier sites and spreadsheets.</p>
+            <h2 className="mt-2 font-semibold text-[34px] text-ink">The core tools agents need</h2>
+            <p className="mt-2 max-w-[640px] text-[15px] text-[#4a4f5c]">Everything from the first search to the confirmed booking, without switching between supplier sites and spreadsheets.</p>
             <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {FEATURES.map((f) => (
                 <li key={f.n} className={`${card} p-5`}>
                   <span className="text-xs font-extrabold text-gold">{f.n}</span>
                   <h3 className="mt-2 text-[16px] font-bold text-ink">{f.title}</h3>
-                  <p className="mt-1 text-[14px] text-[#4d5a54]">{f.text}</p>
+                  <p className="mt-1 text-[14px] text-[#4a4f5c]">{f.text}</p>
                 </li>
               ))}
             </ul>
@@ -94,14 +94,14 @@ export default function Home() {
 
         <section id="how" className="mx-auto w-[min(1200px,calc(100%-40px))] py-16">
           <p className={eyebrow}>How it works</p>
-          <h2 className="mt-2 font-serif text-[34px] text-ink">Apply. Get approved. Start booking.</h2>
-          <p className="mt-2 text-[15px] text-[#4d5a54]">Access is available to verified travel professionals.</p>
+          <h2 className="mt-2 font-semibold text-[34px] text-ink">Apply. Get approved. Start booking.</h2>
+          <p className="mt-2 text-[15px] text-[#4a4f5c]">Access is available to verified travel professionals.</p>
           <ol className="mt-8 grid gap-4 md:grid-cols-3">
             {STEPS.map((s) => (
               <li key={s.n} className={`${card} bg-white p-5`}>
                 <span className="text-xs font-extrabold tracking-[0.12em] text-muted">{s.n}</span>
                 <h3 className="mt-2 text-[18px] font-bold text-ink">{s.title}</h3>
-                <p className="mt-1 text-[14px] text-[#4d5a54]">{s.text}</p>
+                <p className="mt-1 text-[14px] text-[#4a4f5c]">{s.text}</p>
               </li>
             ))}
           </ol>
@@ -111,8 +111,8 @@ export default function Home() {
           <div className="mx-auto grid w-[min(1200px,calc(100%-40px))] items-center gap-10 lg:grid-cols-2">
             <div>
               <p className={eyebrow}>Client quotes</p>
-              <h2 className="mt-2 font-serif text-[34px] text-ink">Send options. Let your client choose.</h2>
-              <p className="mt-2 text-[15px] text-[#4d5a54]">
+              <h2 className="mt-2 font-semibold text-[34px] text-ink">Send options. Let your client choose.</h2>
+              <p className="mt-2 text-[15px] text-[#4a4f5c]">
                 Collect hotels while you search, set your selling price, and send one clean link. Your client picks a hotel and room for each destination and sends the choice back to you.
               </p>
               <ul className="mt-5 flex flex-col gap-2 text-[14px] text-ink">
@@ -132,12 +132,12 @@ export default function Home() {
 
         <section id="faq" className="mx-auto w-[min(900px,calc(100%-40px))] py-16">
           <p className={eyebrow}>Agent FAQ</p>
-          <h2 className="mt-2 font-serif text-[34px] text-ink">Before you apply</h2>
+          <h2 className="mt-2 font-semibold text-[34px] text-ink">Before you apply</h2>
           <div className="mt-6 flex flex-col gap-3">
             {FAQ.map((f) => (
               <details key={f.q} className={`${card} bg-white p-5`}>
                 <summary className="cursor-pointer text-[15px] font-bold text-ink">{f.q}</summary>
-                <p className="mt-2 text-[14px] text-[#4d5a54]">{f.a}</p>
+                <p className="mt-2 text-[14px] text-[#4a4f5c]">{f.a}</p>
               </details>
             ))}
           </div>
@@ -146,9 +146,9 @@ export default function Home() {
         <section className="bg-brand py-14 text-paper">
           <div className="mx-auto flex w-[min(1200px,calc(100%-40px))] flex-wrap items-center justify-between gap-6">
             <div>
-              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#cfe2d8]">Apolles for travel professionals</p>
-              <h2 className="mt-2 font-serif text-[32px]">Ready to access Apolles?</h2>
-              <p className="mt-1 text-[15px] text-[#cfe2d8]">Apply for agent access. It&apos;s free, and once your agency is verified you can start searching and booking.</p>
+              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#dde1ea]">Apolles for travel professionals</p>
+              <h2 className="mt-2 font-semibold text-[32px]">Ready to access Apolles?</h2>
+              <p className="mt-1 text-[15px] text-[#dde1ea]">Apply for agent access. It&apos;s free, and once your agency is verified you can start searching and booking.</p>
             </div>
             <div className="flex flex-wrap gap-3">
               <Link href="/join" className="rounded-[12px] bg-paper px-5 py-3 text-[14px] font-bold text-brand hover:bg-white">
@@ -164,7 +164,7 @@ export default function Home() {
 
       <footer className="border-t border-line bg-white py-6 text-[13px] text-muted">
         <div className="mx-auto flex w-[min(1200px,calc(100%-40px))] flex-wrap items-center gap-4">
-          <span className="font-serif text-[18px] text-ink">Apolles</span>
+          <span className="font-semibold text-[18px] text-ink">Apolles</span>
           <span>Hotel booking tools for verified travel professionals.</span>
           <nav aria-label="Footer" className="ml-auto flex gap-4">
             <Link href="/login" className="hover:text-brand">Agent Login</Link>
@@ -184,11 +184,11 @@ function ProductPicture() {
     { name: "Hotel Marea", meta: "Hotel Zone · Deluxe Ocean View", tag: "Breakfast included", action: "+ Add to quote" },
   ];
   return (
-    <div aria-hidden="true" className="overflow-hidden rounded-[20px] border border-line bg-white shadow-[0_25px_60px_rgba(19,47,39,0.12)]">
-      <div className="flex items-center gap-2 border-b border-line bg-[#f7f5f0] px-4 py-2.5 text-xs text-muted">
-        <span className="h-2.5 w-2.5 rounded-full bg-[#e3ded3]" />
-        <span className="h-2.5 w-2.5 rounded-full bg-[#e3ded3]" />
-        <span className="h-2.5 w-2.5 rounded-full bg-[#e3ded3]" />
+    <div aria-hidden="true" className="overflow-hidden rounded-[20px] border border-line bg-white shadow-[0_25px_60px_rgba(12,13,14,0.12)]">
+      <div className="flex items-center gap-2 border-b border-line bg-[#f7f9ff] px-4 py-2.5 text-xs text-muted">
+        <span className="h-2.5 w-2.5 rounded-full bg-[#e2e6ee]" />
+        <span className="h-2.5 w-2.5 rounded-full bg-[#e2e6ee]" />
+        <span className="h-2.5 w-2.5 rounded-full bg-[#e2e6ee]" />
         <span className="ml-2 rounded-md bg-white px-2 py-0.5">apolles.com/search</span>
       </div>
       <div className="grid grid-cols-3 gap-2 border-b border-line p-4 text-xs">
@@ -205,7 +205,7 @@ function ProductPicture() {
       <ul className="flex flex-col gap-2 p-4">
         {rows.map((r) => (
           <li key={r.name} className="flex items-center gap-3 rounded-[12px] border border-line p-3">
-            <span className="h-12 w-16 shrink-0 rounded-[8px] bg-gradient-to-br from-[#cfe0d6] to-[#e9e4da]" />
+            <span className="h-12 w-16 shrink-0 rounded-[8px] bg-gradient-to-br from-[#dde1ea] to-[#e2e6ee]" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-bold text-ink">{r.name}</span>
               <span className="block truncate text-[11px] text-muted">{r.meta}</span>
@@ -222,9 +222,9 @@ function ProductPicture() {
 // A drawn picture of a client proposal (sample names, no real rates).
 function QuotePicture() {
   return (
-    <div aria-hidden="true" className="overflow-hidden rounded-[20px] border border-line bg-canvas shadow-[0_25px_60px_rgba(19,47,39,0.12)]">
+    <div aria-hidden="true" className="overflow-hidden rounded-[20px] border border-line bg-canvas shadow-[0_25px_60px_rgba(12,13,14,0.12)]">
       <div className="flex items-center gap-3 border-b border-line bg-white p-4">
-        <span className="grid h-10 w-10 place-items-center rounded-full bg-[#e5eee9] text-sm font-extrabold text-brand">TA</span>
+        <span className="grid h-10 w-10 place-items-center rounded-full bg-[#eceff5] text-sm font-extrabold text-brand">TA</span>
         <span>
           <span className="block text-[14px] font-bold text-ink">Your Travel Agency</span>
           <span className="block text-xs text-muted">Prepared by your travel advisor</span>
@@ -232,7 +232,7 @@ function QuotePicture() {
       </div>
       <div className="p-4">
         <p className="text-xs text-muted">Your travel proposal</p>
-        <p className="font-serif text-[24px] text-ink">Mexico Honeymoon</p>
+        <p className="font-semibold text-[24px] text-ink">Mexico Honeymoon</p>
         <p className="text-xs text-muted">Oct 12 to Oct 20 · 2 adults · 2 destinations</p>
         <div className="mt-3 rounded-[14px] border border-brand bg-white p-3">
           <p className="text-[13px] font-bold text-ink">Cancún · Costa Serena Resort</p>

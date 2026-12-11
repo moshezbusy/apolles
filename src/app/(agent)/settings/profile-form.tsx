@@ -24,7 +24,7 @@ export function ProfileForm({
   // country decides which hotel rates the agency is offered). A stored code that is not in the
   // list is shown as it is.
   const countryName = countries.find((country) => country.code === values.country)?.name ?? values.country;
-  const readOnly = `${input} cursor-not-allowed bg-[#f6f3ec] text-muted`;
+  const readOnly = `${input} cursor-not-allowed bg-[#f5f6fa] text-muted`;
 
   return (
     <form key={JSON.stringify(shown)} action={formAction} className="flex flex-col gap-4" noValidate>

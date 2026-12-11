@@ -297,7 +297,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
                     <p className="flex flex-wrap justify-between gap-3 font-semibold text-ink">
                       <span>
                         {roomHeading(room.index, room)}
-                        {room.status === "CANCELLED" ? <span className="ml-2 rounded-full bg-[#f1efe9] px-2 py-0.5 text-xs font-bold text-[#5f6863]">Cancelled</span> : null}
+                        {room.status === "CANCELLED" ? <span className="ml-2 rounded-full bg-[#f2f4fa] px-2 py-0.5 text-xs font-bold text-[#5a5f6c]">Cancelled</span> : null}
                       </span>
                       <span className="tabular-nums">{formatUsd(room.totalMinor)}</span>
                     </p>
@@ -343,7 +343,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
               <PriceDetails price={price} stay={stay} />
             </div>
             {b.chargedMinor !== null && b.status !== "FAILED" ? (
-              <p className="mt-3 border-t border-line pt-3 text-[13px] text-[#37413d]">
+              <p className="mt-3 border-t border-line pt-3 text-[13px] text-[#3a3e48]">
                 Payment · Paid from balance{" "}
                 {b.status === "PENDING_CONFIRMATION" ? "(held until the hotel confirms)" : b.confirmedAt ? `· Deducted on ${PAID_DAY.format(b.confirmedAt)}` : ""}
               </p>
@@ -380,7 +380,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
                         <strong className={c.status === "DONE" ? "text-brand" : "text-[#6f5a20]"}>{c.status === "DONE" ? "Handled" : "Open"}</strong>
                       </p>
                       <p className="mt-1 whitespace-pre-line text-ink">{c.text}</p>
-                      {c.status === "DONE" && c.adminNote ? <p className="mt-1 whitespace-pre-line text-[#37413d]">Apolles: {c.adminNote}</p> : null}
+                      {c.status === "DONE" && c.adminNote ? <p className="mt-1 whitespace-pre-line text-[#3a3e48]">Apolles: {c.adminNote}</p> : null}
                     </li>
                   ))}
                 </ul>
@@ -396,7 +396,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
               </h2>
               {quote.allowed ? (
                 <form action={cancelAction} className="mt-2 flex flex-col gap-3 text-[13px]">
-                  <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 rounded-[12px] bg-[#f7f5f0] p-3">
+                  <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 rounded-[12px] bg-[#f7f9ff] p-3">
                     <dt className="text-muted">Paid</dt>
                     <dd className="text-right font-semibold tabular-nums">{formatUsd(quote.chargeMinor + quote.refundMinor)}</dd>
                     <dt className="text-muted">Charge if you cancel now</dt>

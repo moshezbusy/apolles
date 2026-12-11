@@ -40,7 +40,7 @@ export function LoginForm({ next }: { next?: string | undefined }) {
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-3">
-          <label htmlFor="login-password" className="text-xs font-semibold text-[#37413d]">
+          <label htmlFor="login-password" className="text-xs font-semibold text-[#3a3e48]">
             Password
           </label>
           <Link href="/forgot-password" className="text-xs font-semibold text-brand hover:underline">

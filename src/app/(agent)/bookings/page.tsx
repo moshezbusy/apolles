@@ -113,7 +113,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
             key={t}
             href={hrefFor("/bookings", { tab: t })}
             aria-current={t === tab ? "page" : undefined}
-            className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold ${t === tab ? "bg-brand text-paper" : "bg-white text-[#4d5a54] hover:text-brand"}`}
+            className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold ${t === tab ? "bg-brand text-paper" : "bg-white text-[#4a4f5c] hover:text-brand"}`}
           >
             {TAB_LABEL[t]}
           </Link>
@@ -126,7 +126,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
             key={t}
             href={hrefFor("/bookings", { tab: t })}
             aria-current={t === tab ? "page" : undefined}
-            className={`font-semibold hover:text-brand hover:underline ${t === tab ? "text-brand underline" : "text-[#4d5a54]"}`}
+            className={`font-semibold hover:text-brand hover:underline ${t === tab ? "text-brand underline" : "text-[#4a4f5c]"}`}
           >
             {TAB_LABEL[t]}
           </Link>
@@ -173,7 +173,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
           ) : null}
         </fieldset>
       </form>
-      {filters.unpriced ? <p className="mt-3 text-[13px] font-semibold text-[#37413d]">Showing bookings without a selling price.</p> : null}
+      {filters.unpriced ? <p className="mt-3 text-[13px] font-semibold text-[#3a3e48]">Showing bookings without a selling price.</p> : null}
       <p className="mt-4 text-[13px] text-muted">
         {page.total} {drafts ? `${noun} not finished` : noun}
       </p>
@@ -215,7 +215,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
                       {r.hotelName}
                       <span className={`block text-xs text-muted ${second}`}>
                         {r.hotelCity}
-                        {r.roomCount > 1 ? <span className="font-semibold text-[#37413d]">{` · ${r.roomCount} rooms`}</span> : null}
+                        {r.roomCount > 1 ? <span className="font-semibold text-[#3a3e48]">{` · ${r.roomCount} rooms`}</span> : null}
                       </span>
                     </td>
                     <td data-label="Lead guest" className={td}>

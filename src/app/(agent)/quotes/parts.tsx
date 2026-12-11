@@ -3,7 +3,7 @@ import type { QuoteListItem } from "@/server/quotes/quotes";
 // Shared parts of the quote screens (14, 15).
 
 const STATUS: Record<QuoteListItem["status"], { label: string; className: string }> = {
-  DRAFT: { label: "Draft", className: "bg-[#f1efe9] text-[#5f6863]" },
+  DRAFT: { label: "Draft", className: "bg-[#f2f4fa] text-[#5a5f6c]" },
   SENT: { label: "Sent", className: "bg-[#eaf1f7] text-[#2f5f86]" },
   VIEWED: { label: "Viewed", className: "bg-[#fff6dc] text-[#8a6a10]" },
   SELECTED: { label: "Option selected", className: "bg-brand-soft text-brand" },
@@ -30,7 +30,7 @@ export function guestsText(adults: number, childAges: number[]): string {
 // out, or a trip booked in part.
 export function QuotePill({ status, closed, expired, partlyBooked }: { status: QuoteListItem["status"]; closed: boolean; expired: boolean; partlyBooked: boolean }) {
   const extra = closed
-    ? { label: "Closed", className: "bg-[#f1efe9] text-[#5f6863]" }
+    ? { label: "Closed", className: "bg-[#f2f4fa] text-[#5a5f6c]" }
     : expired
       ? { label: "Expired", className: "bg-[#fbecea] text-[#9b3b2e]" }
       : partlyBooked

@@ -8,7 +8,7 @@ import { btnPrimary } from "@/components/ui";
 export function ExpiredLink({ invitation = false }: { invitation?: boolean }) {
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <h1 className="font-serif text-[30px] font-medium leading-tight tracking-[-0.02em] text-ink">
+      <h1 className="text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink">
         {invitation ? "This set-up link has expired" : "This link has expired"}
       </h1>
       <p className="text-sm text-muted">

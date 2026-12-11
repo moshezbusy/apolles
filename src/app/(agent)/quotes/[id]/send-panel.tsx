@@ -258,12 +258,12 @@ function SendDialog({
   onCancel: () => void;
   onSend: () => void;
 }) {
-  const field = "text-xs font-semibold text-[#37413d]";
+  const field = "text-xs font-semibold text-[#3a3e48]";
   const loading = kind === "email" && !email && !error;
   const label = CONFIRM_LABEL[kind];
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[#13201b]/40 p-4" onClick={(e) => e.target === e.currentTarget && onCancel()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="send-dialog-title" className="flex max-h-[90vh] w-[min(560px,100%)] flex-col overflow-hidden rounded-[18px] bg-white shadow-[0_24px_60px_rgba(19,47,39,0.25)]">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[#0c0d0e]/40 p-4" onClick={(e) => e.target === e.currentTarget && onCancel()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="send-dialog-title" className="flex max-h-[90vh] w-[min(560px,100%)] flex-col overflow-hidden rounded-[18px] bg-white shadow-[0_24px_60px_rgba(12,13,14,0.25)]">
         <div className="flex items-start justify-between gap-3 border-b border-line p-4">
           <div>
             <h3 id="send-dialog-title" className="text-base font-bold text-ink">
@@ -271,7 +271,7 @@ function SendDialog({
             </h3>
             <p className="text-xs text-muted">{kind === "email" ? "This is the email the client gets." : "Check these before you send."}</p>
           </div>
-          <button type="button" onClick={onCancel} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg border border-line text-[#4d5a54] hover:text-ink">
+          <button type="button" onClick={onCancel} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg border border-line text-[#4a4f5c] hover:text-ink">
             ×
           </button>
         </div>
@@ -311,7 +311,7 @@ function SendDialog({
               </div>
               <div>
                 <dt className={field}>Message</dt>
-                <dd className="whitespace-pre-line rounded-lg bg-[#f6f4ef] p-3 text-ink">{email.text}</dd>
+                <dd className="whitespace-pre-line rounded-lg bg-[#f5f6fa] p-3 text-ink">{email.text}</dd>
               </div>
               <div>
                 <dt className={field}>Client link</dt>

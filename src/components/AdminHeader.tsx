@@ -39,7 +39,7 @@ export function AdminHeader({ active = "agencies", counts }: { active?: Tab["key
   return (
     <header className="sticky top-0 z-30 h-[68px] border-b border-line bg-white">
       <div className="mx-auto flex h-full w-[min(1260px,calc(100%-40px))] items-center gap-4 sm:gap-7">
-        <span className="whitespace-nowrap font-serif text-[22px] text-ink sm:text-[27px]">Apolles Admin</span>
+        <span className="whitespace-nowrap font-semibold text-[22px] text-ink sm:text-[27px]">Apolles Admin</span>
 
         <nav aria-label="Main" className="hidden h-full items-center gap-5 text-[13px] md:flex">
           {TABS.map((tab) => (
@@ -50,7 +50,7 @@ export function AdminHeader({ active = "agencies", counts }: { active?: Tab["key
               className={
                 tab.key === active
                   ? "relative flex h-full items-center whitespace-nowrap font-bold text-brand after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-brand"
-                  : "flex h-full items-center whitespace-nowrap font-semibold text-[#4d5a54] hover:text-brand"
+                  : "flex h-full items-center whitespace-nowrap font-semibold text-[#4a4f5c] hover:text-brand"
               }
             >
               {tab.label}
@@ -60,7 +60,7 @@ export function AdminHeader({ active = "agencies", counts }: { active?: Tab["key
         </nav>
 
         <div className="ml-auto hidden md:block">
-          <SignOutButton className="whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-semibold text-[#4d5a54] hover:bg-brand-soft hover:text-brand" />
+          <SignOutButton className="whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-semibold text-[#4a4f5c] hover:bg-brand-soft hover:text-brand" />
         </div>
 
         <PhoneMenu className="ml-auto md:hidden">

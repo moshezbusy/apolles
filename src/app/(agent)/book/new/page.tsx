@@ -71,13 +71,13 @@ export default async function GuestDetailsPage({ searchParams }: { searchParams:
         />
       </section>
       <aside className={`${card} h-fit bg-white p-5`}>
-        <h2 className="font-serif text-[22px] text-ink">{hotel.name}</h2>
+        <h2 className="font-semibold text-[22px] text-ink">{hotel.name}</h2>
         <p className="text-[13px] text-muted">{hotel.city}</p>
         <p className="mt-3 text-sm font-bold text-ink">{offer.roomName}</p>
-        <p className="text-[13px] text-[#37413d]">{bedGroup.description}</p>
+        <p className="text-[13px] text-[#3a3e48]">{bedGroup.description}</p>
         <p className="text-xs text-muted">Bed type is a request and not guaranteed.</p>
-        <RateIncludes amenities={offer.amenities} className="mt-1 text-[13px] text-[#37413d]" />
-        <p className="mt-2 text-[13px] text-[#37413d]">
+        <RateIncludes amenities={offer.amenities} className="mt-1 text-[13px] text-[#3a3e48]" />
+        <p className="mt-2 text-[13px] text-[#3a3e48]">
           {shortDate(query.checkin)} to {shortDate(query.checkout)} · {stay}
         </p>
         <p className={`mt-2 text-[13px] font-bold ${cancellation.refundable ? "text-[#2f7d4a]" : "text-[#9b3b2e]"}`}>{cancellation.text}</p>

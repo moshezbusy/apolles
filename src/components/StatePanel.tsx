@@ -6,10 +6,10 @@ export function StatePanel({ icon, tone, title, children, actions, footnote }: {
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-16">
       <div className={`w-full max-w-[500px] p-8 text-center ${card} bg-white`}>
-        <div aria-hidden="true" className={`mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full font-serif text-[22px] ${tone === "warn" ? "bg-[#fff2c7] text-[#8a6d1f]" : "bg-[#eef3f0] text-[#4d5a54]"}`}>
+        <div aria-hidden="true" className={`mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full font-semibold text-[22px] ${tone === "warn" ? "bg-[#fff2c7] text-[#8a6d1f]" : "bg-[#eceff5] text-[#4a4f5c]"}`}>
           {icon}
         </div>
-        <h1 className="mb-2 font-serif text-[26px] font-medium leading-tight text-ink">{title}</h1>
+        <h1 className="mb-2 text-[26px] font-bold leading-tight text-ink">{title}</h1>
         <div className="mb-6 text-sm text-muted">{children}</div>
         <div className="flex flex-wrap items-center justify-center gap-3">{actions}</div>
         {footnote ? <p className="mt-4 text-xs text-muted">{footnote}</p> : null}

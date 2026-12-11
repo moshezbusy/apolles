@@ -32,7 +32,7 @@ export default async function SupplierCallPage({ params }: { params: Params }) {
       {(["Request", "Response"] as const).map((label) => (
         <section key={label} className={`${card} mt-5 bg-white p-5`}>
           <h2 className={sectionTitle}>{label}</h2>
-          <pre className="mt-2 max-h-[600px] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-[#f7f5f0] p-3 text-xs">{show(label === "Request" ? call.requestBody : call.responseBody)}</pre>
+          <pre className="mt-2 max-h-[600px] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-[#f7f9ff] p-3 text-xs">{show(label === "Request" ? call.requestBody : call.responseBody)}</pre>
         </section>
       ))}
     </main>

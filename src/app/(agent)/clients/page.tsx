@@ -217,11 +217,11 @@ function ClientPanel({ client, bookings, others, editHref, country }: { client: 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-start gap-3">
-        <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#e5eee9] text-sm font-extrabold text-brand">
+        <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[#eceff5] text-sm font-extrabold text-brand">
           {initials(name)}
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-serif text-[24px] leading-tight text-ink">{name}</h2>
+          <h2 className="truncate font-semibold text-[24px] leading-tight text-ink">{name}</h2>
           <span className="text-xs text-muted">Client since {monthYear.format(client.createdAt)}</span>
         </div>
         <Link href={editHref} className={btnSecondary}>
@@ -274,7 +274,7 @@ function ClientPanel({ client, bookings, others, editHref, country }: { client: 
 
       <section className="border-t border-line pt-4">
         <h3 className="mb-2 text-sm font-bold text-ink">Travel companions</h3>
-        <ul className="flex flex-col divide-y divide-[#f0ece4] text-[13px]">
+        <ul className="flex flex-col divide-y divide-[#eceff5] text-[13px]">
           <li className="flex justify-between gap-3 py-2">
             <strong className="text-ink">{name}</strong>
             <span className="text-muted">Lead · Adult</span>
@@ -304,7 +304,7 @@ function ClientPanel({ client, bookings, others, editHref, country }: { client: 
           <ul className="flex flex-col gap-2">
             {bookings.map((b) => (
               <li key={b.id}>
-                <Link href={`/bookings/${b.id}`} className="flex items-center justify-between gap-3 rounded-[10px] border border-line px-3 py-2 hover:border-[#bcd0c6]">
+                <Link href={`/bookings/${b.id}`} className="flex items-center justify-between gap-3 rounded-[10px] border border-line px-3 py-2 hover:border-[#c9ced9]">
                   <span className="min-w-0">
                     <strong className="block truncate text-[13px] text-ink">{b.hotelName}</strong>
                     <span className="text-xs text-muted">
@@ -332,7 +332,7 @@ function ClientPanel({ client, bookings, others, editHref, country }: { client: 
           <ul className="flex flex-col gap-2">
             {client.quotes.map((q) => (
               <li key={q.id}>
-                <Link href={`/quotes/${q.id}`} className="flex items-center justify-between gap-3 rounded-[10px] border border-line px-3 py-2 hover:border-[#bcd0c6]">
+                <Link href={`/quotes/${q.id}`} className="flex items-center justify-between gap-3 rounded-[10px] border border-line px-3 py-2 hover:border-[#c9ced9]">
                   <span className="min-w-0">
                     <strong className="block truncate text-[13px] text-ink">{q.title || "Untitled quote"}</strong>
                     <span className="text-xs text-muted">{quoteCode(q.number)}</span>
