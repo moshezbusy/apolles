@@ -250,7 +250,7 @@ describe("booking workflow fixes", () => {
     expect(html).toContain(">Not confirmed<");
     expect(html).toContain(">Clear filters<");
     expect(html).toContain(`href="/bookings/export?tab=all&amp;bookedFrom=${today}&amp;checkinFrom=2000-01-01"`);
-    expect(html).toMatch(/rounded-full[^"]*bg-brand-soft text-brand"><span aria-hidden="true"[^>]*><\/span>Confirmed/);
+    expect(html).toMatch(/rounded-full[^"]*bg-ok-soft text-ok"><span aria-hidden="true"[^>]*><\/span>Confirmed/);
     const none = renderToStaticMarkup(await ListPage({ searchParams: Promise.resolve({ bookedTo: "2000-01-01" }) }));
     expect(none).toContain("No bookings match these filters.");
     expect(none).toContain("0 bookings<");

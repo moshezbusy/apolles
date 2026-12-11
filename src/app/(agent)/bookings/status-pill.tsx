@@ -7,7 +7,7 @@ import { STATUS_LABEL } from "@/server/booking/list";
 const TONE: Record<BookingStatus, string> = {
   DRAFT: "bg-[#f2f4fa] text-[#5a5f6c]",
   PENDING_CONFIRMATION: "bg-[#fff2c7] text-[#6f5a20]",
-  CONFIRMED: "bg-brand-soft text-brand",
+  CONFIRMED: "bg-ok-soft text-ok",
   FAILED: "bg-[#fbecea] text-[#9b3b2e]",
   CANCEL_PENDING: "bg-[#fff2c7] text-[#6f5a20]",
   CANCELLED: "bg-[#f2f4fa] text-[#5a5f6c]",

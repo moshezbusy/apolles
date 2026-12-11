@@ -9,7 +9,7 @@
   --color-muted: #6b7080;
   --color-brand: #0c0d0e;
   --color-brand-2: #3a3e48;
-  --color-brand-dark: #000000;
+  --color-brand-dark: #2a2d35;
   --color-brand-soft: #f3fbd3;
   --color-line: #e2e6ee;
   --color-cream: #f2f4fa;
@@ -22,12 +22,14 @@
   --color-night-2: #1a1c22;
   --color-night-line: #2a2d35;
   --color-night-muted: #a9aebb;
+  /* Done states (Confirmed, Booked, Option selected): their own green, not the pale lime of
+     brand-soft, so they never look like the pale yellow of waiting states. */
+  --color-ok: #2f7d4a;
+  --color-ok-soft: #e3f3e8;
   /* The neon green accent: the active tab, the search button, the logo dot. Text on it is night. */
   --color-accent: #d9f45b;
 
   --font-sans: var(--font-heebo), ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  /* No serif face in the new look: titles use Heebo too, bolder. */
-  --font-serif: var(--font-heebo), ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 html {

@@ -40,7 +40,7 @@ export const card =
 const alertBase = "rounded-[9px] border px-3 py-2.5 text-[13px] leading-normal";
 export const alertError = `${alertBase} border-[#edd9d4] bg-[#fbf4f2] text-[#8a3f32]`;
 export const alertInfo = `${alertBase} border-[#eadfbe] bg-[#fff9e9] text-[#6f5a20]`;
-export const alertSuccess = `${alertBase} border-[#dde1ea] bg-brand-soft text-brand`;
+export const alertSuccess = `${alertBase} border-[#cfe6d6] bg-ok-soft text-ok`;
 
 export const pageTitle = "text-[34px] font-bold leading-tight tracking-[-0.5px] text-ink";
 export const sectionTitle = "text-base font-bold text-ink";
@@ -71,7 +71,7 @@ export const tbody = "divide-y divide-[#eceff5] max-md:block";
 
 // Status pills (mockup 13): a dot and a soft background.
 const pillBase = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold";
-export const pillGreen = `${pillBase} bg-brand-soft text-brand`;
+export const pillGreen = `${pillBase} bg-ok-soft text-ok`;
 export const pillRed = `${pillBase} bg-[#fbecea] text-[#9b3b2e]`;
 export const pillDot = "h-1.5 w-1.5 rounded-full bg-current";
 

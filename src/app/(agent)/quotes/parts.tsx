@@ -6,8 +6,8 @@ const STATUS: Record<QuoteListItem["status"], { label: string; className: string
   DRAFT: { label: "Draft", className: "bg-[#f2f4fa] text-[#5a5f6c]" },
   SENT: { label: "Sent", className: "bg-[#eaf1f7] text-[#2f5f86]" },
   VIEWED: { label: "Viewed", className: "bg-[#fff6dc] text-[#8a6a10]" },
-  SELECTED: { label: "Option selected", className: "bg-brand-soft text-brand" },
-  BOOKED: { label: "Booked", className: "bg-brand-soft text-brand" },
+  SELECTED: { label: "Option selected", className: "bg-ok-soft text-ok" },
+  BOOKED: { label: "Booked", className: "bg-ok-soft text-ok" },
 };
 
 export function StatusPill({ status }: { status: QuoteListItem["status"] }) {
@@ -34,7 +34,7 @@ export function QuotePill({ status, closed, expired, partlyBooked }: { status: Q
     : expired
       ? { label: "Expired", className: "bg-[#fbecea] text-[#9b3b2e]" }
       : partlyBooked
-        ? { label: "Partly booked", className: "bg-brand-soft text-brand" }
+        ? { label: "Partly booked", className: "bg-ok-soft text-ok" }
         : null;
   if (!extra) return <StatusPill status={status} />;
   return (

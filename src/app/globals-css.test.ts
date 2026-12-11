@@ -20,8 +20,7 @@ describe("globals.css", () => {
     expect(css).toContain("--color-accent: #d9f45b;");
   });
 
-  it("uses the Heebo font for text and titles", () => {
+  it("uses the Heebo font", () => {
     expect(css).toMatch(/--font-sans: var\(--font-heebo\)/);
-    expect(css).toMatch(/--font-serif: var\(--font-heebo\)/);
   });
 });

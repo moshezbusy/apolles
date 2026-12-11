@@ -88,7 +88,9 @@ describe("Header", () => {
 
   // Owner decision 2026-12-11: "apolles" with a neon dot; screen readers hear "Apolles".
   it("shows the apolles wordmark with its neon dot", () => {
-    expect(html).toMatch(/<a aria-label="Apolles"[^>]*href="\/search">apolles<span aria-hidden="true" class="text-accent">\.<\/span><\/a>/);
+    const wordmark = /<a [^>]*href="\/search"[^>]*>apolles<span [^>]*>\.<\/span><\/a>/.exec(html)?.[0] ?? "";
+    expect(wordmark).toContain('aria-label="Apolles"');
+    expect(wordmark).toMatch(/<span aria-hidden="true" class="text-accent">\.<\/span>/);
   });
 
   it("draws the header dark", () => {

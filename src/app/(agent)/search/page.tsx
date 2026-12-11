@@ -103,8 +103,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
           </section>
         </div>
       </section>
-      <div className="relative mx-auto -mt-10 w-[min(1260px,calc(100%-40px))] pb-14">
       {!quote ? (
+      <div className="relative mx-auto -mt-10 w-[min(1260px,calc(100%-40px))] pb-14">
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <section aria-labelledby="recent-title" className={`${card} p-5`}>
             <div className="flex items-baseline justify-between gap-2">
@@ -165,8 +165,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             )}
           </section>
         </div>
-      ) : null}
       </div>
+      ) : null}
     </main>
   );
 }
