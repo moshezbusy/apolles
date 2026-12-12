@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
+import { FiltersIcon } from "@/components/FiltersIcon";
 import { btnSecondary } from "@/components/ui";
 
 // Results filters (screen 08). On a phone the form would fill the first screen before any
@@ -11,12 +12,10 @@ export function FiltersPanel({ activeCount, children }: { activeCount: number; c
   const id = useId();
   return (
     <>
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className={`${btnSecondary} w-full justify-between lg:hidden`}>
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className={`${btnSecondary} w-full gap-2 lg:hidden`}>
+        <FiltersIcon />
         <span>
           Filters{activeCount > 0 ? <span className="font-normal text-muted"> · {activeCount} on</span> : null}
-        </span>
-        <span aria-hidden="true" className="text-[11px]">
-          {open ? "▴" : "▾"}
         </span>
       </button>
       <div id={id} className={`${open ? "block" : "hidden"} lg:block`}>
