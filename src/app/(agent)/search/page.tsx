@@ -111,11 +111,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
         {/* UX review 2026-12-12, item 5: with nothing waiting, "Needs attention" is one thin line
             and the recent searches take the full width, one compact row each. */}
         {waiting.length === 0 ? (
-          <p className="mb-4 rounded-xl border border-night-line bg-night px-4 py-2.5 text-[13px] text-night-muted">
-            <strong className="font-bold text-white">
-              Needs attention
-            </strong>{" "}
-            · Nothing waiting for you.
+          // A white line like the cards (owner's note 2026-12-12): a black one sat on the black
+          // band behind it and could not be seen.
+          <p className="mb-4 flex items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-[13px] text-muted shadow-[0_14px_36px_rgba(12,13,14,0.08)]">
+            <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-ok" />
+            <span>
+              <strong className="font-bold text-ink">Needs attention</strong> · Nothing waiting for you.
+            </span>
           </p>
         ) : null}
         <div className={waiting.length > 0 ? "grid gap-6 lg:grid-cols-[2fr_1fr]" : ""}>
