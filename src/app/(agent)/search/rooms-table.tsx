@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { SupplierTag } from "@/components/SupplierTag";
-import { cellTop, cellWide, tbody, tr } from "@/components/ui";
+import { cellTop, cellWide, pillAmber, pillGreen, pillRed, tbody, tr } from "@/components/ui";
 import type { Offer } from "@/server/supplier/types";
 import { CancellationPolicy, PriceDetails } from "../_components/hotel-info";
-import { boardLabel, cancellationLabel } from "../_components/rate-text";
+import { boardLabel, cancellationTag, type CancellationTone } from "../_components/rate-text";
 
 // The rates of one hotel (screen 09; owner decision 2026-12-01): grouped by room type, with one
 // header for each room type (its name and its bed options, once) and a compact row for each
@@ -46,23 +46,22 @@ export function groupByRoomType(offers: Offer[]): RoomGroup[] {
   return [...groups.values()];
 }
 
-// "Free cancellation until Sat, Dec 12, 2026, 00:00 hotel time": the claim, then its deadline on
-// a line of its own, so the column reads at a glance. The words are the one wording
-// (src/lib/cancellation.ts), only split.
+const TONE_PILL: Record<CancellationTone, string> = { green: pillGreen, red: pillRed, amber: pillAmber };
+
+// One tag per rate (UX review 2026-12-12, item 1): green "Free cancellation" with its deadline,
+// red "Non-refundable", or amber charges with how much if cancelled now or when they start, on a
+// line of its own under the tag, so rates of one room that differ only here read apart at a
+// glance. The full policy stays behind "Cancellation policy".
 function CancellationCell({ offer, now }: { offer: Offer; now: Date }) {
-  const cancel = cancellationLabel(offer, now);
-  const at = cancel.kind === "free" ? cancel.text.indexOf(" until ") : -1;
-  const colour = cancel.refundable ? "text-[#2f7d4a]" : "text-[#9b3b2e]";
+  const tag = cancellationTag(offer, now);
   return (
     <>
       <p className="text-[13.5px] leading-snug">
-        {at > 0 ? (
-          <>
-            <span className={`font-bold ${colour}`}>{cancel.text.slice(0, at)}</span> <span className="block text-xs text-[#3a3e48]">{cancel.text.slice(at + 1)}</span>
-          </>
-        ) : (
-          <span className={`font-bold ${colour}`}>{cancel.text}</span>
-        )}
+        <span data-cancel-tone={tag.tone} className={TONE_PILL[tag.tone]}>
+          {tag.label}
+        </span>
+        {tag.detail ? " " : null}
+        {tag.detail ? <span className="mt-1 block text-xs text-[#3a3e48]">{tag.detail}</span> : null}
       </p>
       <details className="mt-1">
         <summary className="cursor-pointer text-xs font-semibold text-brand">Cancellation policy</summary>

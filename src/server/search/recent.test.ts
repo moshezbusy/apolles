@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { resetTestDb } from "@/test/db";
-import { clearRecentSearches, recentSearches, rememberSearch } from "./recent";
+import { clearRecentSearches, recentSearches, rememberSearch, uniqueRecent } from "./recent";
 
 const A = { agencyId: "A", userId: "u-A" };
 const B = { agencyId: "B", userId: "u-B" };
@@ -62,5 +62,24 @@ describe("recent searches (screen 07)", () => {
       ["Hotel Seven", "p7"],
       ["City 1", null],
     ]);
+  });
+
+  // UX review 2026-12-12, item 5: two rows that read the same on the page (an older row with no
+  // nationality next to one for guests from the agency's own country) are listed once.
+  it("lists searches that read the same once, the newest kept", () => {
+    const row = (id: string, nationality: string | null, rooms = [{ adults: 2, childAges: [] as number[] }]) => ({
+      id,
+      destinationId: "bcn",
+      destinationName: "Barcelona",
+      propertyId: null,
+      checkin: "2026-12-15",
+      checkout: "2026-12-17",
+      adults: 2,
+      childAges: [],
+      rooms,
+      nationality,
+    });
+    const rows = [row("new", "IL"), row("old", null), row("other-guests", "FR"), row("two-rooms", "IL", [{ adults: 1, childAges: [] }, { adults: 1, childAges: [] }])];
+    expect(uniqueRecent(rows, "IL").map((r) => r.id)).toEqual(["new", "other-guests", "two-rooms"]);
   });
 });

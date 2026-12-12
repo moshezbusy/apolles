@@ -73,6 +73,8 @@ export const tbody = "divide-y divide-[#eceff5] max-md:block";
 const pillBase = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold";
 export const pillGreen = `${pillBase} bg-ok-soft text-ok`;
 export const pillRed = `${pillBase} bg-[#fbecea] text-[#9b3b2e]`;
+// Charges that are neither free nor the whole price (UX review 2026-12-12).
+export const pillAmber = `${pillBase} bg-[#fff4d6] text-[#8a5a00]`;
 export const pillDot = "h-1.5 w-1.5 rounded-full bg-current";
 
 export const emptyState = `${card} p-6 text-sm text-muted`;

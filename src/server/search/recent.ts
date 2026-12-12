@@ -65,3 +65,16 @@ export async function recentSearches(ctx: { agencyId: string; userId: string }):
 export async function clearRecentSearches(ctx: { agencyId: string; userId: string }): Promise<void> {
   await db.recentSearch.deleteMany({ where: { userId: ctx.userId, agencyId: ctx.agencyId } });
 }
+
+// The rows as the agent reads them, each once (UX review 2026-12-12, item 5): the page names no
+// nationality that is the agency's own country, so an older row with none and one for guests
+// from that country read the same. Rows come newest first; the newest of a kind is kept.
+export function uniqueRecent<T extends Pick<RecentSearchRow, "destinationId" | "propertyId" | "checkin" | "checkout" | "rooms" | "nationality">>(rows: T[], agencyCountry: string | null): T[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => {
+    const key = JSON.stringify([r.destinationId, r.propertyId, r.checkin, r.checkout, r.rooms.map((room) => [room.adults, room.childAges]), r.nationality ?? agencyCountry]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}

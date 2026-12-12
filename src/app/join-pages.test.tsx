@@ -50,7 +50,7 @@ describe("join (02, 03)", () => {
     const { default: Join } = await import("./join/page");
     const html = renderToStaticMarkup(<Join />);
     for (const name of ["agencyName", "contactName", "email", "phone", "country", "website", "license", "notes", "terms"]) expect(html).toContain(`name="${name}"`);
-    expect(html).toContain("Apply for Access");
+    expect(html).toContain("Send application");
     expect(html).not.toMatch(/USD|expedia/i);
   });
 

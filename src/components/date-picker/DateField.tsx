@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { input, label as labelClass } from "@/components/ui";
 import { Calendar } from "./MonthCalendar";
 import { formatDmy, isIsoDate, isSelectable, monthOf, type Month } from "./calendar";
@@ -19,6 +19,7 @@ export function DateField({
   today = "",
   onChange,
   hint,
+  submitOnPick = false,
 }: {
   name: string;
   label: ReactNode;
@@ -28,6 +29,9 @@ export function DateField({
   today?: string;
   onChange?: (iso: string) => void;
   hint?: ReactNode;
+  // Send the field's form once a date is picked (filters that apply at once, UX review
+  // 2026-12-12): after the hidden input holds the new date, so the form sends that date.
+  submitOnPick?: boolean;
 }) {
   const [value, setValue] = useState(isIsoDate(defaultValue) ? defaultValue : "");
   const [open, setOpen] = useState(false);
@@ -43,6 +47,12 @@ export function DateField({
     setOpen(false);
     if (reason !== "outside") trigger.current?.focus();
   }, []);
+  const picked = useRef(false);
+  useEffect(() => {
+    if (!picked.current) return;
+    picked.current = false;
+    if (submitOnPick) box.current?.closest("form")?.requestSubmit();
+  }, [value, submitOnPick]);
   useDismiss(box, open, close);
   useKeepInView(pop, open);
 
@@ -87,6 +97,7 @@ export function DateField({
             focusDay={focusDay}
             onFocusDay={setFocusDay}
             onPick={(day) => {
+              picked.current = true;
               setValue(day);
               onChange?.(day);
               close("picked");

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ApplyWithoutScript, AutoFiltersForm } from "@/components/AutoFiltersForm";
 import { DateField } from "@/components/date-picker/DateField";
-import { btnPrimary, btnSecondary, cell, emptyState, input, label, link, pageTitle, table, tableWrap, tbody, td, th, thead, tr } from "@/components/ui";
+import { btnPrimary, btnSecondary, card, cell, emptyState, input, label, link, pageTitle, table, tableWrap, tbody, td, th, thead, tr } from "@/components/ui";
 import { formatUsd } from "@/lib/money";
 import { bookingSale } from "@/server/booking/selling";
 import { freeCancelText } from "@/server/booking/free-cancel";
@@ -76,6 +77,8 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
   const filtered = Boolean(search || filters.bookedFrom || filters.bookedTo || filters.checkinFrom || filters.checkinTo || filters.unpriced || filters.freeCancel);
   // "Clear filters" also clears the sort; the empty list blames only the filters.
   const clearable = filtered || Boolean(filters.sort);
+  // How many of the folded filters are on, shown on the "Filters" button.
+  const activeFilters = [filters.bookedFrom, filters.bookedTo, filters.checkinFrom, filters.checkinTo, filters.freeCancel].filter(Boolean).length;
   // Links keep the tab, the search and the filters. Built as plain strings (no object inside a template).
   const hrefFor = (path: string, values: { tab: string; shown?: number }) => {
     const p = new URLSearchParams();
@@ -132,47 +135,52 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
           </Link>
         ))}
       </nav>
-      <form method="get" action="/bookings" className="mt-4 flex flex-col gap-3">
+      {/* UX review 2026-12-12, item 3: one search that applies as the agent types, and the date
+          and free-cancellation filters folded into "Filters" (with how many are on), so the list
+          starts near the top, on a phone too. The tabs stay as they are. */}
+      <AutoFiltersForm action="/bookings" className="mt-4 flex flex-wrap items-start gap-2">
         <input type="hidden" name="tab" value={tab} />
         {filters.unpriced ? <input type="hidden" name="unpriced" value="1" /> : null}
-        <div className="flex max-w-xl gap-2">
-          <input type="search" name="q" aria-label="Search bookings" defaultValue={search} maxLength={100} placeholder="Reference, guest or hotel" className={input} />
-          <button type="submit" className={btnPrimary}>
-            Search
-          </button>
-        </div>
-        <fieldset className="flex flex-wrap items-end gap-2">
-          <legend className="sr-only">Filter by date</legend>
-          <DateField name="bookedFrom" label="Booked from" defaultValue={filters.bookedFrom ?? ""} />
-          <DateField name="bookedTo" label="Booked to" defaultValue={filters.bookedTo ?? ""} />
-          <DateField name="checkinFrom" label="Check-in from" defaultValue={filters.checkinFrom ?? ""} />
-          <DateField name="checkinTo" label="Check-in to" defaultValue={filters.checkinTo ?? ""} />
-          {/* Owner decision 2026-12-08: free cancellation ending soon, and the nearest deadline first. */}
-          <label className={label}>
-            Free cancellation
-            <select name="freeCancel" defaultValue={filters.freeCancel ?? ""} className={input}>
-              <option value="">Any</option>
-              <option value="48h">Ends in 48 hours</option>
-              <option value="7d">Ends in 7 days</option>
-            </select>
-          </label>
-          <label className={label}>
-            Sort by
-            <select name="sort" defaultValue={filters.sort ?? ""} className={input}>
-              <option value="">Newest booked</option>
-              <option value="cancel_deadline">Cancellation deadline, nearest first</option>
-            </select>
-          </label>
-          <button type="submit" className={btnSecondary}>
-            Apply filters
-          </button>
-          {clearable ? (
-            <Link href={`/bookings?tab=${tab}`} className={`${link} self-center`}>
-              Clear filters
-            </Link>
-          ) : null}
-        </fieldset>
-      </form>
+        <input type="search" name="q" aria-label="Search bookings" defaultValue={search} maxLength={100} placeholder="Reference, guest or hotel" className={`${input} min-w-0 flex-1 basis-60 sm:max-w-md`} />
+        <details className="relative">
+          <summary className={`${btnSecondary} cursor-pointer list-none gap-1.5 [&::-webkit-details-marker]:hidden`}>
+            Filters
+            {activeFilters > 0 ? <span className="rounded-full bg-brand px-1.5 text-[11px] font-bold leading-5 text-paper">{activeFilters}</span> : null}
+            <span aria-hidden="true" className="text-[11px]">
+              ▾
+            </span>
+          </summary>
+          <fieldset className={`${card} absolute left-0 top-full z-20 mt-2 grid w-[min(560px,calc(100vw-40px))] gap-3 p-4 sm:grid-cols-2`}>
+            <legend className="sr-only">Filter by date and free cancellation</legend>
+            <DateField name="bookedFrom" label="Booked from" defaultValue={filters.bookedFrom ?? ""} submitOnPick />
+            <DateField name="bookedTo" label="Booked to" defaultValue={filters.bookedTo ?? ""} submitOnPick />
+            <DateField name="checkinFrom" label="Check-in from" defaultValue={filters.checkinFrom ?? ""} submitOnPick />
+            <DateField name="checkinTo" label="Check-in to" defaultValue={filters.checkinTo ?? ""} submitOnPick />
+            {/* Owner decision 2026-12-08: free cancellation ending soon, and the nearest deadline first. */}
+            <label className={label}>
+              Free cancellation
+              <select name="freeCancel" defaultValue={filters.freeCancel ?? ""} className={input}>
+                <option value="">Any</option>
+                <option value="48h">Ends in 48 hours</option>
+                <option value="7d">Ends in 7 days</option>
+              </select>
+            </label>
+          </fieldset>
+        </details>
+        <label className="flex items-center gap-2 text-[13px] font-semibold text-[#3a3e48]">
+          <span>Sort</span>
+          <select name="sort" defaultValue={filters.sort ?? ""} aria-label="Sort by" className={`${input} w-auto`}>
+            <option value="">Newest booked</option>
+            <option value="cancel_deadline">Cancellation deadline, nearest first</option>
+          </select>
+        </label>
+        <ApplyWithoutScript className={btnSecondary}>Apply</ApplyWithoutScript>
+        {clearable ? (
+          <Link href={`/bookings?tab=${tab}`} className={`${link} self-center`}>
+            Clear filters
+          </Link>
+        ) : null}
+      </AutoFiltersForm>
       {filters.unpriced ? <p className="mt-3 text-[13px] font-semibold text-[#3a3e48]">Showing bookings without a selling price.</p> : null}
       <p className="mt-4 text-[13px] text-muted">
         {page.total} {drafts ? `${noun} not finished` : noun}

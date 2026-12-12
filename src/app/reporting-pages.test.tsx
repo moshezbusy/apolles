@@ -11,6 +11,8 @@ vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
+  // The bookings filters apply at once and move to their address in place.
+  useRouter: () => ({ replace: vi.fn() }),
 }));
 vi.mock("@/server/auth/guards", () => ({ requireAgent: vi.fn() }));
 

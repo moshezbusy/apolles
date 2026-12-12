@@ -274,11 +274,11 @@ describe("booking workflow fixes", () => {
 
     const { default: SummaryPage } = await import("./(agent)/bookings/[id]/page");
     const html = renderToStaticMarkup(await SummaryPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }));
-    expect(html).toMatch(/Booked on [A-Z][a-z]{2} \d{1,2}, \d{4} at \d{2}:\d{2} UTC/);
+    expect(html).toMatch(/Booked on [A-Z][a-z]{2} \d{1,2}, \d{4} at \d{2}:\d{2} \(Israel time\)/);
     expect(html).toContain(`href="/clients?id=${client.id}"`);
     expect(html).toContain("Free cancellation until Thu, Jan 1, 2099, 00:00 hotel time. Cancelling before then costs nothing.");
     expect(html).toContain(">Copy details<");
-    expect(html).toContain("Last sent on Nov 20, 2026 at 09:05 UTC to no•••@example.com");
+    expect(html).toContain("Last sent on Nov 20, 2026 at 11:05 (Israel time) to no•••@example.com");
     // The copied text (in the button's props) names the booking and the guests, never a price.
     expect(html).not.toContain("From quote");
   });

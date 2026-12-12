@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { btnPrimary, btnSecondary, card, eyebrow } from "@/components/ui";
+import { JOIN_LABEL, PublicHeader, Wordmark, publicHeaderLink } from "@/components/PublicHeader";
+import { btnAccent, btnPrimary, btnSecondary, card, eyebrow } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Apolles | Hotel Booking Platform for Travel Professionals",
@@ -35,26 +36,21 @@ const FAQ = [
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col bg-canvas">
-      <header className="border-b border-line bg-white">
-        <div className="mx-auto flex h-[72px] w-[min(1200px,calc(100%-40px))] items-center gap-6">
-          <Link href="/" className="font-semibold text-[27px] text-ink">
-            Apolles
+      <PublicHeader>
+        <nav aria-label="Main" className="hidden items-center gap-6 md:flex">
+          <a href="#features" className={publicHeaderLink}>Platform Features</a>
+          <a href="#how" className={publicHeaderLink}>How It Works</a>
+          <a href="#faq" className={publicHeaderLink}>FAQ</a>
+        </nav>
+        <div className="ml-auto flex items-center gap-4">
+          <Link href="/login" className={`hidden sm:block ${publicHeaderLink}`}>
+            Agent Login
           </Link>
-          <nav aria-label="Main" className="hidden items-center gap-6 text-[13px] font-semibold text-[#4a4f5c] md:flex">
-            <a href="#features" className="hover:text-brand">Platform Features</a>
-            <a href="#how" className="hover:text-brand">How It Works</a>
-            <a href="#faq" className="hover:text-brand">FAQ</a>
-          </nav>
-          <div className="ml-auto flex items-center gap-2">
-            <Link href="/login" className="hidden text-[13px] font-semibold text-[#4a4f5c] hover:text-brand sm:block">
-              Agent Login
-            </Link>
-            <Link href="/join" className={btnPrimary}>
-              Join Apolles
-            </Link>
-          </div>
+          <Link href="/join" className={btnAccent}>
+            {JOIN_LABEL}
+          </Link>
         </div>
-      </header>
+      </PublicHeader>
 
       <main className="flex-1">
         <section className="mx-auto grid w-[min(1200px,calc(100%-40px))] items-center gap-10 py-16 lg:grid-cols-[1fr_1.05fr]">
@@ -64,7 +60,7 @@ export default function Home() {
             <p className="mt-4 max-w-[520px] text-[17px] text-[#4a4f5c]">Search live rates, compare rooms, create client quotes and manage bookings in one place.</p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="/join" className={btnPrimary}>
-                Join as a Travel Agent
+                {JOIN_LABEL}
               </Link>
               <Link href="/login" className={btnSecondary}>
                 Agent Login
@@ -152,7 +148,7 @@ export default function Home() {
             </div>
             <div className="flex flex-wrap gap-3">
               <Link href="/join" className="rounded-[12px] bg-paper px-5 py-3 text-[14px] font-bold text-brand hover:bg-white">
-                Apply for Access
+                {JOIN_LABEL}
               </Link>
               <Link href="/login" className="rounded-[12px] border border-white/40 px-5 py-3 text-[14px] font-bold text-paper hover:bg-white/10">
                 Agent Login
@@ -162,13 +158,13 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="border-t border-line bg-white py-6 text-[13px] text-muted">
+      <footer className="bg-footer py-6 text-[13px] text-night-muted">
         <div className="mx-auto flex w-[min(1200px,calc(100%-40px))] flex-wrap items-center gap-4">
-          <span className="font-semibold text-[18px] text-ink">Apolles</span>
+          <Wordmark className="text-[18px]" />
           <span>Hotel booking tools for verified travel professionals.</span>
           <nav aria-label="Footer" className="ml-auto flex gap-4">
-            <Link href="/login" className="hover:text-brand">Agent Login</Link>
-            <Link href="/terms" className="hover:text-brand">Terms</Link>
+            <Link href="/login" className="hover:text-white">Agent Login</Link>
+            <Link href="/terms" className="hover:text-white">Terms</Link>
           </nav>
         </div>
       </footer>

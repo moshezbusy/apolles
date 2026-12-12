@@ -25,3 +25,4 @@ describe("FiltersPanel (plan 9: results filters fold away on a phone)", () => {
     expect(renderToStaticMarkup(<FiltersPanel activeCount={0}><p /></FiltersPanel>)).not.toMatch(/Filters\s*·/);
   });
 });
+

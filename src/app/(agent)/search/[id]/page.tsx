@@ -11,7 +11,8 @@ import { formValuesOf, shortDate, stayText } from "../parts";
 import { ResultCard } from "../result-card";
 import { SearchForm } from "../search-form";
 import { loadMoreAction } from "./actions";
-import { FiltersPanel, SortSelect } from "./filters-panel";
+import { ApplyWithoutScript, AutoFiltersForm } from "@/components/AutoFiltersForm";
+import { FiltersPanel } from "./filters-panel";
 import { keptParams, resultsHref } from "../kept-params";
 import { quoteParam } from "../quote-param";
 import { SubmitButton } from "../../_components/submit-button";
@@ -167,18 +168,18 @@ export default async function ResultsPage({ params, searchParams }: { params: Pa
             <FiltersPanel activeCount={[options.name, options.roomName, options.minPriceMinor !== undefined, options.maxPriceMinor !== undefined, options.stars?.length, options.freeCancellation].filter(Boolean).length}>
             <aside className={`${card} h-fit p-4 max-lg:mt-2`}>
               <h2 className="text-base font-bold text-ink">Filters</h2>
-              <form method="get" action={`/search/${id}`} className="mt-3 flex flex-col gap-4">
-                {/* The quote this search adds to stays through "Apply filters" and a sort change. */}
+              <AutoFiltersForm action={`/search/${id}`} className="mt-3 flex flex-col gap-4">
+                {/* The quote this search adds to stays through a filter or sort change. */}
                 {quoteId ? <input type="hidden" name="quote" value={quoteId} /> : null}
                 <label className={label}>
                   Sort by
-                  <SortSelect defaultValue={options.sort} className={input}>
+                  <select name="sort" defaultValue={options.sort} className={input}>
                     {SORTS.map((s) => (
                       <option key={s.value} value={s.value}>
                         {s.label}
                       </option>
                     ))}
-                  </SortSelect>
+                  </select>
                 </label>
                 <label className={label}>
                   Hotel name
@@ -213,13 +214,11 @@ export default async function ResultsPage({ params, searchParams }: { params: Pa
                   <input type="checkbox" name="free" value="1" defaultChecked={options.freeCancellation ?? false} />
                   Free cancellation only
                 </label>
-                <button type="submit" className={btnPrimary}>
-                  Apply filters
-                </button>
+                <ApplyWithoutScript className={btnPrimary}>Apply filters</ApplyWithoutScript>
                 <Link href={resultsHref(id, keptParams(quoteId ? { quote: quoteId } : {}))} className={link}>
                   Clear filters
                 </Link>
-              </form>
+              </AutoFiltersForm>
             </aside>
             </FiltersPanel>
             </div>

@@ -46,11 +46,14 @@ const NOTICES: Record<string, { tone: "ok" | "info" | "error"; text: string }> =
 // A cancellation put back to confirmed is said on the page for this long.
 const RESTORED_SHOWN_MS = 7 * 86_400_000;
 
-const PAID_DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-// "Nov 23, 2026 at 14:15 UTC".
-function whenUtc(at: Date): string {
-  return `${PAID_DAY.format(at)} at ${at.toISOString().slice(11, 16)} UTC`;
+// "Nov 23, 2026 at 16:15 (Israel time)": the agent's clock, not UTC (UX review 2026-12-12,
+// item 4). The cancellation policy is in hotel time.
+const ISRAEL = "Asia/Jerusalem";
+const ISRAEL_DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: ISRAEL });
+const ISRAEL_CLOCK = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: ISRAEL });
+function whenIsrael(at: Date): string {
+  return `${ISRAEL_DAY.format(at)} at ${ISRAEL_CLOCK.format(at)} (Israel time)`;
 }
 
 // "Copy details" (mockup 12): what the client needs, as plain text, without any price.
@@ -102,6 +105,8 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
     listChangeRequestsForBooking(agencyId, b.id),
   ]);
   const changeOpen = b.status === "CONFIRMED" || b.status === "PENDING_CONFIRMATION";
+  // A cancelled booking has no voucher and no sale to price (UX review 2026-12-12, item 4).
+  const cancelled = b.status === "CANCELLED" || b.status === "CANCELLED_BY_SUPPLIER";
   const freeText = b.status === "CONFIRMED" ? freeCancelText(b, now) : null;
   const guestNames = severalRooms ? rooms.flatMap((room) => roomGuestLines(room)) : guestLines(b.guests as StoredGuest[], b.adults, b.childAges);
   const details = copyText(b, {
@@ -128,7 +133,8 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
         <BookingStatusPill status={b.status} />
       </div>
       <p className="mt-1 text-[13px] text-muted">
-        Booked on {whenUtc(b.createdAt)}
+        Booked on {whenIsrael(b.createdAt)}
+        {cancelled && b.cancelledAt ? ` · Cancelled on ${whenIsrael(b.cancelledAt)}` : null}
         {client ? (
           <>
             {" · Client "}
@@ -257,11 +263,11 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
                         action={emailClientAction}
                         bookingId={b.id}
                         defaultEmail={await clientEmailDefault(agencyId, b.id)}
-                        lastSent={lastSent ? `Last sent on ${whenUtc(lastSent.at)}${lastSent.to ? ` to ${lastSent.to}` : ""}` : null}
+                        lastSent={lastSent ? `Last sent on ${whenIsrael(lastSent.at)}${lastSent.to ? ` to ${lastSent.to}` : ""}` : null}
                       />
                     </>
                   ) : (
-                    <span className="text-muted">Available once the booking is confirmed</span>
+                    <span className="text-muted">{cancelled ? "Not issued: the booking was cancelled" : "Available once the booking is confirmed"}</span>
                   )}
                 </dd>
               </div>
@@ -345,15 +351,20 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
             {b.chargedMinor !== null && b.status !== "FAILED" ? (
               <p className="mt-3 border-t border-line pt-3 text-[13px] text-[#3a3e48]">
                 Payment · Paid from balance{" "}
-                {b.status === "PENDING_CONFIRMATION" ? "(held until the hotel confirms)" : b.confirmedAt ? `· Deducted on ${PAID_DAY.format(b.confirmedAt)}` : ""}
+                {b.status === "PENDING_CONFIRMATION" ? "(held until the hotel confirms)" : b.confirmedAt ? `· Deducted on ${ISRAEL_DAY.format(b.confirmedAt)}` : ""}
               </p>
             ) : null}
             {b.status === "CANCELLED" && b.refundMinor !== null ? (
-              <p className="mt-3 border-t border-line pt-3 text-[13px]">
-                Cancellation charge {formatUsd(b.cancelChargeMinor ?? 0)} · Refunded {formatUsd(b.refundMinor)}
-              </p>
+              <dl className="mt-3 grid grid-cols-[1fr_auto] gap-y-1.5 border-t border-line pt-3 text-[13px]">
+                <dt className="text-muted">Paid from balance</dt>
+                <dd className="text-right tabular-nums">{formatUsd((b.cancelChargeMinor ?? 0) + b.refundMinor)}</dd>
+                <dt className="text-muted">Cancellation charge</dt>
+                <dd className="text-right tabular-nums">{formatUsd(b.cancelChargeMinor ?? 0)}</dd>
+                <dt className="font-semibold text-ink">Returned to balance</dt>
+                <dd className="text-right font-bold tabular-nums text-ok">{formatUsd(b.refundMinor)}</dd>
+              </dl>
             ) : null}
-            {b.status !== "FAILED" ? (
+            {b.status !== "FAILED" && !cancelled ? (
               <div className="mt-4 border-t border-line pt-4">
                 <SellingPrice
                   action={sellingPriceAction}
@@ -376,7 +387,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
                   {changes.map((c) => (
                     <li key={c.id} className="rounded-[10px] border border-line p-3">
                       <p className="flex flex-wrap justify-between gap-2 text-xs text-muted">
-                        <span>Sent on {whenUtc(c.createdAt)}</span>
+                        <span>Sent on {whenIsrael(c.createdAt)}</span>
                         <strong className={c.status === "DONE" ? "text-brand" : "text-[#6f5a20]"}>{c.status === "DONE" ? "Handled" : "Open"}</strong>
                       </p>
                       <p className="mt-1 whitespace-pre-line text-ink">{c.text}</p>
@@ -420,10 +431,12 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
               )}
             </section>
           ) : null}
-          <p className="text-xs text-muted">
-            Apolles support: {support.email ?? "email not set yet"}
-            {support.phone ? ` · ${support.phone}` : ""}
-          </p>
+          {/* Only when there is a way to reach support (UX review 2026-12-12, item 4). */}
+          {support.email || support.phone ? (
+            <p className="text-xs text-muted">
+              Apolles support: {[support.email, support.phone].filter(Boolean).join(" · ")}
+            </p>
+          ) : null}
         </aside>
       </div>
     </main>
