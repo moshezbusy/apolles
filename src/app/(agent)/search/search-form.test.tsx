@@ -36,23 +36,23 @@ describe("search form (plan 9)", () => {
     expect(html).not.toContain('type="date"');
   });
 
-  it("children are added straight by age: 'Add a child' (a small + once there are children) opens the list of ages, no number-of-children box", () => {
-    // This room has children: a small "+" after the chips, named for screen readers.
-    expect(html).toMatch(/<button type="button" aria-expanded="false"[^>]*aria-label="Add a child"[^>]*>/);
+  it("children are added straight by age: a labelled '+ Add a child' button opens the ages, no number-of-children box", () => {
+    // With children or without, the same button with its words (owner's note 2026-12-12: a lone "+" said nothing).
+    expect(html).toMatch(/<button type="button" aria-expanded="false"[^>]*>[\s\S]{0,120}Add a child<\/button>/);
     const none = render({ ...values, rooms: [{ adults: "2", childAges: [] }] });
-    expect(none).toMatch(/<button type="button" aria-expanded="false"[^>]*>Add a child/);
+    expect(none).toMatch(/<button type="button" aria-expanded="false"[^>]*>[\s\S]{0,120}Add a child<\/button>/);
     expect(html).not.toMatch(/name="childCount"/);
     expect(html).not.toMatch(/<select[^>]*aria-label="Add a child"/); // arrow keys on a closed select would add children
   });
 
   it("names the ages as in the owner's picture", () => {
-    expect(ageText("0")).toBe("0 years");
+    expect(ageText("0")).toBe("Under 1");
     expect(ageText("1")).toBe("1 year");
     expect(ageText("17")).toBe("17 years");
   });
 
   it("each child is a small chip with its age and a remove button, side by side; the room is sent as room_adults and room_children", () => {
-    expect(html).toMatch(/>4 years<[\s\S]*>0 years</);
+    expect(html).toMatch(/>4 years<[\s\S]*>Under 1</);
     expect(html).not.toContain("Child 1 ·");
     expect(html).toMatch(/<div class="[^"]*flex-wrap[^"]*"[^>]*>[\s\S]*4 years/); // chips wrap, one line each is gone
     expect(html).toMatch(/<button[^>]*aria-label="Remove child 1"/);
@@ -75,8 +75,7 @@ describe("search form (plan 9)", () => {
 
   it("hides 'Add a child' at six children (the search limit)", () => {
     const six = render({ ...values, rooms: [{ adults: "2", childAges: ["1", "2", "3", "4", "5", "6"] }] });
-    expect(six).not.toContain('aria-label="Add a child"');
-    expect(six).not.toContain(">Add a child");
+    expect(six).not.toContain("Add a child");
     expect(six).toContain("Up to 6 children.");
   });
 

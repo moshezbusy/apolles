@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronIcon } from "@/components/ChevronIcon";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { startTransition, useActionState, useEffect, useRef } from "react";
@@ -81,9 +82,7 @@ export function AddToQuote({
           className={`${variant === "link" ? linkSummary : `${btnSecondary} w-full`} cursor-pointer list-none gap-1.5 whitespace-nowrap [&::-webkit-details-marker]:hidden`}
         >
           {pending ? "Adding…" : "Add to quote"}
-          <span aria-hidden="true" className="text-[11px] text-[#8a8f9c]">
-            ▾
-          </span>
+          <ChevronIcon className="h-4 w-4 text-[#5a5f6c]" />
         </summary>
         <div className={panel}>
           {ordered.length > 0 ? (

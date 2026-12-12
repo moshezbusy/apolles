@@ -3,6 +3,7 @@ import { MenuLink, SectionLink, type NavSectionId } from "@/components/NavSectio
 import { PhoneMenu, PhoneMenuSection, phoneMenuItem } from "@/components/PhoneMenu";
 import { SignOutButton } from "@/components/SignOutButton";
 import { formatUsd } from "@/lib/money";
+import { ChevronIcon } from "@/components/ChevronIcon";
 
 // Agent header (mockup 07; owner decision 2026-12-08, calmer design; owner decision 2026-12-11,
 // black and neon green: a near-black bar, the open section white with a neon line under it,
@@ -50,7 +51,7 @@ export function Header({ agencyName, balanceCents, newSelections = 0 }: { agency
 
         <nav aria-label="Main" className="hidden h-full items-center gap-7 text-[15px] lg:flex">
           {SECTIONS.map((item) => (
-            <SectionLink key={item.href} section={item.section} href={item.href} className="flex h-full items-center font-medium text-night-muted hover:text-white">
+            <SectionLink key={item.href} section={item.section} href={item.href} className="flex h-full items-center font-medium text-night-muted outline-none hover:text-white focus-visible:text-white focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-8">
               {item.label}
               {item.section === "quotes" ? <NewBadge count={newSelections} /> : null}
             </SectionLink>
@@ -69,15 +70,13 @@ export function Header({ agencyName, balanceCents, newSelections = 0 }: { agency
           </Link>
 
           <details data-menu="nav" className="relative hidden lg:block">
-            <summary className="flex cursor-pointer list-none items-center gap-2 text-[12.5px] text-night-muted hover:text-white">
+            <summary className="flex cursor-pointer list-none items-center gap-2 text-[12.5px] text-night-muted hover:text-white [&::-webkit-details-marker]:hidden">
               <span
                 aria-hidden="true"
                 className="grid h-9 w-9 place-items-center rounded-full bg-accent text-[13px] font-bold text-night"
               >{initials(agencyName)}</span>
               <span className="sr-only sm:not-sr-only sm:max-w-[220px] sm:truncate">{agencyName}</span>
-              <span aria-hidden="true" className="text-[11px]">
-                ▾
-              </span>
+              <ChevronIcon className="h-4 w-4" />
             </summary>
             <div className="absolute right-0 z-40 mt-2.5 flex w-[190px] flex-col rounded-[11px] border border-[#e2e6ee] bg-white p-[7px] shadow-[0_15px_38px_rgba(12,13,14,0.14)]">
               <Link href="/settings" className={dropdownItem}>
