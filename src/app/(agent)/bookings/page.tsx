@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ApplyWithoutScript, AutoFiltersForm } from "@/components/AutoFiltersForm";
 import { DateField } from "@/components/date-picker/DateField";
+import { FiltersIcon } from "@/components/FiltersIcon";
 import { btnPrimary, btnSecondary, card, cell, emptyState, input, label, link, pageTitle, table, tableWrap, tbody, td, th, thead, tr } from "@/components/ui";
 import { formatUsd } from "@/lib/money";
 import { bookingSale } from "@/server/booking/selling";
@@ -143,12 +144,10 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
         {filters.unpriced ? <input type="hidden" name="unpriced" value="1" /> : null}
         <input type="search" name="q" aria-label="Search bookings" defaultValue={search} maxLength={100} placeholder="Reference, guest or hotel" className={`${input} min-w-0 flex-1 basis-60 sm:max-w-md`} />
         <details className="relative">
-          <summary className={`${btnSecondary} cursor-pointer list-none gap-1.5 [&::-webkit-details-marker]:hidden`}>
+          <summary className={`${btnSecondary} cursor-pointer list-none gap-2 [&::-webkit-details-marker]:hidden`}>
+            <FiltersIcon />
             Filters
             {activeFilters > 0 ? <span className="rounded-full bg-brand px-1.5 text-[11px] font-bold leading-5 text-paper">{activeFilters}</span> : null}
-            <span aria-hidden="true" className="text-[11px]">
-              ▾
-            </span>
           </summary>
           <fieldset className={`${card} absolute right-0 top-full z-20 mt-2 grid w-[min(560px,calc(100vw-40px))] sm:left-0 sm:right-auto gap-3 p-4 sm:grid-cols-2`}>
             <legend className="sr-only">Filter by date and free cancellation</legend>

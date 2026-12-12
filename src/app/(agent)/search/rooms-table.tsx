@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { SupplierTag } from "@/components/SupplierTag";
-import { cellTop, cellWide, pillAmber, pillGreen, pillRed, tbody, tr } from "@/components/ui";
+import { pillAmber, pillGreen, pillRed, tbody } from "@/components/ui";
 import type { Offer } from "@/server/supplier/types";
 import { CancellationPolicy, PriceDetails } from "../_components/hotel-info";
 import { boardLabel, cancellationTag, type CancellationTone } from "../_components/rate-text";
@@ -79,6 +79,13 @@ function CancellationCell({ offer, now }: { offer: Offer; now: Date }) {
   );
 }
 
+// A rate on a phone (owner's note 2026-12-12: the rows looked crowded and the room types ran
+// together): the board and the price side by side on top, the cancellation under them, and the
+// buttons on a line of their own under a thin rule. No column names: each part says what it is.
+// Each room type is its own card, with space between them (RoomsTable). From md up: the table.
+const rateRow = "align-top max-md:grid max-md:grid-cols-[1fr_auto] max-md:gap-x-4 max-md:gap-y-3 max-md:bg-white max-md:px-4 max-md:py-4";
+const rateCell = "px-4 py-4 align-top max-md:block max-md:min-w-0 max-md:break-words max-md:p-0";
+
 // `bed`: the rate's own bed, said on the row when its room type has more than one bed option and
 // this rate comes with just one of them (the header then names every option, so the row must say
 // which one "Book" and "Add to quote" send).
@@ -100,8 +107,8 @@ function RateRow({
   const board = boardLabel(offer.amenities);
   const named = offer.amenities.join(", ");
   return (
-    <tr className={`${tr} align-top`}>
-      <td data-label="Board" className={cellTop}>
+    <tr className={rateRow}>
+      <td data-label="Board" className={`${rateCell} max-md:col-start-1 max-md:row-start-1`}>
         <p className="text-[13.5px] font-bold text-ink">{board}</p>
         {/* What the supplier named (plan 8f), when it says more than the board does. */}
         {named !== "" && named.toLowerCase() !== board.toLowerCase() ? <p className="mt-0.5 text-xs text-muted">{named}</p> : null}
@@ -111,21 +118,21 @@ function RateRow({
           </p>
         ) : null}
       </td>
-      <td data-label="Cancellation" className={cellTop}>
+      <td data-label="Cancellation" className={`${rateCell} max-md:col-span-2 max-md:row-start-2`}>
         <CancellationCell offer={offer} now={now} />
       </td>
-      <td data-label="Price" className={cellTop}>
+      <td data-label="Price" className={`${rateCell} max-md:col-start-2 max-md:row-start-1 max-md:text-right`}>
         <PriceDetails price={offer.price} stay={stay} compact />
       </td>
       {supplierName ? (
-        <td data-label="Supplier" className={cellTop}>
+        <td data-label="Supplier" className={`${rateCell} max-md:col-span-2`}>
           <SupplierTag name={supplierName} />
         </td>
       ) : null}
       {actions ? (
-        <td data-label="" className={`${cellTop} ${cellWide}`}>
+        <td data-label="" className={`${rateCell} max-md:col-span-2 max-md:border-t max-md:border-[#eceff5] max-md:pt-3`}>
           {/* `relative`: the "Add to quote" menu hangs from this box's right edge. */}
-          <div className="relative flex flex-wrap items-start gap-2 md:justify-end">{actions}</div>
+          <div className="relative flex flex-wrap items-center gap-x-3 gap-y-2 max-md:justify-between md:items-start md:justify-end">{actions}</div>
         </td>
       ) : null}
     </tr>
@@ -156,7 +163,7 @@ export function RoomsTable({
   // Each rate's place in the whole table, counted across the room types.
   const firstRow = groups.map((_, i) => groups.slice(0, i).reduce((n, g) => n + g.offers.length, 0));
   return (
-    <div className="mt-3 rounded-[18px] border border-line bg-white shadow-[0_14px_36px_rgba(12,13,14,0.08)]">
+    <div className="mt-3 rounded-[18px] border border-line bg-white shadow-[0_14px_36px_rgba(12,13,14,0.08)] max-md:border-0 max-md:bg-transparent max-md:shadow-none">
       <table className="w-full text-left text-sm max-md:block">
         <thead className="bg-brand text-paper max-md:hidden">
           <tr>
@@ -172,7 +179,7 @@ export function RoomsTable({
           </tr>
         </thead>
         {groups.map((group, g) => (
-          <tbody key={group.key} className={`${tbody} group border-t border-line max-md:first-of-type:border-t-0`}>
+          <tbody key={group.key} className={`${tbody} group border-t border-line max-md:mt-4 max-md:overflow-hidden max-md:rounded-[17px] max-md:border max-md:bg-white max-md:shadow-[0_8px_24px_rgba(12,13,14,0.07)] max-md:first-of-type:mt-0`}>
             <tr className="max-md:block">
               <th scope="rowgroup" colSpan={columns} className="bg-cream px-4 py-2.5 text-left font-normal max-md:block max-md:group-first-of-type:rounded-t-[17px]">
                 <span className="block text-[15px] font-bold text-ink">{group.name}</span>
