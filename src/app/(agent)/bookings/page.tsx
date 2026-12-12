@@ -150,7 +150,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
               ▾
             </span>
           </summary>
-          <fieldset className={`${card} absolute left-0 top-full z-20 mt-2 grid w-[min(560px,calc(100vw-40px))] gap-3 p-4 sm:grid-cols-2`}>
+          <fieldset className={`${card} absolute right-0 top-full z-20 mt-2 grid w-[min(560px,calc(100vw-40px))] sm:left-0 sm:right-auto gap-3 p-4 sm:grid-cols-2`}>
             <legend className="sr-only">Filter by date and free cancellation</legend>
             <DateField name="bookedFrom" label="Booked from" defaultValue={filters.bookedFrom ?? ""} submitOnPick />
             <DateField name="bookedTo" label="Booked to" defaultValue={filters.bookedTo ?? ""} submitOnPick />
