@@ -305,6 +305,16 @@ describe("booking screens", () => {
     expect(await redirectOf(cancelAction(form({ bookingId: id, expectedCharge: "0", confirmFinal: "on" })))).toBe(`/bookings/${id}?notice=cancelled`);
     expect((await db.booking.findUniqueOrThrow({ where: { id } })).status).toBe("CANCELLED");
     expect(await getBalance("A")).toEqual({ balanceCents: 500_000, heldCents: 0 });
+
+    // UX review 2026-12-12, item 4: the cancelled booking says what happened to the money, has no
+    // voucher and no selling price to edit, and its times are the agent's (Israel time).
+    const after = renderToStaticMarkup(await SummaryPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }));
+    expect(after).toContain("Not issued: the booking was cancelled");
+    expect(after).not.toContain("Available once the booking is confirmed");
+    expect(after).not.toContain("Your selling price");
+    expect(after).toContain("Returned to balance");
+    expect(after).toMatch(/Cancelled on [A-Z][a-z]{2} \d{1,2}, \d{4} at \d{2}:\d{2} \(Israel time\)/);
+    expect(after).not.toContain("email not set yet");
   });
 
   it("several rooms (plan 10): the cancel box shows every room's charge added up, and cancelling cancels every room with one refund", async () => {

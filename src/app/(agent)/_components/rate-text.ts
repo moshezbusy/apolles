@@ -1,4 +1,4 @@
-import { type CancellationKind, cancellationSummary } from "@/lib/cancellation";
+import { type CancellationKind, cancellationSummary, hotelDateTime } from "@/lib/cancellation";
 import { formatMinor, type Money } from "@/lib/supplier-money";
 import { boardKey } from "@/lib/room-match";
 import type { CancelPenalty, DueAtProperty, Offer, PriceLineKind } from "@/server/supplier/types";
@@ -38,25 +38,18 @@ export function boardLabel(amenities: readonly string[]): string {
   return BOARD_LABEL[boardKey([...amenities])] ?? amenities.find((named) => MEAL_WORDS.test(named)) ?? "Room only";
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-// "2027-04-07T00:00:00.000+02:00" → "Apr 7, 2027, 00:00 (UTC+02:00)": the property's local time,
-// as Expedia gives it, never converted to another time zone.
-export function propertyTime(value: string): string {
-  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/);
-  if (!m) return value;
-  const [, y, mo, d, h, mi, zone] = m;
-  const offset = !zone || zone === "Z" ? "UTC" : `UTC${zone}`;
-  return `${MONTHS[Number(mo) - 1] ?? mo} ${Number(d)}, ${y}, ${h}:${mi} (${offset})`;
-}
-
 export function money(m: Money): string {
   return formatMinor(m.minor, m.currency);
 }
 
+function chargeText(p: CancelPenalty): string {
+  return p.amount ? money(p.amount) : p.percent ? `${p.percent} of the total` : p.nights !== null ? `${p.nights} ${p.nights === 1 ? "night" : "nights"}` : "a fee";
+}
+
+// On screen in hotel time, the one wording of the cancellation labels (UX review 2026-12-12,
+// item 4: the booking page showed these in UTC beside "hotel time" everywhere else).
 export function penaltyText(p: CancelPenalty): string {
-  const charge = p.amount ? money(p.amount) : p.percent ? `${p.percent} of the total` : p.nights !== null ? `${p.nights} ${p.nights === 1 ? "night" : "nights"}` : "a fee";
-  return `From ${propertyTime(p.start)} to ${propertyTime(p.end)}: cancellation charge ${charge}.`;
+  return `From ${hotelDateTime(p.start)} to ${hotelDateTime(p.end)}: cancellation charge ${chargeText(p)}.`;
 }
 
 // The short label next to the price (AP2), by the one free-cancellation rule
@@ -77,4 +70,32 @@ export function cancellationLabel(
     now,
   );
   return { refundable: kind === "free", kind, text };
+}
+
+// The tag of one rate on the hotel page (UX review 2026-12-12, item 1): rates of one room that
+// all read "Cancellation charges apply" looked the same, so the tag says what sets each apart.
+// Green: free cancellation, with its deadline. Red: non-refundable. Amber: charges, with how much
+// if cancelled now (a charge already running), or else when the first charge starts. The words
+// come from the one free-cancellation rule (cancellationLabel); only the detail is added.
+export type CancellationTone = "green" | "red" | "amber";
+
+export function cancellationTag(
+  offer: Pick<Offer, "refundable" | "cancelPenalties"> & Partial<Pick<Offer, "nonrefundableDateRanges" | "price">>,
+  now: Date = new Date(),
+): { tone: CancellationTone; label: string; detail: string | null } {
+  const { kind, text } = cancellationLabel(offer, now);
+  if (kind === "free") {
+    const at = text.indexOf(" until ");
+    return { tone: "green", label: text.slice(0, at), detail: text.slice(at + 1) };
+  }
+  if (kind === "non_refundable") return { tone: "red", label: text, detail: null };
+  if (kind === "unknown") return { tone: "amber", label: text, detail: null };
+  const time = now.getTime();
+  const running = offer.cancelPenalties.find((p) => Date.parse(p.start) <= time && time < Date.parse(p.end));
+  if (running) return { tone: "amber", label: "Cancellation charges", detail: `If cancelled now: ${chargeText(running)}` };
+  const next = offer.cancelPenalties
+    .filter((p) => Date.parse(p.start) > time)
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
+  if (next) return { tone: "amber", label: "Cancellation charges", detail: `from ${hotelDateTime(next.start)}` };
+  return { tone: "amber", label: text, detail: null };
 }

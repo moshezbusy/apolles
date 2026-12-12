@@ -140,8 +140,8 @@ test("foundation: admin creates an agency, tops it up, the agent sees the balanc
     await agentPage.getByRole("button", { name: "Search" }).click();
     await expect(agentPage.getByText("3 properties found")).toBeVisible();
 
+    // The filters apply on their own once typing stops (UX review 2026-12-12).
     await agentPage.getByLabel("Hotel name").fill("Lumiere");
-    await agentPage.getByRole("button", { name: "Apply filters" }).click();
     await expect(agentPage.getByText("1 property found")).toBeVisible();
 
     await agentPage.getByRole("link", { name: "Choose room" }).click();

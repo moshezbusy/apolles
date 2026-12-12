@@ -116,7 +116,6 @@ describe("/login in the mockup layout", () => {
     expect(html).toContain("Welcome back");
     expect(html).toContain("For your security, you are signed out automatically after 12 hours.");
     // Join Apolles exists since plan 7 (owner decision 17.11.2026: build screens 01 to 03).
-    expect(html).toMatch(/<a[^>]*href="\/join"[^>]*>Apply for access<\/a>/);
     expect(html).toMatch(/<a[^>]*href="\/join"[^>]*>Join Apolles<\/a>/);
     expect(html).toContain("Terms and Privacy");
   });

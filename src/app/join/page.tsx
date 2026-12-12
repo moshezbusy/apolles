@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PublicHeader, publicHeaderLink } from "@/components/PublicHeader";
 import { card, eyebrow } from "@/components/ui";
 import { countryOptions } from "@/lib/countries";
 import { joinAction } from "./actions";
@@ -18,16 +19,11 @@ const STEPS = [
 export default function JoinPage() {
   return (
     <div className="flex flex-1 flex-col bg-canvas">
-      <header className="border-b border-line/80 bg-paper/95">
-        <div className="mx-auto flex h-[72px] w-[min(1180px,calc(100%-40px))] items-center">
-          <Link href="/" className="font-semibold text-[27px] text-ink">
-            Apolles
-          </Link>
-          <Link href="/login" className="ml-auto text-[13px] font-semibold text-[#4a4f5c] hover:text-brand">
-            Agent Login
-          </Link>
-        </div>
-      </header>
+      <PublicHeader>
+        <Link href="/login" className={`ml-auto ${publicHeaderLink}`}>
+          Agent Login
+        </Link>
+      </PublicHeader>
       <main className="mx-auto grid w-[min(1100px,calc(100%-40px))] flex-1 gap-10 py-12 lg:grid-cols-[1fr_1.2fr]">
         <div>
           <p className={eyebrow}>Travel professional access</p>

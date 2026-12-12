@@ -80,7 +80,7 @@ export function JoinForm({ action, countries }: { action: Action; countries: { c
         </span>
       </label>
       <button type="submit" disabled={pending} className={btnPrimary}>
-        {pending ? "Sending…" : "Apply for Access"}
+        {pending ? "Sending…" : "Send application"}
       </button>
       <p className="text-center text-xs text-muted">We review every application. You will not be able to sign in until your agency is approved.</p>
     </form>

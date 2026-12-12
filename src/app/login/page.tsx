@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthShell } from "@/components/AuthShell";
+import { JOIN_LABEL } from "@/components/PublicHeader";
 import { alertInfo, alertSuccess } from "@/components/ui";
 import { safeReturnPath } from "@/lib/return-path";
 import { LoginForm } from "./login-form";
@@ -15,7 +16,7 @@ export default async function LoginPage({
   const { reset, expired, code, next } = await searchParams;
 
   return (
-    <AuthShell eyebrow="Agent portal" title="Welcome back" subtitle="Sign in to your Apolles account." headerLink={{ href: "/join", label: "Join Apolles" }}>
+    <AuthShell eyebrow="Agent portal" title="Welcome back" subtitle="Sign in to your Apolles account." headerLink={{ href: "/join", label: JOIN_LABEL }}>
       {reset === "1" ? (
         <p role="status" className={`mb-4 ${alertSuccess}`}>
           Your password is set. For your security, other devices signed in to your account were signed out. Sign in.
@@ -38,7 +39,7 @@ export default async function LoginPage({
       <p className="mt-4 border-t border-[#f2f4fa] pt-4 text-center text-[13px] text-muted">
         Don&apos;t have an account?{" "}
         <Link href="/join" className="font-semibold text-brand hover:underline">
-          Apply for access
+          {JOIN_LABEL}
         </Link>
       </p>
     </AuthShell>

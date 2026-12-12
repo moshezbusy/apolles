@@ -259,10 +259,11 @@ export default async function ReviewPage({ params }: { params: Params }) {
               );
             })()}
           </section>
-          <p className="text-xs text-muted">
-            Questions about this booking? Apolles support: {support.email ?? "email not set yet"}
-            {support.phone ? ` · ${support.phone}` : ""}
-          </p>
+          {support.email || support.phone ? (
+            <p className="text-xs text-muted">
+              Questions about this booking? Apolles support: {[support.email, support.phone].filter(Boolean).join(" · ")}
+            </p>
+          ) : null}
         </aside>
       </div>
     </Shell>

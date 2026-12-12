@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Offer } from "@/server/supplier/types";
-import { boardLabel, cancellationLabel, penaltyText, propertyTime } from "./rate-text";
+import { boardLabel, cancellationLabel, cancellationTag, penaltyText } from "./rate-text";
 
 const base: Offer = {
   propertyId: "1",
@@ -33,15 +33,9 @@ describe("rate wording", () => {
     expect(boardLabel(["Dashboard access"])).toBe("Room only"); // "board" inside another word is not a meal
   });
 
-  it("shows the property's local time as given, never converted", () => {
-    expect(propertyTime("2027-04-07T00:00:00.000+02:00")).toBe("Apr 7, 2027, 00:00 (UTC+02:00)");
-    expect(propertyTime("2027-12-31T23:59:00-05:00")).toBe("Dec 31, 2027, 23:59 (UTC-05:00)");
-    expect(propertyTime("something else")).toBe("something else");
-  });
-
-  it("each penalty says when and how much", () => {
+  it("each penalty says when (hotel time, as the labels do) and how much", () => {
     expect(penaltyText({ start: "2027-04-07T00:00:00+02:00", end: "2027-04-10T00:00:00+02:00", amount: { minor: 12_345, currency: "USD" }, nights: null, percent: null })).toBe(
-      "From Apr 7, 2027, 00:00 (UTC+02:00) to Apr 10, 2027, 00:00 (UTC+02:00): cancellation charge USD 123.45.",
+      "From Wed, Apr 7, 2027, 00:00 hotel time to Sat, Apr 10, 2027, 00:00 hotel time: cancellation charge USD 123.45.",
     );
     expect(penaltyText({ start: "2027-04-07T00:00:00Z", end: "2027-04-10T00:00:00Z", amount: null, nights: 1, percent: null })).toContain("1 night");
     expect(penaltyText({ start: "2027-04-07T00:00:00Z", end: "2027-04-10T00:00:00Z", amount: null, nights: null, percent: "50%" })).toContain("50% of the total");
@@ -76,5 +70,34 @@ describe("rate wording", () => {
     // Not refundable with a charge of part of the price: charges apply, not "non-refundable".
     const part = [{ start: "2027-03-01T00:00:00+02:00", end: "2027-04-10T00:00:00+02:00", amount: null, nights: null, percent: "50%" }];
     expect(cancellationLabel({ ...base, refundable: false, cancelPenalties: part }, NOW).text).toBe("Cancellation charges apply");
+  });
+
+  // Fix 2026-12-12 (UX review, item 1): rates of one room that all said "Cancellation charges
+  // apply" looked the same, so each rate's tag now says what sets it apart.
+  it("a tag per rate: green free, red non-refundable, amber charges with when or how much", () => {
+    expect(cancellationTag({ ...base, cancelPenalties: penalties }, NOW)).toEqual({
+      tone: "green",
+      label: "Free cancellation",
+      detail: "until Wed, Apr 7, 2027, 00:00 hotel time",
+    });
+    expect(cancellationTag({ ...base, refundable: false }, NOW)).toEqual({ tone: "red", label: "Non-refundable", detail: null });
+    expect(cancellationTag(base, NOW)).toEqual({ tone: "amber", label: "Cancellation charges may apply", detail: null });
+    // A charge already running: how much it is if cancelled now.
+    const part = [{ start: "2027-03-01T00:00:00+02:00", end: "2027-04-10T00:00:00+02:00", amount: { minor: 12_000, currency: "USD" }, nights: null, percent: null }];
+    const price = { ...base.price, total: { minor: 50_000, currency: "USD" } };
+    expect(cancellationTag({ ...base, refundable: false, cancelPenalties: part, price }, NOW)).toEqual({
+      tone: "amber",
+      label: "Cancellation charges",
+      detail: "If cancelled now: USD 120.00",
+    });
+    // No charge yet, but not free (nights that cannot be refunded): when the first charge starts.
+    expect(cancellationTag({ ...base, cancelPenalties: penalties, nonrefundableDateRanges: [{ start: "2027-04-10", end: "2027-04-11" }] }, NOW)).toEqual({
+      tone: "amber",
+      label: "Cancellation charges",
+      detail: "from Wed, Apr 7, 2027, 00:00 hotel time",
+    });
+    // Charges listed but every date has passed and none runs now: the plain wording.
+    const over = [{ start: "2027-01-01T00:00:00Z", end: "2027-02-01T00:00:00Z", amount: null, nights: 1, percent: null }];
+    expect(cancellationTag({ ...base, refundable: false, cancelPenalties: over, price: { ...price, nights: 3 } }, NOW)).toEqual({ tone: "amber", label: "Cancellation charges apply", detail: null });
   });
 });

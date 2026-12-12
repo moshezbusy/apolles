@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PublicHeader, Wordmark, publicHeaderLink } from "@/components/PublicHeader";
 import { card, eyebrow as eyebrowClass } from "@/components/ui";
 import { supportContact } from "@/server/app-info";
 
@@ -24,16 +25,13 @@ export function AuthShell({
   const support = supportContact();
   return (
     <div className="flex min-h-screen flex-1 flex-col bg-canvas">
-      <header className="sticky top-0 z-20 border-b border-line/80 bg-paper/95 backdrop-blur">
-        <div className="mx-auto flex h-[78px] w-[min(1180px,calc(100%-40px))] items-center">
-          <span className="text-[29px] font-bold tracking-[0.02em] text-ink">Apolles</span>
-          {headerLink ? (
-            <Link href={headerLink.href} className="ml-auto text-[13px] font-semibold text-[#4a4f5c] hover:text-brand">
-              {headerLink.label}
-            </Link>
-          ) : null}
-        </div>
-      </header>
+      <PublicHeader>
+        {headerLink ? (
+          <Link href={headerLink.href} className={`ml-auto ${publicHeaderLink}`}>
+            {headerLink.label}
+          </Link>
+        ) : null}
+      </PublicHeader>
 
       <main className="flex flex-1 items-center justify-center px-4 py-16">
         <div className={`w-full ${wide ? "max-w-[520px]" : "max-w-[430px]"}`}>
@@ -54,7 +52,9 @@ export function AuthShell({
 
       <footer className="bg-footer py-7 text-[#dde1ea]">
         <div className="mx-auto w-[min(1180px,calc(100%-40px))]">
-          <p className="font-semibold text-2xl text-paper">Apolles</p>
+          <p className="text-2xl">
+            <Wordmark className="text-2xl" />
+          </p>
           <p className="text-xs text-[#a9aebb]">Hotel booking tools for verified travel professionals.</p>
           <nav aria-label="Footer" className="mt-3 flex flex-wrap gap-4 text-xs">
             {support.email ? (

@@ -5,7 +5,7 @@ import { formatDmy } from "@/components/date-picker/calendar";
 import { requireAgent } from "@/server/auth/guards";
 import { destinationById } from "@/server/search/destinations";
 import { getQuote, listQuotes, quoteCode } from "@/server/quotes/quotes";
-import { recentSearches } from "@/server/search/recent";
+import { recentSearches, uniqueRecent } from "@/server/search/recent";
 import { forAgency } from "@/server/scope";
 import { multiRoomAllowed } from "@/server/supplier";
 import { countryName, countryOptions } from "@/lib/countries";
@@ -45,6 +45,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
   // "Search again" (?again=<id>): the agent's own recent search. Dates already past cannot be
   // searched: the form starts with new default dates, and says so instead of swapping them quietly.
   const again = recent.find((r) => r.id === one(params.again));
+  // Listed once each as the agent reads them (UX review 2026-12-12, item 5).
+  const listed = uniqueRecent(recent, agencyCountry);
+  const waiting = selected ? selected.quotes : [];
   let datesPassed = false;
   if (again && !quote) {
     values.destinationId = again.destinationId;
@@ -105,13 +108,23 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
       </section>
       {!quote ? (
       <div className="relative mx-auto -mt-10 w-[min(1260px,calc(100%-40px))] pb-14">
-        <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+        {/* UX review 2026-12-12, item 5: with nothing waiting, "Needs attention" is one thin line
+            and the recent searches take the full width, one compact row each. */}
+        {waiting.length === 0 ? (
+          <p className="mb-4 rounded-xl border border-night-line bg-night px-4 py-2.5 text-[13px] text-night-muted">
+            <strong className="font-bold text-white">
+              Needs attention
+            </strong>{" "}
+            · Nothing waiting for you.
+          </p>
+        ) : null}
+        <div className={waiting.length > 0 ? "grid gap-6 lg:grid-cols-[2fr_1fr]" : ""}>
           <section aria-labelledby="recent-title" className={`${card} p-5`}>
             <div className="flex items-baseline justify-between gap-2">
               <h2 id="recent-title" className="text-base font-bold text-ink">
                 Recent searches
               </h2>
-              {recent.length > 0 ? (
+              {listed.length > 0 ? (
                 <form action={clearRecentAction}>
                   <button type="submit" className="text-xs font-semibold text-muted hover:text-ink">
                     Clear all
@@ -119,15 +132,16 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                 </form>
               ) : null}
             </div>
-            {recent.length === 0 ? (
+            {listed.length === 0 ? (
               <p className="mt-2 text-sm text-muted">Your searches will show here.</p>
             ) : (
-              <ul className="mt-3 flex flex-col gap-2">
-                {recent.map((r) => (
-                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white px-4 py-3.5 text-[13px]">
+              <ul className="mt-2 flex flex-col divide-y divide-line">
+                {listed.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5 text-[13px]">
                     <span>
-                      <strong className="block text-ink">{r.destinationName}</strong>
+                      <strong className="text-ink">{r.destinationName}</strong>
                       <span className="text-muted">
+                        {" · "}
                         {formatDmy(r.checkin)} to {formatDmy(r.checkout)} · {`${r.rooms.length > 1 ? `${r.rooms.length} rooms · ` : ""}${guestsText(r.adults, r.childAges.length, " · ")}`}
                         {r.nationality && r.nationality !== agencyCountry ? ` · Guests from ${countryName(r.nationality)}` : null}
                       </span>
@@ -140,15 +154,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
               </ul>
             )}
           </section>
+          {waiting.length > 0 ? (
           <section aria-labelledby="attention-title" className="rounded-2xl border border-night-line bg-night p-5 text-white">
             <h2 id="attention-title" className="text-base font-bold text-white">
               Needs attention
             </h2>
-            {!selected || selected.quotes.length === 0 ? (
-              <p className="mt-2 text-sm text-night-muted">Nothing waiting for you.</p>
-            ) : (
               <ul className="mt-3 flex flex-col gap-2">
-                {selected.quotes.slice(0, 5).map((q) => (
+                {waiting.slice(0, 5).map((q) => (
                   <li key={q.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-night-line p-3 text-[13px]">
                     <span>
                       <strong className="block text-white">Client selected an option</strong>
@@ -162,8 +174,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                   </li>
                 ))}
               </ul>
-            )}
           </section>
+          ) : null}
         </div>
       </div>
       ) : null}
