@@ -98,15 +98,22 @@ export default async function QuotesPage({ searchParams }: { searchParams: Searc
           {clientId ? <input type="hidden" name="client" value={clientId} /> : null}
           <input type="search" name="q" aria-label="Search quotes" defaultValue={q} maxLength={100} placeholder="Search by quote name, number, destination, hotel or client" className={input} />
         </form>
+        {/* Counts only where there are quotes, as a small dark badge (owner's note 2026-12-12:
+            seven tabs with a faint 0 each were crowded). */}
         <nav aria-label="Quote status" className="flex flex-wrap gap-1 rounded-[10px] bg-[#f5f6fa] p-1">
           {QUOTE_TABS.map((t) => (
             <Link
               key={t}
               href={hrefFor({ tab: t })}
               aria-current={t === tab ? "page" : undefined}
-              className={`rounded-lg px-3 py-1.5 text-[12.5px] font-semibold ${t === tab ? "bg-white text-ink shadow-sm" : "text-[#5a5f6c] hover:text-brand"}`}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold ${t === tab ? "bg-white text-ink shadow-sm" : "text-[#4a4f5c] hover:text-brand"}`}
             >
-              {TAB_LABEL[t]} <span className="text-[#8a8f9c]">{counts[t]}</span>
+              {TAB_LABEL[t]}
+              {counts[t] > 0 ? (
+                <span className="rounded-full bg-ink px-1.5 py-px text-[10.5px] font-bold leading-[1.4] text-white tabular-nums">{counts[t]}</span>
+              ) : (
+                <span className="sr-only">0</span>
+              )}
             </Link>
           ))}
         </nav>
@@ -124,7 +131,31 @@ export default async function QuotesPage({ searchParams }: { searchParams: Searc
       ) : null}
 
       {page.quotes.length === 0 ? (
-        <p className={`${emptyState} mt-5`}>{q || tab !== "all" || clientId ? "No quotes match." : "No quotes yet. Start with \"+ New quote\", or add a room from a search."}</p>
+        q || tab !== "all" || clientId ? (
+          <p className={`${emptyState} mt-5`}>No quotes match.</p>
+        ) : (
+          // A real empty state (owner's note 2026-12-12): an icon, a title and the two ways to start.
+          <div className={`${card} mt-5 flex flex-col items-center px-6 py-12 text-center`}>
+            <span aria-hidden="true" className="grid h-12 w-12 place-items-center rounded-full bg-brand-soft text-brand">
+              <svg viewBox="0 0 20 20" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 2.8h6.5L15 6.3v10.9H5z" />
+                <path d="M11.5 2.8v3.5H15M7.5 10h5M7.5 13h3.5" />
+              </svg>
+            </span>
+            <h2 className="mt-4 text-base font-bold text-ink">No quotes yet</h2>
+            <p className="mt-1 max-w-[420px] text-sm text-muted">Start a new quote, or search hotels and add rooms to a quote from the results.</p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+              <form action={createQuoteAction}>
+                <PendingButton className={btnPrimary} pendingText="Opening…">
+                  + New quote
+                </PendingButton>
+              </form>
+              <Link href="/search" className={btnSecondary}>
+                Search hotels
+              </Link>
+            </div>
+          </div>
+        )
       ) : (
         <ul className="mt-5 flex flex-col gap-3">
           {page.quotes.map((quote) => (

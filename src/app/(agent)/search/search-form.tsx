@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { alertError, btnAccent, btnPrimary, input, label } from "@/components/ui";
 import { DateRangeField } from "@/components/date-picker/DateRangeField";
+import { ChevronIcon } from "@/components/ChevronIcon";
 import { localToday } from "./dates";
 import { DestinationPicker } from "./destination-picker";
 import { SearchProgress } from "./search-progress";
@@ -71,8 +72,11 @@ function noSubscription(): () => void {
   return () => undefined;
 }
 
+// "Under 1" for a baby (owner's note 2026-12-12: "0 years" read oddly).
 export function ageText(age: string): string {
-  return Number(age) === 1 ? "1 year" : `${Number(age)} years`;
+  const n = Number(age);
+  if (n === 0) return "Under 1";
+  return n === 1 ? "1 year" : `${n} years`;
 }
 
 // The rooms as the form starts with them. Children are added straight by age (owner, 19.11):
@@ -131,20 +135,22 @@ function Fields({
         <DestinationPicker defaultId={shown.destinationId} defaultLabel={shown.destinationLabel} defaultPropertyId={shown.propertyId} />
       </div>
       <DateRangeField checkin={shown.checkin} checkout={shown.checkout} min={minDate} max={maxDate} />
+      {/* A title above the field like the others (owner's note 2026-12-12), and the same arrow as
+          the nationality field. */}
+      <div className={label}>
+      <span aria-hidden="true">Rooms and guests</span>
       <details ref={panel} data-menu="plain" className="relative">
-        <summary className={`${input} flex cursor-pointer list-none items-center justify-between`} aria-label="Rooms and guests">
+        <summary className={`${input} flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden`} aria-label="Rooms and guests">
           <span>
             {rooms.length} {rooms.length === 1 ? "room" : "rooms"} · {guests} {guests === 1 ? "guest" : "guests"}
           </span>
-          <span aria-hidden="true" className="text-[11px] text-[#8a8f9c]">
-            ▾
-          </span>
+          <ChevronIcon />
         </summary>
         {/* Owner's picture (20.11): the panel floats over the page, so adding rooms never moves
             or lengthens the page: under the field from sm up, a sheet fixed to the bottom of the
             screen on a phone. The room list scrolls inside it, with "+ Add a room" and Done
             always at the bottom. */}
-        <div className="absolute right-0 z-40 mt-1.5 flex w-[min(380px,calc(100vw-40px))] flex-col rounded-[14px] border border-[#e2e6ee] bg-white shadow-[0_15px_38px_rgba(12,13,14,0.14)] max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-50 max-sm:mt-0 max-sm:w-full max-sm:rounded-b-none max-sm:rounded-t-[18px] max-sm:shadow-[0_-12px_38px_rgba(12,13,14,0.18)]">
+        <div className="absolute right-0 z-40 mt-1.5 flex w-[min(380px,calc(100vw-40px))] flex-col rounded-[14px] border border-[#d5dae4] bg-white shadow-[0_24px_60px_rgba(12,13,14,0.24),0_2px_8px_rgba(12,13,14,0.08)] max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-50 max-sm:mt-0 max-sm:w-full max-sm:rounded-b-none max-sm:rounded-t-[18px] max-sm:shadow-[0_-12px_38px_rgba(12,13,14,0.18)]">
           <div ref={scroller} data-rooms-scroll="true" className="max-h-[min(420px,calc(100dvh-260px))] overflow-y-auto overscroll-contain px-4 pb-3 pt-4 max-sm:max-h-[62dvh]">
             {rooms.map((room, index) => (
               <RoomFields
@@ -189,19 +195,25 @@ function Fields({
           </div>
         </div>
       </details>
+      </div>
       {/* Not when adding hotels to a quote: a quote does not keep a nationality, and "Book this
           room" from it searches again with the agency's country, so the prices stay the same. */}
       {showNationality ? (
         <label className={`${label} min-w-0`}>
           Guest nationality
-          <select name="nationality" defaultValue={known ? shown.nationality : ""} className={input}>
-            {known ? null : <option value="">Choose a country</option>}
-            {countries.map((country) => (
-              <option key={country.code} value={country.code}>
-                {country.name}
-              </option>
-            ))}
-          </select>
+          <span className="relative block">
+            <select name="nationality" defaultValue={known ? shown.nationality : ""} className={`${input} appearance-none pr-9`}>
+              {known ? null : <option value="">Choose a country</option>}
+              {countries.map((country) => (
+                <option key={country.code} value={country.code}>
+                  {country.name}
+                </option>
+              ))}
+            </select>
+            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
+              <ChevronIcon />
+            </span>
+          </span>
         </label>
       ) : null}
       <button type="submit" disabled={pending} className={btnAccent}>
@@ -231,6 +243,8 @@ function RoomFields({
   onRemove: (() => void) | null;
 }) {
   const number = index + 1;
+  const [picking, setPicking] = useState(false);
+  const agesId = useId();
   // With several rooms, the buttons say which room they belong to (screen readers read them alone).
   const inRoom = several ? ` in room ${number}` : "";
   const ofRoom = several ? ` of room ${number}` : "";
@@ -277,96 +291,75 @@ function RoomFields({
         </div>
         <div className={`${label} min-w-0`}>
           <span>Children</span>
-          {room.ages.length === 0 ? (
-            <div className="flex flex-col">
-              <AddChild onAdd={onAddChild} label={`Add a child${several ? ` to room ${number}` : ""}`} compact={false} />
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {room.ages.map((age, child) => (
-                <span key={child} className="inline-flex h-9 items-center gap-0.5 rounded-lg bg-[#f2f4fa] pl-3 pr-1 text-sm font-medium text-ink">
-                  {ageText(age)}
-                  <button
-                    type="button"
-                    aria-label={`Remove child ${child + 1}${ofRoom}`}
-                    onClick={() => onRemoveChild(child)}
-                    className="grid h-7 w-7 place-items-center rounded-full text-base text-muted hover:bg-white hover:text-ink"
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-              {room.ages.length < MAX_CHILDREN ? (
-                <AddChild onAdd={onAddChild} label={`Add a child${several ? ` to room ${number}` : ""}`} compact />
-              ) : (
-                <p className="basis-full text-xs font-normal text-muted">Up to {MAX_CHILDREN} children.</p>
-              )}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {room.ages.map((age, child) => (
+              <span key={child} className="inline-flex h-9 items-center gap-0.5 rounded-lg bg-[#f2f4fa] pl-3 pr-1 text-sm font-medium text-ink">
+                {ageText(age)}
+                <button
+                  type="button"
+                  aria-label={`Remove child ${child + 1}${ofRoom}`}
+                  onClick={() => onRemoveChild(child)}
+                  className="grid h-7 w-7 place-items-center rounded-full text-base text-muted hover:bg-white hover:text-ink"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            {room.ages.length < MAX_CHILDREN ? (
+              <button
+                type="button"
+                aria-expanded={picking}
+                aria-controls={agesId}
+                aria-label={several ? `Add a child to room ${number}` : undefined}
+                onClick={() => setPicking((o) => !o)}
+                className={`inline-flex h-9 items-center gap-1 rounded-lg border border-dashed px-3 text-sm font-semibold ${picking ? "border-brand bg-brand-soft text-brand" : "border-[#c9ced9] bg-paper text-brand hover:border-brand hover:bg-brand-soft"}`}
+              >
+                <span aria-hidden="true" className="text-base leading-none">+</span> Add a child
+              </button>
+            ) : (
+              <p className="basis-full text-xs font-normal text-muted">Up to {MAX_CHILDREN} children.</p>
+            )}
+          </div>
         </div>
       </div>
+      {picking && room.ages.length < MAX_CHILDREN ? (
+        <AgePicker
+          id={agesId}
+          onPick={(age) => {
+            onAddChild(age);
+            setPicking(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
 
-// "Add a child" (owner's picture, 19.11): a button that opens the list of ages; a tap on an age
-// adds the child and closes the list. Buttons, not a <select>: arrow keys on a closed select
-// change its value in some browsers, which would add children nobody asked for. Once the room
-// has children it is a small "+" after the chips (owner's picture, 20.11); the list then takes
-// a full line below them.
-function AddChild({ onAdd, label: name, compact }: { onAdd: (age: string) => void; label: string; compact: boolean }) {
-  const [open, setOpen] = useState(false);
-  const listId = useId();
-  const list = useRef<HTMLDivElement>(null);
-  // The list opens inside the scrolling room list: bring it into view if it opened below it.
+// The child's age (owner's notes 2026-12-12): a small grid of ages across the whole room, under
+// its fields, so the panel stays short and Done stays on screen; a tap adds the child and closes
+// it. Buttons, not a <select>: arrow keys on a closed select change its value in some browsers,
+// which would add children nobody asked for.
+function AgePicker({ id, onPick }: { id: string; onPick: (age: string) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  // The grid opens inside the scrolling room list: bring it into view if it opened below it.
   useEffect(() => {
-    if (open) list.current?.scrollIntoView({ block: "nearest" });
-  }, [open]);
+    box.current?.scrollIntoView({ block: "nearest" });
+  }, []);
   return (
-    <>
-      {compact ? (
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-label={name}
-          onClick={() => setOpen((o) => !o)}
-          className="grid h-9 w-12 place-items-center rounded-lg border border-[#dde1ea] bg-paper text-xl text-[#8a8f9c] hover:border-[#c9ced9] hover:text-brand"
-        >
-          +
-        </button>
-      ) : (
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-label={name === "Add a child" ? undefined : name}
-          onClick={() => setOpen((o) => !o)}
-          className={`${input} flex items-center justify-between text-left`}
-        >
-          Add a child
-          <span aria-hidden="true" className="text-[11px] text-[#8a8f9c]">
-            {open ? "▴" : "▾"}
-          </span>
-        </button>
-      )}
-      {open ? (
-        <div ref={list} id={listId} role="group" aria-label="Age of the child" className="mt-1.5 max-h-56 basis-full overflow-y-auto rounded-[11px] border border-[#e2e6ee] bg-white p-1.5 shadow-[0_10px_26px_rgba(12,13,14,0.12)]">
-          {AGES.map((n) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => {
-                onAdd(String(n));
-                setOpen(false);
-              }}
-              className="flex min-h-10 w-full items-center rounded-[7px] px-2.5 text-left text-sm font-normal text-ink hover:bg-[#f2f4fa] hover:text-brand"
-            >
-              {ageText(String(n))}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </>
+    <div ref={box} id={id} role="group" aria-label="Age of the child" className="mt-3 rounded-[11px] border border-line bg-[#f7f9ff] p-2.5">
+      <p className="px-0.5 pb-2 text-xs font-semibold text-[#3a3e48]">Age of the child</p>
+      <div className="grid grid-cols-5 gap-1.5">
+        {AGES.map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => onPick(String(n))}
+            className="grid h-9 place-items-center rounded-lg border border-[#dde1ea] bg-white px-1 text-[13px] font-medium text-ink hover:border-brand hover:bg-brand-soft"
+          >
+            {n === 0 ? "Under 1" : n}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

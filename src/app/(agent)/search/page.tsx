@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { alertInfo, card, link } from "@/components/ui";
+import { alertInfo, card } from "@/components/ui";
 import { formatDmy } from "@/components/date-picker/calendar";
 import { requireAgent } from "@/server/auth/guards";
 import { destinationById } from "@/server/search/destinations";
@@ -16,6 +16,10 @@ import { guestsText } from "./parts";
 import { quoteParam } from "./quote-param";
 
 export const metadata: Metadata = { title: "Search | Apolles" };
+
+// "Search again" as a small button, not plain text (owner's note 2026-12-12).
+const againButton =
+  "inline-flex min-h-[34px] items-center rounded-lg border border-[#dde1ea] bg-white px-3 text-[13px] font-bold text-brand hover:border-brand hover:bg-brand-soft";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -79,9 +83,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
       {/* Owner decision 2026-12-11 (black and neon green): the title and the search box sit on a
           near-black band; the cards below overlap its lower edge. Owner decision 2026-12-08 still
           holds: no explanation under the title, the search box comes first. */}
-      <section className={`bg-night pt-10 sm:pt-14 ${quote ? "pb-10" : "pb-[88px]"}`}>
+      <section className={`bg-night pt-6 sm:pt-8 ${quote ? "pb-8" : "pb-14"}`}>
         <div className="mx-auto w-[min(1260px,calc(100%-40px))]">
-          <h1 className="text-[32px] font-bold leading-[1.1] tracking-[-1px] text-white sm:text-[44px]">Hotel search</h1>
+          {/* Smaller title and a shorter band (owner's note 2026-12-12: the big title and the black
+              area took too much of the screen). */}
+          <h1 className="text-[22px] font-bold leading-[1.15] tracking-[-0.5px] text-white sm:text-[26px]">Hotel search</h1>
           {quote ? (
             <p className={`${alertInfo} mt-4`}>
               Adding hotels to {quoteCode(quote.number)} {quote.title ? `· ${quote.title}` : ""}. Choose a room, then &quot;Add to quote&quot;.
@@ -92,7 +98,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
               Those dates have passed. Pick new dates.
             </p>
           ) : null}
-          <section className="mt-6 rounded-2xl bg-paper p-4 sm:p-5">
+          <section className="mt-4 rounded-2xl bg-paper p-4 sm:p-5">
             <SearchForm
               key={again?.id ?? "new"}
               action={startSearchAction}
@@ -107,28 +113,18 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
         </div>
       </section>
       {!quote ? (
-      <div className="relative mx-auto -mt-10 w-[min(1260px,calc(100%-40px))] pb-14">
-        {/* UX review 2026-12-12, item 5: with nothing waiting, "Needs attention" is one thin line
-            and the recent searches take the full width, one compact row each. */}
-        {waiting.length === 0 ? (
-          // A white line like the cards (owner's note 2026-12-12): a black one sat on the black
-          // band behind it and could not be seen.
-          <p className="mb-4 flex items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-[13px] text-muted shadow-[0_14px_36px_rgba(12,13,14,0.08)]">
-            <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-ok" />
-            <span>
-              <strong className="font-bold text-ink">Needs attention</strong> · Nothing waiting for you.
-            </span>
-          </p>
-        ) : null}
+      <div className="relative mx-auto -mt-7 w-[min(1260px,calc(100%-40px))] pb-10">
+        {/* "Needs attention" shows only when something waits (owner's note 2026-12-12: a line
+            saying nothing waits, half on the black band, was clutter). */}
         <div className={waiting.length > 0 ? "grid gap-6 lg:grid-cols-[2fr_1fr]" : ""}>
-          <section aria-labelledby="recent-title" className={`${card} p-5`}>
+          <section aria-labelledby="recent-title" className={`${card} p-5 shadow-[0_14px_36px_rgba(12,13,14,0.08)]`}>
             <div className="flex items-baseline justify-between gap-2">
               <h2 id="recent-title" className="text-base font-bold text-ink">
                 Recent searches
               </h2>
               {listed.length > 0 ? (
                 <form action={clearRecentAction}>
-                  <button type="submit" className="text-xs font-semibold text-muted hover:text-ink">
+                  <button type="submit" className="text-[13px] font-semibold text-ink underline decoration-[#c9ced9] underline-offset-4 hover:decoration-ink">
                     Clear all
                   </button>
                 </form>
@@ -148,7 +144,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
                         {r.nationality && r.nationality !== agencyCountry ? ` · Guests from ${countryName(r.nationality)}` : null}
                       </span>
                     </span>
-                    <Link href={`/search?again=${r.id}`} className={link}>
+                    <Link href={`/search?again=${r.id}`} className={againButton}>
                       Search again
                     </Link>
                   </li>

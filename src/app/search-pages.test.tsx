@@ -305,6 +305,9 @@ describe("search action and destinations (screen 07)", () => {
     expect(html).toContain('name="room_adults"');
     expect(html).toContain('name="nationality"');
     expect(html).toContain(">+ Add a room<"); // the fake supplier is on: several rooms are allowed
+    // Owner's note 2026-12-12: "Needs attention" only when something waits; the rooms field has a title.
+    expect(html).not.toContain("Needs attention");
+    expect(html).toContain(">Rooms and guests<");
   });
 
   it("several rooms (plan 10): the search, its recent line and Search again keep every room", async () => {
