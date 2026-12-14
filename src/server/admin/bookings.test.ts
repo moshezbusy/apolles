@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/server/db";
 import { resetTestDb } from "@/test/db";
 import { adminHeaderCounts, cleanupSupplierLog, getBookingForAdmin, listAllBookings, listSupplierLog } from "./bookings";
@@ -59,6 +59,38 @@ describe("admin bookings and supplier log", () => {
     expect((await listSupplierLog({ reference: "APL-AAAAAAA1" })).rows).toHaveLength(1);
     expect(await cleanupSupplierLog(NOW)).toBe(1);
     expect(await db.supplierCallLog.count()).toBe(1);
+  });
+
+  it("supplier log cleanup deletes in batches; a row exactly 90 days old stays", async () => {
+    const DAY = 86_400_000;
+    const ago = (ms: number) => new Date(NOW.getTime() - ms);
+    await db.supplierCallLog.createMany({
+      data: [
+        ...[90 * DAY + 1, 91 * DAY, 100 * DAY, 200 * DAY, 400 * DAY].map((ms) => ({ supplier: "expedia", method: "GET", path: `/old-${ms}`, status: 200, durationMs: 1, createdAt: ago(ms) })),
+        { supplier: "hotelbeds", method: "GET", path: "/edge", status: 200, durationMs: 1, createdAt: ago(90 * DAY) },
+        { supplier: "hotelbeds", method: "GET", path: "/new", status: 200, durationMs: 1, createdAt: ago(DAY) },
+      ],
+    });
+    const deletes = vi.spyOn(db.supplierCallLog, "deleteMany");
+    expect(await cleanupSupplierLog(NOW, { batchSize: 2 })).toBe(5);
+    expect(deletes).toHaveBeenCalledTimes(3); // 2 + 2 + 1, never one big delete
+    deletes.mockRestore();
+    expect((await db.supplierCallLog.findMany({ orderBy: { path: "asc" }, select: { path: true } })).map((r) => r.path)).toEqual(["/edge", "/new"]);
+  });
+
+  it("supplier log cleanup says so when old rows are left after its batch limit", async () => {
+    const old = new Date(NOW.getTime() - 100 * 86_400_000);
+    await db.supplierCallLog.createMany({ data: [1, 2, 3].map((i) => ({ supplier: "expedia", method: "GET", path: `/old-${i}`, status: 200, durationMs: 1, createdAt: old })) });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    expect(await cleanupSupplierLog(NOW, { batchSize: 1, maxBatches: 2 })).toBe(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("still left"));
+    expect(info).toHaveBeenCalledWith("supplier log cleanup: 2 rows older than 90 days deleted");
+    warn.mockClear();
+    expect(await cleanupSupplierLog(NOW)).toBe(1);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+    info.mockRestore();
   });
 
   it("filters: status, agency and booking date range; needs attention comes first in its own list", async () => {

@@ -1,6 +1,7 @@
 import { endedConnectionsWhere, oldAuthRequestsWhere, unusedClientsWhere } from "@/server/assistant/oauth";
 import { expireOldDrafts } from "@/server/booking/upkeep";
 import { db } from "@/server/db";
+import { deleteInBatches } from "./batches";
 import { EMAIL_KINDS } from "./kinds";
 
 // The daily cleanup (one job, "cleanup.daily"): rows that no longer serve anyone are removed, so
@@ -23,18 +24,6 @@ const FAILED_JOBS_KEPT_MS = 90 * DAY_MS;
 // (it never asks the supplier), so content must outlive the time a quote stays open.
 const CONTENT_CACHE_KEPT_MS = 30 * DAY_MS;
 const BATCH_SIZE = 1_000;
-const MAX_BATCHES = 50;
-
-async function deleteInBatches(batchSize: number, find: (take: number) => Promise<string[]>, remove: (ids: string[]) => Promise<{ count: number }>): Promise<number> {
-  let deleted = 0;
-  for (let batch = 0; batch < MAX_BATCHES; batch++) {
-    const ids = await find(batchSize);
-    if (ids.length === 0) break;
-    deleted += (await remove(ids)).count;
-    if (ids.length < batchSize) break;
-  }
-  return deleted;
-}
 
 export type CleanupCounts = { drafts: number; sessions: number; passwordTokens: number; trustedDevices: number; jobs: number; contentCache: number; assistant: number };
 
