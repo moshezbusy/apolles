@@ -42,7 +42,19 @@ export function choiceDetail(choice: Choice): string {
 export const TOO_MANY_TEXT = "Too many searches. Wait a moment, then type again.";
 export const DESTINATION_PLACEHOLDER = "City, hotel or location";
 
-export function DestinationPicker({ defaultId, defaultLabel, defaultPropertyId = "" }: { defaultId: string; defaultLabel: string; defaultPropertyId?: string }) {
+// `suggestUrl`: where the suggestions come from; the agents' route unless a page names its own
+// (the admin's search has an admin-only one).
+export function DestinationPicker({
+  defaultId,
+  defaultLabel,
+  defaultPropertyId = "",
+  suggestUrl = "/search/destinations",
+}: {
+  defaultId: string;
+  defaultLabel: string;
+  defaultPropertyId?: string;
+  suggestUrl?: string;
+}) {
   const [text, setText] = useState(defaultLabel);
   const [chosen, setChosen] = useState<{ kind: Choice["kind"]; id: string; label: string } | null>(
     defaultPropertyId ? { kind: "hotel", id: defaultPropertyId, label: defaultLabel } : defaultId ? { kind: "destination", id: defaultId, label: defaultLabel } : null,
@@ -65,7 +77,7 @@ export function DestinationPicker({ defaultId, defaultLabel, defaultPropertyId =
       const controller = new AbortController();
       request.current = controller;
       try {
-        const response = await fetch(`/search/destinations?q=${encodeURIComponent(q)}`, { signal: controller.signal });
+        const response = await fetch(`${suggestUrl}?q=${encodeURIComponent(q)}`, { signal: controller.signal });
         if (response.status === 429) {
           setLimitedFor(q);
           setOpen(true);
@@ -82,7 +94,7 @@ export function DestinationPicker({ defaultId, defaultLabel, defaultPropertyId =
       }
     }, 200);
     return () => clearTimeout(timer);
-  }, [text, chosen]);
+  }, [text, chosen, suggestUrl]);
 
   function pick(option: Choice): void {
     setChosen({ kind: option.kind, id: option.id, label: option.label });

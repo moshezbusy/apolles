@@ -1,11 +1,15 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { runAdminSearch } from "@/server/admin/own-search";
 import { requireAdmin } from "@/server/auth/guards";
-import { listLiveSearches, searchForAdmin } from "@/server/admin/searches";
 import { db } from "@/server/db";
-import { listResults, startSearch } from "@/server/search/search";
+import { SupplierTimeout } from "@/server/supplier/expedia/client";
+import type { Offer, PropertyOffers, SupplierAdapter } from "@/server/supplier/types";
 import { resetTestDb } from "@/test/db";
-import { seedRateLimit } from "@/test/rate-limit";
+
+// The admin's own search pages (owner decision 2026-12-14, docs/plans/2026-12-14-admin-own-search.md):
+// admins only; each supplier's price side by side, who wins, how each supplier answered, a link
+// to its calls in the supplier log, and the list of earlier searches.
 
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((url: string) => {
@@ -15,183 +19,163 @@ vi.mock("next/navigation", () => ({
     throw new Error("NEXT_NOT_FOUND");
   }),
 }));
-vi.mock("@/server/auth/guards", () => ({ requireAdmin: vi.fn(), requireAgent: vi.fn(() => Promise.reject(new Error("NEXT_REDIRECT:/login"))) }));
+vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
+vi.mock("@/server/auth/guards", () => ({ requireAdmin: vi.fn() }));
 
-function isoDaysFromNow(days: number): string {
-  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+const NOW = new Date("2027-03-01T10:00:00.000Z");
+const ASK = { destinationId: "paris", checkin: "2027-04-10", checkout: "2027-04-12", adults: 2, childAges: [] as number[], countryCode: "IL", nationality: "FR" };
+
+function offer(propertyId: string, total: number, over: Partial<Offer> = {}): Offer {
+  const price = { total: { minor: total, currency: "USD" }, lines: [], dueAtProperty: [], dueAtPropertyTotal: null, nights: 2 };
+  return {
+    propertyId,
+    roomId: "r",
+    roomName: "Deluxe Double Room",
+    rateId: `rate-${total}`,
+    refundable: true,
+    bedGroups: [{ id: "b", description: "1 King Bed", priceCheckToken: `secret-token-${total}` }],
+    cancelPenalties: [{ start: "2027-04-08T00:00:00Z", end: "2027-04-10T00:00:00Z", amount: { minor: total, currency: "USD" }, nights: null, percent: null }],
+    nonrefundableDateRanges: [],
+    amenities: ["Free breakfast"],
+    price,
+    roomPrices: [price],
+    ...over,
+  };
 }
 
-// Marks stored rate 0 of a hotel as the second supplier's (as the two-supplier search stores it).
-async function markHotelbeds(snapshotId: string, propertyId: string): Promise<void> {
-  const where = { snapshotId_propertyId: { snapshotId, propertyId } };
-  const hotel = await db.searchHotel.findUniqueOrThrow({ where });
-  const offers = (hotel.offers as Record<string, unknown>[]).map((offer, i) => (i === 0 ? { ...offer, supplier: "hotelbeds" } : offer));
-  await db.searchHotel.update({ where, data: { offers: offers as never } });
+const adapter = (offers: PropertyOffers[]) => ({ searchAvailability: vi.fn(async () => offers), priceCheck: vi.fn() }) as unknown as SupplierAdapter;
+
+// Hotel 1: Expedia 200, Hotelbeds 180 for the same room (Hotelbeds wins); a twin room only
+// Hotelbeds has (120).
+async function seedSearch(): Promise<string> {
+  await db.user.create({ data: { id: "admin", email: "admin@t.local", name: "Admin", role: "ADMIN" } });
+  await db.destination.create({ data: { id: "paris", name: "Paris", nameFull: "Paris, France", type: "city", countryCode: "FR", propertyCount: 1, seenRunId: "r" } });
+  await db.property.create({ data: { id: "1", name: "Hotel Lumiere", city: "Paris", countryCode: "FR", rank: 1, expediaCollect: true, active: true, catalogSeenRunId: "r" } });
+  await db.destinationProperty.create({ data: { destinationId: "paris", propertyId: "1" } });
+  const { id } = await runAdminSearch({ userId: "admin", supplierContext: {} }, ASK, {
+    now: NOW,
+    suppliers: [
+      { id: "expedia", adapter: adapter([{ propertyId: "1", offers: [offer("1", 20_000)] }]) },
+      {
+        id: "hotelbeds",
+        adapter: adapter([{ propertyId: "1", offers: [offer("1", 18_000, { supplier: "hotelbeds" }), offer("1", 12_000, { roomName: "Twin Room", supplier: "hotelbeds" })] }]),
+      },
+    ],
+  });
+  return id;
 }
 
-async function search(agencyId = "A"): Promise<string> {
-  const input = { destinationId: "paris", checkin: isoDaysFromNow(10), checkout: isoDaysFromNow(12), rooms: [{ adults: 2, childAges: [] }] };
-  return (await startSearch({ agencyId, userId: `u-${agencyId}`, supplierContext: {} }, input)).snapshotId;
-}
+describe("admin search pages", () => {
+  let id: string;
 
-// Owner decision 2026-12-01 (docs/plans/2026-12-01-admin-supplier-tag-and-search-screens.md):
-// an admin opens an agent's search to look at it only, with the supplier of every rate.
-describe("the admin's read-only view of an agent's search", () => {
   beforeEach(async () => {
     await resetTestDb();
-    vi.stubEnv("SUPPLIER_MODE", "fake");
+    vi.mocked(requireAdmin).mockReset();
     vi.mocked(requireAdmin).mockResolvedValue({ userId: "admin" });
-    for (const id of ["A", "B"]) {
-      await db.agency.create({ data: { id, name: `Agency ${id}`, country: "IL", bankReference: `APL-${id}` } });
-      await db.user.create({ data: { id: `u-${id}`, email: `${id.toLowerCase()}@t.local`, name: `Agent ${id}`, role: "AGENT", agencyId: id } });
-    }
-    await db.destination.create({ data: { id: "paris", name: "Paris", nameFull: "Paris, Ile-de-France, France", type: "city", countryCode: "FR", propertyCount: 2, seenRunId: "r" } });
-    for (const id of ["11", "12"]) {
-      await db.property.create({ data: { id, name: `Hotel ${id}`, city: "Paris", countryCode: "FR", rank: Number(id), expediaCollect: true, active: true, catalogSeenRunId: "r" } });
-      await db.destinationProperty.create({ data: { destinationId: "paris", propertyId: id } });
-    }
+    vi.stubEnv("SUPPLIER_MODE", "expedia");
+    id = await seedSearch();
   });
+
   afterEach(() => vi.unstubAllEnvs());
 
-  const renderList = async (params: Record<string, string> = {}) => {
-    const { default: Page } = await import("./admin/searches/page");
-    return renderToStaticMarkup(await Page({ searchParams: Promise.resolve(params) }));
-  };
-  const renderResults = async (id: string, params: Record<string, string> = {}) => {
-    const { default: Page } = await import("./admin/searches/[id]/page");
-    return renderToStaticMarkup(await Page({ params: Promise.resolve({ id }), searchParams: Promise.resolve(params) }));
-  };
-  const renderHotel = async (id: string, propertyId = "11") => {
-    const { default: Page } = await import("./admin/searches/[id]/hotels/[propertyId]/page");
-    return renderToStaticMarkup(await Page({ params: Promise.resolve({ id, propertyId }), searchParams: Promise.resolve({}) }));
-  };
-
-  it("lists the searches that are still kept, of every agency, newest first, and leaves out the expired ones", async () => {
-    const first = await search("A");
-    const second = await search("B");
-    const old = await search("A");
-    await db.searchSnapshot.update({ where: { id: old }, data: { expiresAt: new Date(Date.now() - 1000) } });
-    await db.searchSnapshot.update({ where: { id: first }, data: { createdAt: new Date(Date.now() - 60_000), expiresAt: new Date(Date.now() + 29 * 60_000) } });
-    const page = await listLiveSearches({});
-    expect(page.rows.map((r) => r.id)).toEqual([second, first]);
-    expect(page.rows[0]).toMatchObject({ agencyName: "Agency B", agentEmail: "b@t.local", destination: "Paris, Ile-de-France, France", adults: 2, children: 0, rooms: 1 });
-    const html = await renderList();
-    expect(html).toContain("Agency A");
-    expect(html).toContain("Agency B");
-    expect(html).toContain(`href="/admin/searches/${first}"`);
-    expect(html).not.toContain(`href="/admin/searches/${old}"`);
-    expect(html).toContain("Paris, Ile-de-France, France");
-  });
-
-  it("the list pages with a cursor", async () => {
-    const ids: string[] = [];
-    for (let i = 0; i < 3; i += 1) {
-      const id = await search("A");
-      await db.searchSnapshot.update({ where: { id }, data: { createdAt: new Date(Date.now() - i * 60_000), expiresAt: new Date(Date.now() + (30 - i) * 60_000) } });
-      ids.push(id);
-    }
-    const page = await listLiveSearches({}, new Date(), 2);
-    expect(page.rows.map((r) => r.id)).toEqual(ids.slice(0, 2));
-    expect(page.nextCursor).toBe(ids[1]);
-    const rest = await listLiveSearches({ cursor: page.nextCursor ?? "" }, new Date(), 2);
-    expect(rest.rows.map((r) => r.id)).toEqual([ids[2]]);
-    expect(rest.nextCursor).toBeNull();
-  });
-
-  it("no searches: says so", async () => {
-    expect(await renderList()).toContain("No agent has searched in the last 30 minutes.");
-  });
-
-  it("the supplier of a rate reaches the results only when the admin view asks for it", async () => {
-    const id = await search("A");
-    await markHotelbeds(id, "11");
-    const options = { sort: "recommended" as const };
-    const agent = await listResults("A", id, options);
-    expect(JSON.stringify(agent)).not.toContain("hotelbeds");
-    for (const hotel of agent?.hotels ?? []) expect(hotel.best).not.toHaveProperty("supplier");
-    const admin = await listResults("A", id, options, new Date(), { withSupplier: true });
-    expect(admin?.hotels.find((h) => h.propertyId === "11")?.best?.supplier).toBe("hotelbeds");
-    expect(admin?.hotels.find((h) => h.propertyId === "12")?.best?.supplier).toBe("expedia");
-    for (const hotel of admin?.hotels ?? []) expect(hotel.best?.offer).not.toHaveProperty("supplier");
-  });
-
-  it("results: every card has its supplier tag, and nothing to book or change", async () => {
-    const id = await search("A");
-    await markHotelbeds(id, "11");
-    const html = await renderResults(id);
-    expect(html).toContain("Agency A");
-    expect(html).toContain("a@t.local");
-    expect(html).toMatch(/<span data-supplier-tag[^>]*>Hotelbeds<\/span>/);
-    expect(html).toMatch(/<span data-supplier-tag[^>]*>Fake<\/span>/);
-    expect(html.match(/data-supplier-tag/g)).toHaveLength(2);
-    expect(html).toContain(`href="/admin/searches/${id}/hotels/11"`);
-    for (const word of ["<form", "<button", "Book this room", "Add to quote", "/book/new", 'href="/search']) expect(html, word).not.toContain(word);
-    // Never the price-check tokens.
-    expect(html).not.toContain("fake-11");
-  });
-
-  it("rooms: every rate row has its supplier, and nothing to book or change", async () => {
-    const id = await search("A");
-    await markHotelbeds(id, "11");
-    const html = await renderHotel(id);
-    expect(html).toMatch(/<th[^>]*>Supplier<\/th>/);
-    const tags = [...html.matchAll(/<td data-label="Supplier"[^>]*><span data-supplier-tag[^>]*>([^<]+)<\/span>/g)].map((m) => m[1]);
-    expect(tags.sort()).toEqual(["Fake", "Fake", "Hotelbeds"]);
-    expect(html).toContain("Standard Double Room");
-    expect(html).toContain(`href="/admin/searches/${id}"`);
-    for (const word of ["<form", "<button", "<select", ">Book</button>", "Add to quote", "/book/new", "fake-11", 'href="/search']) expect(html, word).not.toContain(word);
-  });
-
-  it("with the real main supplier the tag says Expedia", async () => {
-    const id = await search("A");
-    await markHotelbeds(id, "11");
-    vi.stubEnv("SUPPLIER_MODE", "");
-    const html = await renderResults(id);
-    expect(html).toMatch(/<span data-supplier-tag[^>]*>Expedia<\/span>/);
-    expect(html).toMatch(/<span data-supplier-tag[^>]*>Hotelbeds<\/span>/);
-    expect(html).not.toContain(">Fake<");
-  });
-
-  it("only an admin: every page checks the admin session before it reads anything", async () => {
-    const id = await search("A");
+  it("every page, the form action and the suggestions route check the admin session first", async () => {
     vi.mocked(requireAdmin).mockRejectedValue(new Error("NEXT_REDIRECT:/login"));
-    await expect(renderList()).rejects.toThrow("NEXT_REDIRECT:/login");
-    await expect(renderResults(id)).rejects.toThrow("NEXT_REDIRECT:/login");
-    await expect(renderHotel(id)).rejects.toThrow("NEXT_REDIRECT:/login");
+    const { default: SearchPage } = await import("./admin/search/page");
+    const { default: ResultPage } = await import("./admin/search/[id]/page");
+    const { default: HotelPage } = await import("./admin/search/[id]/hotels/[propertyId]/page");
+    const { adminSearchAction } = await import("./admin/search/actions");
+    const { GET } = await import("./admin/search/destinations/route");
+    await expect(SearchPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_REDIRECT:/login");
+    await expect(ResultPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_REDIRECT:/login");
+    await expect(HotelPage({ params: Promise.resolve({ id, propertyId: "1" }) })).rejects.toThrow("NEXT_REDIRECT:/login");
+    await expect(adminSearchAction(null, new FormData())).rejects.toThrow("NEXT_REDIRECT:/login");
+    await expect(GET(new Request("http://x/admin/search/destinations?q=par"))).rejects.toThrow("NEXT_REDIRECT:/login");
+    expect(await db.adminSearch.count()).toBe(1);
   });
 
-  it("a search that does not exist is not found; a hotel that is not in the search is not found", async () => {
-    const id = await search("A");
-    expect(await searchForAdmin("nope")).toBeNull();
-    expect(await searchForAdmin("x".repeat(65))).toBeNull();
-    await expect(renderResults("nope")).rejects.toThrow("NEXT_NOT_FOUND");
-    await expect(renderHotel("nope")).rejects.toThrow("NEXT_NOT_FOUND");
-    await expect(renderHotel(id, "999")).rejects.toThrow("NEXT_NOT_FOUND");
+  it("the search page has the form and lists earlier searches with each supplier's answer", async () => {
+    const { default: SearchPage } = await import("./admin/search/page");
+    const html = renderToStaticMarkup(await SearchPage({ searchParams: Promise.resolve({}) }));
+    expect(html).toContain('name="checkin"');
+    expect(html).toContain("Earlier searches");
+    expect(html).toContain(`href="/admin/search/${id}"`);
+    expect(html).toContain("Paris, France");
+    expect(html).toContain("Expedia: OK");
+    expect(html).toContain("Hotelbeds: OK");
+    expect(html).toContain("admin@t.local");
   });
 
-  it("an expired search says so, with no rates", async () => {
-    const id = await search("A");
-    await db.searchSnapshot.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 1000) } });
-    const results = await renderResults(id);
-    expect(results).toContain("This search expired");
-    expect(results).not.toContain("Hotel 11");
-    const hotel = await renderHotel(id);
-    expect(hotel).toContain("This search expired");
-    expect(hotel).not.toContain("Standard Double Room");
+  it("the result page shows each supplier's time, outcome, counts and a link to its calls", async () => {
+    const { default: ResultPage } = await import("./admin/search/[id]/page");
+    const html = renderToStaticMarkup(await ResultPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }));
+    expect(html).toContain(`href="/admin/supplier-log?search=${id}&amp;supplier=expedia"`);
+    expect(html).toContain(`href="/admin/supplier-log?search=${id}&amp;supplier=hotelbeds"`);
+    expect(html).toContain(`href="/admin/search/${id}/hotels/1"`);
+    expect(html).toContain("Hotel Lumiere");
+    expect(html).toContain("Agents see from");
+    expect(html).toContain("USD 120.00");
+    expect(html).toContain("USD 200.00");
   });
 
-  it("an admin's views never use up the agency's own limit for hotel pages", async () => {
-    const id = await search("A");
-    await renderHotel(id);
-    expect(await db.rateLimitBucket.count({ where: { key: "hotel:agency:A" } })).toBe(0);
-    expect(await db.rateLimitBucket.count({ where: { key: "hotel:user:admin" } })).toBe(1);
-    await db.rateLimitBucket.deleteMany({ where: { key: "hotel:user:admin" } });
-    await seedRateLimit("hotel:user:admin", 120, 60_000);
-    expect(await renderHotel(id)).toContain("Too many hotel pages opened. Wait a minute and try again.");
+  it("the hotel page puts every supplier's price side by side, the loser's too, and says who wins", async () => {
+    const { default: HotelPage } = await import("./admin/search/[id]/hotels/[propertyId]/page");
+    const html = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id, propertyId: "1" }) }));
+    expect(html).toContain("USD 200.00");
+    expect(html).toContain("USD 180.00");
+    expect(html).toMatch(/line-through[^>]*>USD 200\.00/);
+    expect(html).toContain("Hotelbeds wins");
+    expect(html).toContain("Only Hotelbeds");
+    expect(html).not.toContain("secret-token");
   });
 
-  it("the header has a Searches tab", async () => {
-    const { AdminHeader } = await import("@/components/AdminHeader");
-    expect(renderToStaticMarkup(<AdminHeader active="searches" />)).toMatch(/<a[^>]*href="\/admin\/searches"[^>]*aria-current="page"|<a[^>]*aria-current="page"[^>]*href="\/admin\/searches"/);
+  it("when the main supplier failed, both pages say agents would have got an error and show no winner", async () => {
+    const failing = { searchAvailability: vi.fn(async () => Promise.reject(new SupplierTimeout("Expedia timed out"))), priceCheck: vi.fn() } as unknown as SupplierAdapter;
+    const { id: failed } = await runAdminSearch({ userId: "admin", supplierContext: {} }, ASK, {
+      now: new Date(NOW.getTime() + 60_000),
+      suppliers: [
+        { id: "expedia", adapter: failing },
+        { id: "hotelbeds", adapter: adapter([{ propertyId: "1", offers: [offer("1", 18_000, { supplier: "hotelbeds" })] }]) },
+      ],
+    });
+    const { default: ResultPage } = await import("./admin/search/[id]/page");
+    const { default: HotelPage } = await import("./admin/search/[id]/hotels/[propertyId]/page");
+    const result = renderToStaticMarkup(await ResultPage({ params: Promise.resolve({ id: failed }), searchParams: Promise.resolve({}) }));
+    expect(result).toContain("an agent searching at that moment would have got an error");
+    expect(result).toContain("Timed out");
+    const hotel = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id: failed, propertyId: "1" }) }));
+    expect(hotel).toContain("an agent searching at that moment would have got an error");
+    expect(hotel).toContain("Not shown");
+    expect(hotel).not.toContain("Only Hotelbeds");
+    // The search before it, where both answered, has no such note and counts the calls.
+    const ok = renderToStaticMarkup(await ResultPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }));
+    expect(ok).not.toContain("would have got an error");
+    expect(ok).toContain("Calls (0)");
+  });
+
+  it("an unknown search or hotel is not found", async () => {
+    const { default: ResultPage } = await import("./admin/search/[id]/page");
+    const { default: HotelPage } = await import("./admin/search/[id]/hotels/[propertyId]/page");
+    await expect(ResultPage({ params: Promise.resolve({ id: "nope" }), searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(HotelPage({ params: Promise.resolve({ id, propertyId: "2" }) })).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("the form action refuses a search with no place and keeps what was typed", async () => {
+    const { adminSearchAction } = await import("./admin/search/actions");
+    const form = new FormData();
+    form.set("checkin", "2027-04-10");
+    const state = await adminSearchAction(null, form);
+    expect(state).toMatchObject({ status: "error", message: "Choose a destination or a hotel from the list.", values: { checkin: "2027-04-10" } });
+    expect(await db.adminSearch.count()).toBe(1);
+  });
+
+  it("the supplier log shows one admin search's calls, with a link back to it", async () => {
+    await db.supplierCallLog.create({ data: { id: "mine", supplier: "hotelbeds", method: "POST", path: "/hotels", status: 200, durationMs: 300, searchRef: id } });
+    await db.supplierCallLog.create({ data: { id: "other", supplier: "expedia", method: "GET", path: "/properties/availability", status: 200, durationMs: 400 } });
+    const { default: LogPage } = await import("./admin/supplier-log/page");
+    const html = renderToStaticMarkup(await LogPage({ searchParams: Promise.resolve({ search: id }) }));
+    expect(html).toContain("The calls of one admin search.");
+    expect(html).toContain(`href="/admin/search/${id}"`);
+    expect(html).toContain('href="/admin/supplier-log/mine"');
+    expect(html).not.toContain('href="/admin/supplier-log/other"');
   });
 });

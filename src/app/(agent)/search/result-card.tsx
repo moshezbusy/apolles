@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { SupplierTag } from "@/components/SupplierTag";
 import { card, pillGreen } from "@/components/ui";
 import { formatMinor } from "@/lib/supplier-money";
 import type { HotelCard } from "@/server/search/search";
@@ -16,21 +15,17 @@ import { HotelPhoto, Stars } from "./parts";
 // Kept low (UX review 2026-12-12, item 2): a short photo and tight padding, so a laptop screen
 // shows more hotels than the three and a half the taller card did.
 // `children` is the card's one action (the agent's "Choose room").
-// `supplierName` is given only by the admin's read-only view (requireAdmin): an agent page never
-// passes it, so the tag is never drawn for an agent.
 export function ResultCard({
   hotel,
   href,
   stay,
   now,
-  supplierName,
   children,
 }: {
   hotel: HotelCard;
   href: string;
   stay: string;
   now: Date;
-  supplierName?: string | null;
   children?: ReactNode;
 }) {
   const best = hotel.best;
@@ -53,11 +48,6 @@ export function ResultCard({
         ) : null}
       </div>
       <div className="flex flex-col justify-center gap-1 border-t border-line pt-3 sm:border-t-0 sm:pr-2 sm:pt-0 sm:text-right">
-        {supplierName ? (
-          <p>
-            <SupplierTag name={supplierName} />
-          </p>
-        ) : null}
         <strong className="text-[26px] font-bold tabular-nums leading-tight tracking-[-0.5px] text-ink">{formatMinor(hotel.minTotal.minor, hotel.minTotal.currency)}</strong>
         <span className="text-xs text-muted">Total for {stay}, taxes included</span>
         {hotel.feesAtProperty ? <span className="text-xs font-semibold text-[#6f5a20]">More to pay at the property</span> : null}

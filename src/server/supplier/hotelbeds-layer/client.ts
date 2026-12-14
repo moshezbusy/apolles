@@ -33,6 +33,7 @@ export type LayerRequest = {
   timeoutMs: number;
   changesState: boolean; // book, cancel: an unclear answer is SupplierOutcomeUnknown
   affiliateReferenceId?: string;
+  logRef?: string | undefined; // the admin search the call is for: written on the log row, never sent
 };
 
 export type LayerAnswer = { status: number; data: unknown };
@@ -56,7 +57,7 @@ async function readText(response: Response): Promise<string> {
   return text + decoder.decode();
 }
 
-async function writeLog(entry: { method: string; path: string; status: number | null; durationMs: number; affiliateReferenceId?: string | undefined; requestBody: unknown; responseBody?: unknown; error?: string }): Promise<void> {
+async function writeLog(entry: { method: string; path: string; status: number | null; durationMs: number; affiliateReferenceId?: string | undefined; searchRef?: string | undefined; requestBody: unknown; responseBody?: unknown; error?: string }): Promise<void> {
   const requestBody = forLog(maskLayer(entry.requestBody)) as Prisma.InputJsonValue | undefined;
   const responseBody = forLog(maskLayer(entry.responseBody)) as Prisma.InputJsonValue | undefined;
   try {
@@ -68,6 +69,7 @@ async function writeLog(entry: { method: string; path: string; status: number | 
         status: entry.status,
         durationMs: entry.durationMs,
         affiliateReferenceId: entry.affiliateReferenceId ?? null,
+        searchRef: entry.searchRef ?? null,
         ...(requestBody !== undefined ? { requestBody } : {}),
         ...(responseBody !== undefined ? { responseBody } : {}),
         error: entry.error ?? null,
@@ -114,12 +116,12 @@ export async function layerRequest(request: LayerRequest, env: Env = process.env
     const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
     const tooLarge = error instanceof SupplierResponseTooLarge;
     const kind = timedOut ? "timeout" : tooLarge ? "too_large" : "network";
-    await writeLog({ method: request.method, path: request.path, status: null, durationMs: elapsed(), affiliateReferenceId: request.affiliateReferenceId, requestBody: request.body, error: kind });
+    await writeLog({ method: request.method, path: request.path, status: null, durationMs: elapsed(), affiliateReferenceId: request.affiliateReferenceId, searchRef: request.logRef, requestBody: request.body, error: kind });
     if (request.changesState) throw new SupplierOutcomeUnknown(`${what}: no clear answer (${kind})`);
     if (tooLarge) throw error;
     if (timedOut) throw new SupplierTimeout(`${what} timed out`);
     throw new SupplierUnavailable(`${what} could not be reached`);
   }
-  await writeLog({ method: request.method, path: request.path, status, durationMs: elapsed(), affiliateReferenceId: request.affiliateReferenceId, requestBody: request.body, responseBody: data });
+  await writeLog({ method: request.method, path: request.path, status, durationMs: elapsed(), affiliateReferenceId: request.affiliateReferenceId, searchRef: request.logRef, requestBody: request.body, responseBody: data });
   return { status, data };
 }
