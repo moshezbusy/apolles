@@ -1,5 +1,6 @@
 import type { BookingStatus, Prisma } from "@/generated/prisma/client";
 import { db } from "@/server/db";
+import { deleteInBatches } from "@/server/jobs/cleanup";
 
 // Admin views (spec section 3 row 14): every agency's bookings, one booking with its event
 // trail and the supplier's own reference (ER1: admin only), and the supplier call log. The
@@ -176,9 +177,16 @@ export async function getSupplierCall(id: string) {
   return db.supplierCallLog.findUnique({ where: { id } });
 }
 
-// Supplier log rows older than 90 days are deleted (spec section 6: kept 90 days).
+// Supplier log rows older than 90 days are deleted (spec section 6: kept 90 days), every supplier
+// alike. Run daily by the worker (job "supplier-log.cleanup"). Like every other cleanup it deletes
+// in batches (1,000 rows, at most 50 batches a run; the rest goes the next day), so a backlog is
+// never one long, heavy delete of large JSON bodies. A row exactly 90 days old stays.
 export const SUPPLIER_LOG_DAYS = 90;
-export async function cleanupSupplierLog(now: Date = new Date()): Promise<number> {
-  const before = new Date(now.getTime() - SUPPLIER_LOG_DAYS * 86_400_000);
-  return (await db.supplierCallLog.deleteMany({ where: { createdAt: { lt: before } } })).count;
+export async function cleanupSupplierLog(now: Date = new Date(), opts: { batchSize?: number } = {}): Promise<number> {
+  const old = { createdAt: { lt: new Date(now.getTime() - SUPPLIER_LOG_DAYS * 86_400_000) } };
+  return deleteInBatches(
+    opts.batchSize ?? 1_000,
+    async (take) => (await db.supplierCallLog.findMany({ where: old, orderBy: { createdAt: "asc" }, select: { id: true }, take })).map((r) => r.id),
+    (ids) => db.supplierCallLog.deleteMany({ where: { id: { in: ids }, ...old } }),
+  );
 }

@@ -261,7 +261,8 @@ model RateLimitBucket {
 
 // Every request to and response from a supplier (Expedia), for the site review and debugging
 // (spec section 6, "supplier log"). Bodies have personal data masked (src/server/supplier/mask.ts)
-// and are capped in size. Kept 90 days; the cleanup job comes with the background worker.
+// and are capped in size. Kept 90 days: the worker's daily job "supplier-log.cleanup" deletes older
+// rows in batches (cleanupSupplierLog, src/server/admin/bookings.ts).
 model SupplierCallLog {
   id                   String   @id @default(cuid())
   supplier             String // "expedia"
