@@ -64,7 +64,7 @@ export default async function AdminBookingPage({ params }: { params: Params }) {
         </p>
       ) : null}
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-[1fr_340px]">
-      <section className={`${card} bg-white p-5`}>
+      <section className={`${card} p-5`}>
         <dl className="grid gap-2 text-[13.5px] sm:grid-cols-[220px_1fr]">
           {rows.map(([k, v]) => (
             <div key={k} className="contents">
@@ -97,7 +97,7 @@ export default async function AdminBookingPage({ params }: { params: Params }) {
       </aside>
       </div>
       {severalRooms ? (
-        <section aria-labelledby="rooms-title" className={`${card} mt-5 bg-white p-5`}>
+        <section aria-labelledby="rooms-title" className={`${card} mt-5 p-5`}>
           <h2 id="rooms-title" className={sectionTitle}>
             Rooms
           </h2>
@@ -136,7 +136,7 @@ export default async function AdminBookingPage({ params }: { params: Params }) {
           </table>
         </section>
       ) : null}
-      <section aria-labelledby="events-title" className={`${card} mt-5 bg-white p-5`}>
+      <section aria-labelledby="events-title" className={`${card} mt-5 p-5`}>
         <h2 id="events-title" className={sectionTitle}>
           History
         </h2>

@@ -84,7 +84,7 @@ export default async function AgenciesPage({ searchParams }: { searchParams: Sea
                           <span className="block text-xs text-muted">{agency.agentEmail}</span>
                         ) : null}
                         {agency.agentInvited ? (
-                          <span className="block text-xs font-semibold text-[#6f5a20]">Invited, not signed in yet</span>
+                          <span className="block text-xs font-semibold text-warn">Invited, not signed in yet</span>
                         ) : null}
                       </td>
                       <td data-label="Country" className={td}>{agency.country}</td>
@@ -105,7 +105,7 @@ export default async function AgenciesPage({ searchParams }: { searchParams: Sea
                         </Link>
                         <Link
                           href={`/admin/agencies/${agency.id}/confirm?status=${next}`}
-                          className={agency.status === "ACTIVE" ? "text-sm font-semibold text-[#9b3b2e] hover:underline" : link}
+                          className={agency.status === "ACTIVE" ? "text-sm font-semibold text-alert hover:underline" : link}
                         >
                           {agency.status === "ACTIVE" ? "Suspend" : "Reactivate"}
                         </Link>

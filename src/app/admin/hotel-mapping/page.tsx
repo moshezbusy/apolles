@@ -41,7 +41,7 @@ export default async function HotelMappingPage({ searchParams }: { searchParams:
         A hotel is searched with Hotelbeds only after you approve its link to a supplier layer hotel id. Check the hotel at Hotelbeds before you approve a link.
       </p>
 
-      <section className={`${card} mt-5 bg-white p-5`}>
+      <section className={`${card} mt-5 p-5`}>
         <h2 className={sectionTitle}>Add a link</h2>
         <form method="get" action="/admin/hotel-mapping" className="mt-3 flex flex-wrap items-end gap-3">
           {status ? <input type="hidden" name="status" value={status} /> : null}
@@ -97,7 +97,7 @@ export default async function HotelMappingPage({ searchParams }: { searchParams:
       ) : (
         <ul className="mt-5 flex flex-col gap-4">
           {page.rows.map((row) => (
-            <li key={row.id} className={`${card} bg-white p-5`}>
+            <li key={row.id} className={`${card} p-5`}>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
                 <strong className="text-ink">{row.propertyName}</strong>
                 <span className="text-muted">{row.propertyPlace}</span>

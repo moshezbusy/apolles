@@ -55,7 +55,7 @@ export default async function ChangeRequestsPage({ searchParams }: { searchParam
       ) : (
         <ul className="mt-5 flex flex-col gap-4">
           {page.rows.map((r) => (
-            <li key={r.id} className={`${card} bg-white p-5`}>
+            <li key={r.id} className={`${card} p-5`}>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
                 <Link href={`/admin/bookings/${r.booking.id}`} className={`${link} font-mono`}>
                   {r.booking.reference}
