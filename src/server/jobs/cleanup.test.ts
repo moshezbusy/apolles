@@ -23,6 +23,19 @@ describe("dailyCleanup", () => {
     expect((await db.trustedDevice.findMany()).map((r) => r.id)).toEqual(["t-live"]);
   });
 
+  it("deletes admin searches older than 90 days, with their hotels", async () => {
+    await db.adminSearch.createMany({
+      data: [
+        { id: "as-old", adminUserId: "u1", createdAt: days(-91), query: {}, suppliers: [], hotelCount: 1 },
+        { id: "as-new", adminUserId: "u1", createdAt: days(-89), query: {}, suppliers: [], hotelCount: 0 },
+      ],
+    });
+    await db.adminSearchHotel.create({ data: { searchId: "as-old", propertyId: "1", position: 0, name: "H", city: "C", rates: [] } });
+    expect(await dailyCleanup(NOW)).toMatchObject({ adminSearches: 1 });
+    expect((await db.adminSearch.findMany()).map((r) => r.id)).toEqual(["as-new"]);
+    expect(await db.adminSearchHotel.count()).toBe(0);
+  });
+
   it("deletes finished jobs after 30 days and failed ones after 90, but never an email job whose key stops a second send", async () => {
     const job = (id: string, kind: string, status: "DONE" | "FAILED" | "QUEUED", finishedAt: Date | null, dedupeKey: string | null = null) => ({ id, kind, payload: {}, status, runAt: days(-200), finishedAt, dedupeKey });
     await db.job.createMany({

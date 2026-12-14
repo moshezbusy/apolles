@@ -39,6 +39,13 @@ export function supplierAdapter(): SupplierAdapter {
   return secondSupplierEnabled() ? new MultiSupplierAdapter(main, new HotelbedsLayer()) : main;
 }
 
+// The admin's own search (owner decision 2026-12-14): each supplier on its own, the main one
+// first, so its answers can be shown side by side. Agents never use this (supplierAdapter above).
+export function searchSuppliers(): { id: SupplierId; adapter: SupplierAdapter }[] {
+  const main = fakeRequested() ? new FakeSupplierAdapter() : new ExpediaAdapter();
+  return secondSupplierEnabled() ? [{ id: "expedia", adapter: main }, { id: "hotelbeds", adapter: new HotelbedsLayer() }] : [{ id: "expedia", adapter: main }];
+}
+
 // Price check and booking together (the booking service needs both from the same supplier):
 // the booking's own supplier. A Hotelbeds booking always goes to the supplier layer, also when
 // SUPPLIERS no longer names it, so bookings made before still finish, cancel and get checked.
