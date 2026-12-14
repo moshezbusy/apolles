@@ -25,7 +25,7 @@ const CONTENT_CACHE_KEPT_MS = 30 * DAY_MS;
 const BATCH_SIZE = 1_000;
 const MAX_BATCHES = 50;
 
-async function deleteInBatches(batchSize: number, find: (take: number) => Promise<string[]>, remove: (ids: string[]) => Promise<{ count: number }>): Promise<number> {
+export async function deleteInBatches(batchSize: number, find: (take: number) => Promise<string[]>, remove: (ids: string[]) => Promise<{ count: number }>): Promise<number> {
   let deleted = 0;
   for (let batch = 0; batch < MAX_BATCHES; batch++) {
     const ids = await find(batchSize);
