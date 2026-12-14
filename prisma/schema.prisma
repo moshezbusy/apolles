@@ -168,6 +168,7 @@ model User {
   hotelMapsApproved    SupplierHotelMap[]     @relation("SupplierHotelMapApprovedBy")
   assistantConnections AssistantConnection[]
   assistantRequests    AssistantAuthRequest[]
+  supplierStatements   SupplierStatement[]
 
   @@index([agencyId])
 }
@@ -227,6 +228,8 @@ model LedgerEntry {
 
   @@index([agencyId, createdAt])
   @@index([holdId])
+  @@index([type, createdAt]) // the reconciliation report: a month's charges and refunds
+  @@index([bookingRef]) // the reconciliation report: one booking's charges and refunds to date
 }
 
 model AuditLog {
@@ -617,6 +620,7 @@ model Booking {
   @@index([status, checkin])
   @@index([needsAttention])
   @@index([createdAt, id]) // the admin's list of every agency's bookings, newest first
+  @@index([supplierItineraryId]) // the reconciliation: invoice lines name the supplier's itinerary
 }
 
 enum BookingRoomStatus {
@@ -1058,4 +1062,35 @@ model AssistantConnection {
   @@index([userId, revokedAt])
   @@index([agencyId, revokedAt])
   @@index([clientId])
+}
+
+// The supplier's monthly invoice, as the admin uploaded it (owner decision 2026-12-14, the
+// monthly reconciliation of spec section 7a): one file per month and supplier; a new upload
+// replaces the old one. Lines are what the supplier billed per booking, in cents.
+model SupplierStatement {
+  id           String                  @id @default(cuid())
+  month        String // "YYYY-MM"
+  supplier     String // "expedia" | "hotelbeds"
+  fileName     String
+  uploadedById String
+  uploadedAt   DateTime                @default(now())
+  lines        SupplierStatementLine[]
+  uploadedBy   User                    @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@unique([month, supplier])
+  @@index([supplier, month])
+}
+
+model SupplierStatementLine {
+  id          String            @id @default(cuid())
+  statementId String
+  lineNo      Int // the line in the uploaded file (the header is line 1)
+  reference   String // as written: our APL reference or the supplier's itinerary number
+  amountMinor Int // what the supplier billed, in cents; a credit is negative
+  currency    String
+  bookingId   String? // the booking of this supplier the reference names; null: not found
+  statement   SupplierStatement @relation(fields: [statementId], references: [id], onDelete: Cascade)
+
+  @@index([statementId])
+  @@index([bookingId])
 }
