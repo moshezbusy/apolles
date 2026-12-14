@@ -18,7 +18,8 @@ const PILL: Record<ReconciliationResult, string> = { match: pillGreen, expense: 
 
 // Admin: the monthly reconciliation (spec 7a; owner decision 2026-12-14). What each agency paid
 // for a booking (our charges minus refunds) against what the supplier billed (the uploaded file),
-// both to the end of the month. A positive difference is an Apolles expense (spec 0.6).
+// the month's own money on each side, the difference to the end of the month, and how much it
+// moved in the month. A rise is an Apolles expense of that month (spec 0.6), counted once.
 export default async function ReconciliationPage({ searchParams }: { searchParams: SearchParams }) {
   await requireAdmin();
   const q = await searchParams;
@@ -34,7 +35,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   return (
     <main className="mx-auto w-[min(1260px,calc(100%-40px))] flex-1 py-8">
       <h1 className={pageTitle}>Reconciliation</h1>
-      <p className="mt-1 text-sm text-muted">What agencies paid for each booking against what the supplier billed, to the end of the month. A difference above zero is an Apolles expense.</p>
+      <p className="mt-1 text-sm text-muted">What agencies paid and what the supplier billed this month, for each booking. The difference counts everything up to the end of the month; when it rises in a month, that rise is an Apolles expense of the month.</p>
 
       <form method="get" action="/admin/reconciliation" className="mt-4 flex flex-wrap items-end gap-3">
         <label className={label}>
@@ -73,10 +74,10 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
 
       <dl className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          ["Agency paid (net)", t.agencyPaidMinor],
-          ["Supplier billed", t.supplierBilledMinor],
-          ["Difference", t.differenceMinor],
-          ["Apolles expense", t.expenseMinor],
+          ["Agency paid this month (net)", t.agencyPaidMinor],
+          ["Supplier billed this month", t.supplierBilledMinor],
+          ["Difference to date", t.differenceMinor],
+          ["Apolles expense this month", t.expenseMinor],
         ].map(([title, minor]) => (
           <div key={title} className={`${card} p-4`}>
             <dt className="text-xs font-semibold text-subtle">{title}</dt>
@@ -98,9 +99,10 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
                 <th className={th}>Booking</th>
                 <th className={th}>Agency</th>
                 <th className={th}>Status</th>
-                <th className={`${th} text-right`}>Agency paid</th>
-                <th className={`${th} text-right`}>Supplier billed</th>
-                <th className={`${th} text-right`}>Difference</th>
+                <th className={`${th} text-right`}>Agency paid this month</th>
+                <th className={`${th} text-right`}>Supplier billed this month</th>
+                <th className={`${th} text-right`}>Difference to date</th>
+                <th className={`${th} text-right`}>Change this month</th>
                 <th className={th}>Result</th>
               </tr>
             </thead>
@@ -115,9 +117,10 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
                   </td>
                   <td data-label="Agency" className={td}>{r.agencyName}</td>
                   <td data-label="Status" className={td}>{r.status}</td>
-                  <td data-label="Agency paid" className={`${td} text-right tabular-nums`}>{formatUsd(r.agencyPaidMinor)}</td>
-                  <td data-label="Supplier billed" className={`${td} text-right tabular-nums`}>{formatUsd(r.supplierBilledMinor)}</td>
-                  <td data-label="Difference" className={`${td} text-right font-semibold tabular-nums`}>{formatUsd(r.differenceMinor)}</td>
+                  <td data-label="Agency paid this month" className={`${td} text-right tabular-nums`}>{formatUsd(r.agencyPaidMinor)}</td>
+                  <td data-label="Supplier billed this month" className={`${td} text-right tabular-nums`}>{formatUsd(r.supplierBilledMinor)}</td>
+                  <td data-label="Difference to date" className={`${td} text-right font-semibold tabular-nums`}>{formatUsd(r.differenceMinor)}</td>
+                  <td data-label="Change this month" className={`${td} text-right tabular-nums`}>{formatUsd(r.changeMinor)}</td>
                   <td data-label="Result" className={cell}>
                     <span className={PILL[r.result]}>{RESULT_LABEL[r.result]}</span>
                   </td>

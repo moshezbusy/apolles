@@ -53,9 +53,11 @@ describe("admin reconciliation", () => {
     const { uploadStatementAction } = await import("./admin/reconciliation/actions");
     expect(await uploadStatementAction(null, upload("reference,amount\nIT-1,30.00\nNOPE-1,5\n"))).toEqual({ status: "success", message: "Saved nov.csv for Expedia, 2026-11: 2 lines, 1 matched to a booking, total USD 35.00." });
 
+    vi.mocked(requireAdmin).mockClear(); // the upload above called it too: count the page alone
     const { default: Page } = await import("./admin/reconciliation/page");
     const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ month: "2026-11", supplier: "expedia" }) }));
-    expect(requireAdmin).toHaveBeenCalled();
+    expect(requireAdmin).toHaveBeenCalledTimes(1);
+    expect(html).toContain("Change this month");
     expect(html).toMatch(/<input[^>]*type="file"[^>]*name="file"|<input[^>]*name="file"[^>]*type="file"/);
     expect(html).toContain("APL-RECON001");
     expect(html).toContain("Apolles expense");

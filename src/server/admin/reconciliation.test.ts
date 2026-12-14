@@ -4,8 +4,10 @@ import { resetTestDb } from "@/test/db";
 import { parseStatementCsv, reconciliationCsv, reconciliationReport, saveStatement } from "./reconciliation";
 
 // The monthly reconciliation (spec 7a; owner decision 2026-12-14: the admin uploads the
-// supplier's invoice as a CSV). Amounts are cents; "Difference" is supplier billed minus agency
-// paid, to the end of the month on both sides.
+// supplier's invoice as a CSV). Amounts are cents. Per booking: what the agency paid and what the
+// supplier billed in the month; "Difference" is supplier billed minus agency paid, to the end of
+// the month on both sides; "Change" is how much the difference moved in the month. The month's
+// Apolles expense is the rise in differences, so one expense is counted once, in one month.
 
 describe("parseStatementCsv", () => {
   it("reads references and amounts in cents, never through a float", () => {
@@ -52,6 +54,22 @@ describe("parseStatementCsv", () => {
     const wrong = parseStatementCsv(`reference,amount\n${"APL-1,x\n".repeat(30)}`);
     expect(wrong.ok ? [] : wrong.errors).toHaveLength(21);
     expect(wrong.ok ? "" : wrong.errors[20]).toBe("And 10 more problems.");
+  });
+
+  it("takes what Excel writes: empty columns at the end, rows of commas only; our references in any case", () => {
+    expect(parseStatementCsv("reference,amount,,\napl-aaaaaaa1,1.00,,\n,,,\nIT-x9,2.00\n")).toEqual({
+      ok: true,
+      lines: [
+        { lineNo: 2, reference: "APL-AAAAAAA1", amountMinor: 100, currency: "USD" },
+        { lineNo: 4, reference: "IT-x9", amountMinor: 200, currency: "USD" },
+      ],
+    });
+    expect(parseStatementCsv("reference,amount,,\nAPL-1,1.00,x,\n").ok).toBe(false);
+  });
+
+  it("says at most 20 problems about the header too", () => {
+    const wrong = parseStatementCsv(`reference,amount,${"x,".repeat(200)}y\nAPL-1,1\n`);
+    expect(wrong.ok ? [] : wrong.errors).toHaveLength(21);
   });
 
   it("reads quoted values with commas and doubled quotes", () => {
@@ -143,17 +161,17 @@ describe("saving a statement and the report", () => {
     await uploadNovember();
     const report = await reconciliationReport(NOV, "expedia");
     expect(report.statement).toMatchObject({ fileName: "nov.csv", uploadedByEmail: "admin@t.local" });
-    expect(report.rows.map((r) => [r.reference, r.agencyPaidMinor, r.supplierBilledMinor, r.differenceMinor, r.result])).toEqual([
-      ["APL-EXPENSE1", 2_000, 3_000, 1_000, "expense"],
-      ["APL-LATE0001", 10_000, 0, -10_000, "not_on_file"],
-      ["APL-MATCH001", 10_000, 10_000, 0, "match"],
-      ["APL-MISSING1", 10_000, 0, -10_000, "not_on_file"],
+    expect(report.rows.map((r) => [r.reference, r.agencyPaidMinor, r.supplierBilledMinor, r.differenceMinor, r.changeMinor, r.result])).toEqual([
+      ["APL-EXPENSE1", 2_000, 3_000, 1_000, 1_000, "expense"],
+      ["APL-LATE0001", 10_000, 0, -10_000, -10_000, "not_on_file"],
+      ["APL-MATCH001", 10_000, 10_000, 0, 0, "match"],
+      ["APL-MISSING1", 10_000, 0, -10_000, -10_000, "not_on_file"],
     ]);
     expect(report.unmatched.map((l) => [l.lineNo, l.reference, l.amountMinor])).toEqual([
       [4, "UNKNOWN-9", 500],
       [5, "APL-HBEDS001", 10_000],
     ]);
-    expect(report.totals).toEqual({ agencyPaidMinor: 32_000, supplierBilledMinor: 13_000, differenceMinor: -19_000, expenseMinor: 1_000, unmatchedMinor: 10_500 });
+    expect(report.totals).toEqual({ agencyPaidMinor: 32_000, supplierBilledMinor: 13_000, differenceMinor: -19_000, changeMinor: -19_000, expenseMinor: 1_000, unmatchedMinor: 10_500 });
   });
 
   it("a charge the supplier bills a month later is a difference in the first month and matches in the next", async () => {
@@ -162,12 +180,46 @@ describe("saving a statement and the report", () => {
     if (!dec.ok) throw new Error("bad test file");
     await saveStatement("admin", { month: "2026-12", supplier: "expedia", fileName: "dec.csv", lines: dec.lines });
     const report = await reconciliationReport("2026-12", "expedia");
-    expect(report.rows.map((r) => [r.reference, r.agencyPaidMinor, r.supplierBilledMinor, r.result])).toEqual([
-      ["APL-LATE0001", 10_000, 10_000, "match"],
-      ["APL-MATCH001", 15_000, 15_000, "match"],
+    // December's own money: APL-LATE0001 was paid in November and billed now.
+    expect(report.rows.map((r) => [r.reference, r.agencyPaidMinor, r.supplierBilledMinor, r.differenceMinor, r.changeMinor, r.result])).toEqual([
+      ["APL-LATE0001", 0, 10_000, 0, 10_000, "match"],
+      ["APL-MATCH001", 5_000, 5_000, 0, 0, "match"],
     ]);
     // November is unchanged by December's file.
     expect((await reconciliationReport(NOV, "expedia")).rows.find((r) => r.reference === "APL-LATE0001")?.result).toBe("not_on_file");
+  });
+
+  it("an expense is counted once: in the month it arose, not again when the booking moves later", async () => {
+    const nov = parseStatementCsv("reference,amount\nAPL-MATCH001,110.00\n");
+    if (!nov.ok) throw new Error("bad test file");
+    await saveStatement("admin", { month: NOV, supplier: "expedia", fileName: "nov.csv", lines: nov.lines });
+    expect((await reconciliationReport(NOV, "expedia")).totals.expenseMinor).toBe(1_000);
+    // December: charged 50 more, then 80 back; the supplier bills 50 and credits 80 (two lines).
+    await db.ledgerEntry.create({ data: { agencyId: "A", type: "REFUND", amountCents: 8_000, bookingRef: "APL-MATCH001", reason: "REFUND", idempotencyKey: "dec-refund", createdAt: at("2026-12-15T10:00:00Z") } });
+    const dec = parseStatementCsv("reference,amount\nAPL-MATCH001,50.00\nAPL-MATCH001,-80.00\n");
+    if (!dec.ok) throw new Error("bad test file");
+    await saveStatement("admin", { month: "2026-12", supplier: "expedia", fileName: "dec.csv", lines: dec.lines });
+    const report = await reconciliationReport("2026-12", "expedia");
+    expect(report.rows.map((r) => [r.reference, r.agencyPaidMinor, r.supplierBilledMinor, r.differenceMinor, r.changeMinor, r.result])).toEqual([
+      ["APL-MATCH001", -3_000, -3_000, 1_000, 0, "expense"],
+    ]);
+    // The month's billed total is the month's file total; no new expense.
+    expect(report.totals).toMatchObject({ supplierBilledMinor: -3_000, expenseMinor: 0, changeMinor: 0, differenceMinor: 1_000 });
+  });
+
+  it("a line whose booking gets its itinerary number after the upload is matched when the report is read", async () => {
+    const nov = parseStatementCsv("reference,amount\nIT-LATE,100.00\n");
+    if (!nov.ok) throw new Error("bad test file");
+    await saveStatement("admin", { month: NOV, supplier: "expedia", fileName: "nov.csv", lines: nov.lines });
+    await db.booking.update({ where: { reference: "APL-MISSING1" }, data: { supplierItineraryId: "IT-LATE" } });
+    const report = await reconciliationReport(NOV, "expedia");
+    expect(report.rows.find((r) => r.reference === "APL-MISSING1")).toMatchObject({ supplierBilledMinor: 10_000, differenceMinor: 0, result: "match" });
+    expect(report.unmatched).toEqual([]);
+  });
+
+  it("a long file name is cut, not refused", async () => {
+    await expect(saveStatement("admin", { month: NOV, supplier: "expedia", fileName: `${"n".repeat(900)}.csv`, lines: [] })).resolves.toMatchObject({ lines: 0 });
+    expect((await db.supplierStatement.findFirstOrThrow()).fileName.length).toBeLessThanOrEqual(120);
   });
 
   it("each supplier is its own report; a month without a file says so", async () => {
@@ -181,10 +233,10 @@ describe("saving a statement and the report", () => {
     await db.agency.update({ where: { id: "A" }, data: { name: "=HYPERLINK(\"x\")" } });
     const csv = await reconciliationCsv(NOV, "expedia");
     const lines = csv.replace(/^﻿/, "").trim().split("\n");
-    expect(lines[0]).toBe('"Booking","Itinerary","Agency","Hotel","Status","Agency paid (net)","Supplier billed","Difference","Result"');
-    expect(lines).toContain('"APL-EXPENSE1","IT-2","\'=HYPERLINK(""x"")","Hotel APL-EXPENSE1","Cancelled",20.00,30.00,10.00,"Apolles expense"');
-    expect(lines).toContain('"UNKNOWN-9","","","","Line 4",,5.00,,"Not found in Apolles"');
-    expect(lines.at(-1)).toBe('"Total","","","","",320.00,130.00,-190.00,"Apolles expense 10.00"');
+    expect(lines[0]).toBe('"Booking","Itinerary","Agency","Hotel","Status","Agency paid this month (net)","Supplier billed this month","Difference to date","Change this month","Result"');
+    expect(lines).toContain('"APL-EXPENSE1","IT-2","\'=HYPERLINK(""x"")","Hotel APL-EXPENSE1","Cancelled",20.00,30.00,10.00,10.00,"Apolles expense"');
+    expect(lines).toContain('"UNKNOWN-9","","","","Line 4",,5.00,,,"Not found in Apolles"');
+    expect(lines.at(-1)).toBe('"Total","","","","",320.00,130.00,-190.00,-190.00,"Apolles expense this month 10.00"');
   });
 
   it("refuses a bad month or supplier when reading", async () => {

@@ -89,6 +89,8 @@ export function parseStatementCsv(text: string): ParsedStatement {
   if (rows.every((row) => row.trim() === "")) return { ok: false, errors: ["The file is empty."] };
   const headerIndex = rows.findIndex((row) => row.trim() !== "");
   const header = splitLine(rows[headerIndex]!).map((h) => h.toLowerCase());
+  // Excel often adds empty columns at the end: they are left out (and their empty values).
+  while (header.length > 1 && header.at(-1) === "") header.pop();
   const headerLine = headerIndex + 1;
   const errors: string[] = [];
   const at: Partial<Record<Column, number>> = {};
@@ -100,7 +102,7 @@ export function parseStatementCsv(text: string): ParsedStatement {
   for (const needed of ["reference", "amount"] as const) {
     if (at[needed] === undefined && !errors.some((e) => e.includes(`"${needed}" is there twice`))) errors.push(`Line ${headerLine}: the column "${needed}" is missing.`);
   }
-  if (errors.length > 0) return { ok: false, errors };
+  if (errors.length > 0) return { ok: false, errors: capped(errors) };
 
   const data = rows.map((row, i) => ({ lineNo: i + 1, row })).slice(headerIndex + 1).filter(({ row }) => row.trim() !== "");
   if (data.length === 0) return { ok: false, errors: ["The file has no lines under the header."] };
@@ -109,11 +111,15 @@ export function parseStatementCsv(text: string): ParsedStatement {
   const lines: StatementLine[] = [];
   for (const { lineNo, row } of data) {
     const values = splitLine(row);
+    if (values.every((v) => v === "")) continue; // a row of commas only
+    while (values.length > header.length && values.at(-1) === "") values.pop();
     if (values.length !== header.length) {
       errors.push(`Line ${lineNo}: expected ${header.length} values, found ${values.length}.`);
       continue;
     }
-    const reference = values[at.reference!]!;
+    // Our own references are upper case (APL-...); the supplier's numbers are kept as written.
+    const written = values[at.reference!]!;
+    const reference = /^apl-/i.test(written) ? written.toUpperCase() : written;
     const amountMinor = amountOf(values[at.amount!]!);
     const currency = (at.currency === undefined ? "" : values[at.currency]!).toUpperCase() || "USD";
     if (reference === "") errors.push(`Line ${lineNo}: the reference is empty.`);
@@ -122,8 +128,11 @@ export function parseStatementCsv(text: string): ParsedStatement {
     else if (currency !== "USD") errors.push(`Line ${lineNo}: the currency must be USD.`);
     else lines.push({ lineNo, reference, amountMinor, currency });
   }
-  if (errors.length > MAX_ERRORS) return { ok: false, errors: [...errors.slice(0, MAX_ERRORS), `And ${errors.length - MAX_ERRORS} more problems.`] };
-  return errors.length > 0 ? { ok: false, errors } : { ok: true, lines };
+  return errors.length > 0 ? { ok: false, errors: capped(errors) } : { ok: true, lines };
+}
+
+function capped(errors: string[]): string[] {
+  return errors.length > MAX_ERRORS ? [...errors.slice(0, MAX_ERRORS), `And ${errors.length - MAX_ERRORS} more problems.`] : errors;
 }
 
 // ---------- saving ----------
@@ -151,7 +160,8 @@ export async function saveStatement(
   adminUserId: string,
   raw: { month: string; supplier: string; fileName: string; lines: StatementLine[] },
 ): Promise<{ lines: number; matched: number; totalMinor: number; replaced: boolean }> {
-  const input = saveInput.parse(raw);
+  // The file's name is only shown back: a very long one is cut, not a reason to refuse the file.
+  const input = saveInput.parse({ ...raw, fileName: typeof raw.fileName === "string" ? raw.fileName.slice(0, 500) : raw.fileName });
   const fileName = input.fileName.replace(/[^\w .()-]/g, "_").slice(0, 120) || "statement.csv";
   const refs = [...new Set(input.lines.map((l) => l.reference))];
   const bookings = refs.length
@@ -200,6 +210,11 @@ export const RESULT_LABEL: Record<ReconciliationResult, string> = {
   not_on_file: "Not on supplier file",
 };
 
+// Per booking: the month's own money on each side (agencyPaidMinor, supplierBilledMinor), the
+// difference to the end of the month (billed minus paid, everything so far: a charge billed a
+// month later evens out then), and how much that difference moved in the month (changeMinor).
+// The month's Apolles expense is the sum of the rises: an expense is counted once, in the month it
+// arose, and never again when the booking has more activity later.
 export type ReconciliationRow = {
   bookingId: string;
   reference: string;
@@ -210,6 +225,7 @@ export type ReconciliationRow = {
   agencyPaidMinor: number;
   supplierBilledMinor: number;
   differenceMinor: number;
+  changeMinor: number;
   result: ReconciliationResult;
 };
 
@@ -220,8 +236,12 @@ export type ReconciliationReport = {
   rows: ReconciliationRow[];
   truncated: boolean;
   unmatched: { lineNo: number; reference: string; amountMinor: number }[];
-  totals: { agencyPaidMinor: number; supplierBilledMinor: number; differenceMinor: number; expenseMinor: number; unmatchedMinor: number };
+  totals: { agencyPaidMinor: number; supplierBilledMinor: number; differenceMinor: number; changeMinor: number; expenseMinor: number; unmatchedMinor: number };
 };
+
+// Lines not matched when their file was uploaded, read again with each report (a booking can get
+// its itinerary number after the upload, e.g. one confirmed late). At most this many.
+const MAX_LOOSE_LINES = 20_000;
 
 export async function reconciliationReport(month: string, supplier: string): Promise<ReconciliationReport> {
   const m = monthSchema.parse(month);
@@ -230,19 +250,41 @@ export async function reconciliationReport(month: string, supplier: string): Pro
 
   const statement = await db.supplierStatement.findUnique({
     where: { month_supplier: { month: m, supplier: s } },
-    select: { fileName: true, uploadedAt: true, uploadedBy: { select: { email: true } }, lines: { orderBy: { lineNo: "asc" }, select: { lineNo: true, reference: true, amountMinor: true, bookingId: true } } },
+    select: { fileName: true, uploadedAt: true, uploadedBy: { select: { email: true } }, lines: { orderBy: { lineNo: "asc" }, select: { id: true, lineNo: true, reference: true, amountMinor: true, bookingId: true } } },
   });
   const lines = statement?.lines ?? [];
+
+  // Lines of this supplier's files up to this month that matched no booking (index bookingId),
+  // matched again now by our reference or the itinerary number.
+  const loose = await db.supplierStatementLine.findMany({
+    where: { bookingId: null, statement: { supplier: s, month: { lte: m } } },
+    select: { id: true, reference: true, amountMinor: true, statement: { select: { month: true } } },
+    take: MAX_LOOSE_LINES,
+  });
+  const looseRefs = [...new Set(loose.map((l) => l.reference))];
+  const found = looseRefs.length
+    ? await db.booking.findMany({ where: { AND: [supplierWhere(s), { OR: [{ reference: { in: looseRefs } }, { supplierItineraryId: { in: looseRefs } }] }] }, select: { id: true, reference: true, supplierItineraryId: true } })
+    : [];
+  const bookingOfRef = new Map<string, string>();
+  for (const b of found) if (b.supplierItineraryId) bookingOfRef.set(b.supplierItineraryId, b.id);
+  for (const b of found) bookingOfRef.set(b.reference, b.id); // our own reference wins
+  const lateMatch = new Map<string, { bookingId: string; amountMinor: number; month: string }>();
+  for (const l of loose) {
+    const bookingId = bookingOfRef.get(l.reference);
+    if (bookingId) lateMatch.set(l.id, { bookingId, amountMinor: l.amountMinor, month: l.statement.month });
+  }
+  const bookingOfLine = (l: { id: string; bookingId: string | null }) => l.bookingId ?? lateMatch.get(l.id)?.bookingId ?? null;
 
   // The month's bookings: a charge or refund in our ledger that month (index type, createdAt),
   // or a line on the month's file.
   const ledgerRefs = await db.ledgerEntry.findMany({
     where: { type: { in: ["CHARGE", "REFUND"] }, createdAt: { gte: start, lt: end }, bookingRef: { not: null } },
     distinct: ["bookingRef"],
+    orderBy: { bookingRef: "asc" },
     select: { bookingRef: true },
     take: MAX_ROWS + 1,
   });
-  const lineBookingIds = [...new Set(lines.flatMap((l) => (l.bookingId ? [l.bookingId] : [])))];
+  const lineBookingIds = [...new Set(lines.flatMap((l) => bookingOfLine(l) ?? []))];
   const bookings = await db.booking.findMany({
     where: { AND: [supplierWhere(s), { OR: [{ reference: { in: ledgerRefs.flatMap((r) => (r.bookingRef ? [r.bookingRef] : [])) } }, { id: { in: lineBookingIds } }] }] },
     orderBy: { reference: "asc" },
@@ -251,30 +293,54 @@ export async function reconciliationReport(month: string, supplier: string): Pro
   });
   const truncated = bookings.length > MAX_ROWS || ledgerRefs.length > MAX_ROWS;
   const listed = bookings.slice(0, MAX_ROWS);
+  const refs = listed.map((b) => b.reference);
+  const ids = listed.map((b) => b.id);
 
-  // Both sides to the end of the month (indexes: LedgerEntry bookingRef, SupplierStatementLine bookingId).
-  const paid = listed.length
-    ? await db.ledgerEntry.groupBy({ by: ["bookingRef", "type"], where: { bookingRef: { in: listed.map((b) => b.reference) }, type: { in: ["CHARGE", "REFUND"] }, createdAt: { lt: end } }, _sum: { amountCents: true } })
-    : [];
-  const billed = listed.length
-    ? await db.supplierStatementLine.groupBy({ by: ["bookingId"], where: { bookingId: { in: listed.map((b) => b.id) }, statement: { supplier: s, month: { lte: m } } }, _sum: { amountMinor: true }, _count: { _all: true } })
-    : [];
-  const paidByRef = new Map<string, number>();
-  for (const p of paid) {
-    // A CHARGE is negative in the ledger (money out of the wallet), a REFUND positive.
-    paidByRef.set(p.bookingRef!, (paidByRef.get(p.bookingRef!) ?? 0) - (p._sum.amountCents ?? 0));
-  }
-  const billedById = new Map(billed.map((b) => [b.bookingId!, { sum: b._sum.amountMinor ?? 0, count: b._count._all }]));
+  // Both sides to the end of the month and to its start (indexes: LedgerEntry bookingRef,
+  // SupplierStatementLine bookingId).
+  const ledgerSum = (createdBefore: Date) =>
+    refs.length ? db.ledgerEntry.groupBy({ by: ["bookingRef"], where: { bookingRef: { in: refs }, type: { in: ["CHARGE", "REFUND"] }, createdAt: { lt: createdBefore } }, _sum: { amountCents: true } }) : Promise.resolve([]);
+  const billedSum = (months: { lte: string } | { lt: string }) =>
+    ids.length ? db.supplierStatementLine.groupBy({ by: ["bookingId"], where: { bookingId: { in: ids }, statement: { supplier: s, month: months } }, _sum: { amountMinor: true }, _count: { _all: true } }) : Promise.resolve([]);
+  const [paidToDate, paidBefore, billedToDate, billedBefore] = await Promise.all([ledgerSum(end), ledgerSum(start), billedSum({ lte: m }), billedSum({ lt: m })]);
+
+  // A CHARGE is negative in the ledger (money out of the wallet), a REFUND positive: paid = -sum.
+  const paid = (rows: { bookingRef: string | null; _sum: { amountCents: number | null } }[]) => new Map(rows.map((r) => [r.bookingRef!, -(r._sum.amountCents ?? 0)]));
+  const billed = (rows: { bookingId: string | null; _sum: { amountMinor: number | null }; _count: { _all: number } }[], before: boolean) => {
+    const map = new Map(rows.map((r) => [r.bookingId!, { sum: r._sum.amountMinor ?? 0, count: r._count._all }]));
+    for (const late of lateMatch.values()) {
+      if (before && late.month >= m) continue;
+      const now = map.get(late.bookingId) ?? { sum: 0, count: 0 };
+      map.set(late.bookingId, { sum: now.sum + late.amountMinor, count: now.count + 1 });
+    }
+    return map;
+  };
+  const [paidNow, paidThen, billedNow, billedThen] = [paid(paidToDate), paid(paidBefore), billed(billedToDate, false), billed(billedBefore, true)];
 
   const rows: ReconciliationRow[] = listed.map((b) => {
-    const agencyPaidMinor = paidByRef.get(b.reference) ?? 0;
-    const bill = billedById.get(b.id);
-    const supplierBilledMinor = bill?.sum ?? 0;
-    const differenceMinor = supplierBilledMinor - agencyPaidMinor;
-    const result: ReconciliationResult = !bill && agencyPaidMinor !== 0 ? "not_on_file" : differenceMinor === 0 ? "match" : differenceMinor > 0 ? "expense" : "billed_less";
-    return { bookingId: b.id, reference: b.reference, itinerary: b.supplierItineraryId, agencyName: b.agency.name, hotelName: b.hotelName, status: STATUS_LABEL[b.status] ?? b.status, agencyPaidMinor, supplierBilledMinor, differenceMinor, result };
+    const paidTotal = paidNow.get(b.reference) ?? 0;
+    const paidEarlier = paidThen.get(b.reference) ?? 0;
+    const bill = billedNow.get(b.id);
+    const billedTotal = bill?.sum ?? 0;
+    const billedEarlier = billedThen.get(b.id)?.sum ?? 0;
+    const differenceMinor = billedTotal - paidTotal;
+    const changeMinor = differenceMinor - (billedEarlier - paidEarlier);
+    const result: ReconciliationResult = !bill && paidTotal !== 0 ? "not_on_file" : differenceMinor === 0 ? "match" : differenceMinor > 0 ? "expense" : "billed_less";
+    return {
+      bookingId: b.id,
+      reference: b.reference,
+      itinerary: b.supplierItineraryId,
+      agencyName: b.agency.name,
+      hotelName: b.hotelName,
+      status: STATUS_LABEL[b.status] ?? b.status,
+      agencyPaidMinor: paidTotal - paidEarlier,
+      supplierBilledMinor: billedTotal - billedEarlier,
+      differenceMinor,
+      changeMinor,
+      result,
+    };
   });
-  const unmatched = lines.filter((l) => !l.bookingId).map((l) => ({ lineNo: l.lineNo, reference: l.reference, amountMinor: l.amountMinor }));
+  const unmatched = lines.filter((l) => bookingOfLine(l) === null).map((l) => ({ lineNo: l.lineNo, reference: l.reference, amountMinor: l.amountMinor }));
   const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
   return {
     month: m,
@@ -287,7 +353,8 @@ export async function reconciliationReport(month: string, supplier: string): Pro
       agencyPaidMinor: sum(rows.map((r) => r.agencyPaidMinor)),
       supplierBilledMinor: sum(rows.map((r) => r.supplierBilledMinor)),
       differenceMinor: sum(rows.map((r) => r.differenceMinor)),
-      expenseMinor: sum(rows.map((r) => Math.max(0, r.differenceMinor))),
+      changeMinor: sum(rows.map((r) => r.changeMinor)),
+      expenseMinor: sum(rows.map((r) => Math.max(0, r.changeMinor))),
       unmatchedMinor: sum(unmatched.map((l) => l.amountMinor)),
     },
   };
@@ -299,15 +366,15 @@ export async function reconciliationReport(month: string, supplier: string): Pro
 export async function reconciliationCsv(month: string, supplier: string): Promise<string> {
   const report = await reconciliationReport(month, supplier);
   const usd = (minor: number) => decimal(minor, "USD");
-  const out = [["Booking", "Itinerary", "Agency", "Hotel", "Status", "Agency paid (net)", "Supplier billed", "Difference", "Result"].map(cell).join(",")];
+  const out = [["Booking", "Itinerary", "Agency", "Hotel", "Status", "Agency paid this month (net)", "Supplier billed this month", "Difference to date", "Change this month", "Result"].map(cell).join(",")];
   for (const r of report.rows) {
-    out.push([cell(r.reference), cell(r.itinerary ?? ""), cell(r.agencyName), cell(r.hotelName), cell(r.status), usd(r.agencyPaidMinor), usd(r.supplierBilledMinor), usd(r.differenceMinor), cell(RESULT_LABEL[r.result])].join(","));
+    out.push([cell(r.reference), cell(r.itinerary ?? ""), cell(r.agencyName), cell(r.hotelName), cell(r.status), usd(r.agencyPaidMinor), usd(r.supplierBilledMinor), usd(r.differenceMinor), usd(r.changeMinor), cell(RESULT_LABEL[r.result])].join(","));
   }
   for (const l of report.unmatched) {
-    out.push([cell(l.reference), cell(""), cell(""), cell(""), cell(`Line ${l.lineNo}`), "", usd(l.amountMinor), "", cell("Not found in Apolles")].join(","));
+    out.push([cell(l.reference), cell(""), cell(""), cell(""), cell(`Line ${l.lineNo}`), "", usd(l.amountMinor), "", "", cell("Not found in Apolles")].join(","));
   }
   const t = report.totals;
-  out.push([cell("Total"), cell(""), cell(""), cell(""), cell(""), usd(t.agencyPaidMinor), usd(t.supplierBilledMinor), usd(t.differenceMinor), cell(`Apolles expense ${usd(t.expenseMinor)}`)].join(","));
+  out.push([cell("Total"), cell(""), cell(""), cell(""), cell(""), usd(t.agencyPaidMinor), usd(t.supplierBilledMinor), usd(t.differenceMinor), usd(t.changeMinor), cell(`Apolles expense this month ${usd(t.expenseMinor)}`)].join(","));
   if (report.truncated) out.push(cell(`Cut at ${MAX_ROWS.toLocaleString("en-US")} bookings: the month has more.`));
   return `﻿${out.join("\n")}\n`;
 }

@@ -66,32 +66,54 @@
 
 ### Task 1: parse the file (`src/server/admin/reconciliation.ts`)
 
-- [ ] Tests first: a good file gives cents (no floats; `"1,234.50"` → 123450, `-35` → -3500,
+- [x] Tests first: a good file gives cents (no floats; `"1,234.50"` → 123450, `-35` → -3500,
   `0` → 0); a byte order mark and Windows line ends are fine; columns in any order; missing
   `reference` or `amount` column, an unknown column, a non-USD currency, a bad amount, an empty
   reference, more than 5,000 lines: refused with line numbers (at most 20 messages).
-- [ ] Implement, run, commit.
+- [x] Implement, run, commit.
 
 ### Task 2: save and report
 
-- [ ] Tests first: saving matches lines to bookings of that supplier by reference or itinerary
+- [x] Tests first: saving matches lines to bookings of that supplier by reference or itinerary
   number; a second upload for the same month replaces the first; the action log has a row.
   The report: matching booking, an expense (supplier charged a higher cancellation charge), a
   booking not on the file, a line not found, a booking of the other supplier left out, a charge
   billed a month later (difference in month 1, matches in month 2), totals; the CSV has every
   row, and text cells are protected against spreadsheet formulas.
-- [ ] Migration, implement, run, commit.
+- [x] Migration, implement, run, commit.
 
 ### Task 3: admin page
 
-- [ ] Tests first: `/admin/reconciliation` calls `requireAdmin`; shows the upload form, the
+- [x] Tests first: `/admin/reconciliation` calls `requireAdmin`; shows the upload form, the
   report, totals and "Download CSV"; the export route calls `requireAdmin`; the upload action
   calls `requireAdmin` and refuses a file over 1 MB; a "Reconciliation" tab in the admin header.
-- [ ] Implement, look at it at 1440 and 390 wide, commit.
-- [ ] `pnpm typecheck && pnpm lint && pnpm test && pnpm build`, code review,
+- [x] Implement, look at it at 1440 and 390 wide, commit.
+- [x] `pnpm typecheck && pnpm lint && pnpm test && pnpm build`, code review,
   `differential-review` and security review (money and file upload), PR.
 
 ## Not verified by this plan
 
 - A real Expedia or Hotelbeds invoice: none exists yet (no live bookings). The first real month
   will show whether their invoice gives one line per booking.
+
+## After review
+
+An independent review found no security problem (admin check on the page, the upload and the
+export; strict input checks; integer cents; formula-safe CSV; bounded, indexed queries). It found
+one money problem, now fixed:
+
+- **An expense was counted again in later months.** The report compared everything to the end of
+  the month, so a booking that moved again later showed the same old expense again. Now each row
+  shows the month's own money (paid this month, billed this month), the difference to date, and
+  how much the difference changed this month. The month's "Apolles expense" is the sum of the
+  rises: one expense is counted once, in the month it arose. "Supplier billed this month" now
+  adds up to the month's file (less the lines not found).
+
+Smaller fixes: a line whose booking gets its itinerary number after the upload is matched when
+the report is read; Excel's empty trailing columns and rows of commas are accepted; our own
+references match in any case (apl-… = APL-…); header problems are capped at 20 like the rest;
+a long file name is cut; two uploads at the same moment give a clear message; the first 5,000
+bookings are cut in reference order.
+
+Left as is: replacing a file deletes the earlier file's lines (the action log keeps its name and
+line count).
