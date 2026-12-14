@@ -29,7 +29,7 @@ const UTILITY = "(?:bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|fill|stroke|
 const FIXED = [
   { name: "hex colour", re: /#[0-9a-fA-F]{3,8}\b/g },
   { name: "colour function", re: /\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb|color)\(/g },
-  { name: "palette colour", re: new RegExp(`\\b${UTILITY}-(?:white|black|(?:${PALETTE})-\\d{2,3})\\b`, "g") },
+  { name: "palette colour", re: new RegExp(`\\b${UTILITY}-(?:white|black|(?:${PALETTE})-\\d\\d\\d?)\\b`, "g") },
   { name: "colour word in brackets", re: /\[(?:color:)?(?:white|black|red|blue|green|transparent|currentcolor)\]/gi },
   { name: "inline style colour", re: /\b(?:color|background(?:Color)?|borderColor)\s*:\s*["'`]/g },
   { name: "svg colour value", re: /\b(?:fill|stroke)="(?!none|currentColor|url\()[^"]+"/g },
