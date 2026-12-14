@@ -1,6 +1,7 @@
 import type { BookingStatus, Prisma } from "@/generated/prisma/client";
 import { db } from "@/server/db";
 import { deleteInBatches } from "@/server/jobs/batches";
+import type { SupplierId } from "@/server/supplier/types";
 
 // Admin views (spec section 3 row 14): every agency's bookings, one booking with its event
 // trail and the supplier's own reference (ER1: admin only), and the supplier call log. The
@@ -148,9 +149,22 @@ export function isSupplierCallType(value: string | undefined): value is Supplier
 }
 
 // Newest first (index createdAt). Filters: our booking reference, errors only (no answer, or an
-// HTTP status of 400 and up), the call type, and a day range (UTC, inclusive).
-export async function listSupplierLog(opts: { reference?: string; errorsOnly?: boolean; type?: SupplierCallType; from?: string; to?: string; cursor?: string }) {
+// HTTP status of 400 and up), the call type, a day range (UTC, inclusive), the admin search the
+// calls were made for (index searchRef) and the supplier.
+export async function listSupplierLog(opts: {
+  reference?: string;
+  errorsOnly?: boolean;
+  type?: SupplierCallType;
+  from?: string;
+  to?: string;
+  search?: string;
+  supplier?: SupplierId;
+  cursor?: string;
+}) {
+  if (opts.search !== undefined && (opts.search.length === 0 || opts.search.length > 64)) return { rows: [], nextCursor: null };
   const and: Prisma.SupplierCallLogWhereInput[] = [];
+  if (opts.search !== undefined) and.push({ searchRef: opts.search });
+  if (opts.supplier) and.push({ supplier: opts.supplier });
   const ref = opts.reference?.trim().slice(0, 28);
   if (ref) and.push({ affiliateReferenceId: ref });
   if (opts.errorsOnly) and.push({ OR: [{ error: { not: null } }, { status: null }, { status: { gte: 400 } }] });
@@ -166,7 +180,7 @@ export async function listSupplierLog(opts: { reference?: string; errorsOnly?: b
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: TAKE + 1,
     ...(cursor ? { cursor, skip: 1 } : {}),
-    select: { id: true, method: true, path: true, status: true, durationMs: true, affiliateReferenceId: true, error: true, unknownFields: true, createdAt: true },
+    select: { id: true, supplier: true, method: true, path: true, status: true, durationMs: true, affiliateReferenceId: true, error: true, unknownFields: true, createdAt: true },
   });
   return { rows: rows.slice(0, TAKE), nextCursor: rows.length > TAKE ? (rows[TAKE - 1]?.id ?? null) : null };
 }

@@ -70,6 +70,20 @@ describe("supplier layer adapter (Hotelbeds)", () => {
       expect(calls[1]!.body).toMatchObject({ nationality: "IL" });
     });
 
+    it("marks the log row with the admin search that asked (logRef); an agent's search leaves it empty", async () => {
+      answer(200, searchAnswer([rateOffer()]));
+      await layer().searchAvailability(QUERY, { logRef: "adm-search-2" });
+      await layer().searchAvailability(QUERY, {});
+      failWith("TimeoutError");
+      await expect(layer().searchAvailability(QUERY, { logRef: "adm-search-2" })).rejects.toThrow(SupplierTimeout);
+      const rows = await db.supplierCallLog.findMany({ where: { supplier: "hotelbeds" }, orderBy: { createdAt: "asc" }, select: { searchRef: true, status: true } });
+      expect(rows).toEqual([
+        { searchRef: "adm-search-2", status: 200 },
+        { searchRef: null, status: 200 },
+        { searchRef: "adm-search-2", status: null },
+      ]);
+    });
+
     it("asks only for the approved hotels, by the layer's own id, for one room in USD, and returns them under our property ids", async () => {
       answer(200, searchAnswer([rateOffer()]));
       const [hotel, ...rest] = await layer().searchAvailability(QUERY);

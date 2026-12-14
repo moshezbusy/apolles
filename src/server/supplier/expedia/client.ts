@@ -54,6 +54,7 @@ export type RequestContext = {
   userAgent?: string; // the agent's browser User-Agent
   sessionId?: string; // one value per agent session (Customer-Session-Id)
   test?: string; // Rapid "Test" header value; required outside production for non-GET calls
+  logRef?: string; // the admin search the call is for: written on the log row, never sent
 };
 
 export type ExpediaRequest = {
@@ -161,6 +162,7 @@ async function writeLog(entry: {
   status: number | null;
   durationMs: number;
   affiliateReferenceId: string | undefined;
+  searchRef: string | undefined;
   requestBody: unknown;
   responseBody?: unknown;
   error?: "timeout" | "network" | "too_large";
@@ -176,6 +178,7 @@ async function writeLog(entry: {
         status: entry.status,
         durationMs: entry.durationMs,
         affiliateReferenceId: entry.affiliateReferenceId ?? null,
+        searchRef: entry.searchRef ?? null,
         ...(requestBody !== undefined ? { requestBody } : {}),
         ...(responseBody !== undefined ? { responseBody } : {}),
         error: entry.error ?? null,
@@ -257,6 +260,7 @@ export async function expediaRequest(
         status: null,
         durationMs: elapsed(),
         affiliateReferenceId: request.affiliateReferenceId,
+        searchRef: context.logRef,
         requestBody: request.body,
         error: timedOut ? "timeout" : tooLarge ? "too_large" : "network",
       });
@@ -275,6 +279,7 @@ export async function expediaRequest(
       status,
       durationMs: elapsed(),
       affiliateReferenceId: request.affiliateReferenceId,
+      searchRef: context.logRef,
       requestBody: request.body,
       responseBody: request.logResponseBody === false ? { omitted: true } : data,
     });

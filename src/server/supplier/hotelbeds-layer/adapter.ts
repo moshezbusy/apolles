@@ -24,6 +24,7 @@ import type {
   PropertyOffers,
   RetrievedItinerary,
   SupplierAdapter,
+  SupplierContext,
   SupplierRoomStatus,
 } from "@/server/supplier/types";
 import { type Env, type FxRule, type LayerEnvironment, convertToUsdMinor, layerEnvironment, readFxRule } from "./config";
@@ -236,7 +237,7 @@ export class HotelbedsLayer implements SupplierAdapter, BookingSupplier {
     };
   }
 
-  async searchAvailability(query: AvailabilityQuery): Promise<PropertyOffers[]> {
+  async searchAvailability(query: AvailabilityQuery, context: SupplierContext = {}): Promise<PropertyOffers[]> {
     if (query.occupancies.length !== 1) return []; // one room only (the layer's Hotelbeds rule)
     const links = await this.links(query.propertyIds);
     if (links.size === 0) return [];
@@ -260,6 +261,7 @@ export class HotelbedsLayer implements SupplierAdapter, BookingSupplier {
       },
       timeoutMs: SEARCH_TIMEOUT_MS,
       changesState: false,
+      logRef: context.logRef,
     }, this.env);
     if (answer.status !== 200) throw readFailure(answer, "the search");
     const parsed = searchAnswer.safeParse(answer.data);
