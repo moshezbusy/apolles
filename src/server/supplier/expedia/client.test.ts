@@ -94,6 +94,24 @@ describe("expediaRequest", () => {
     expect(row.durationMs).toBeGreaterThanOrEqual(0);
   });
 
+  it("marks the log row with the admin search that asked (logRef), and agents' calls with nothing", async () => {
+    fetchMock.mockImplementation(async () => json(200, []));
+    await expediaRequest({ method: "GET", path: "/properties/availability", context: { ...context, logRef: "adm-search-1" }, timeoutMs: 15_000 });
+    await expediaRequest({ method: "GET", path: "/properties/availability", context, timeoutMs: 15_000 });
+    fetchMock.mockImplementation(async () => {
+      const error = new Error("slow");
+      error.name = "TimeoutError";
+      throw error;
+    });
+    await expect(expediaRequest({ method: "GET", path: "/properties/availability", context: { ...context, logRef: "adm-search-1" }, timeoutMs: 15_000 })).rejects.toThrow(SupplierTimeout);
+    const rows = await db.supplierCallLog.findMany({ orderBy: { createdAt: "asc" }, select: { searchRef: true, status: true } });
+    expect(rows).toEqual([
+      { searchRef: "adm-search-1", status: 200 },
+      { searchRef: null, status: 200 },
+      { searchRef: "adm-search-1", status: null },
+    ]);
+  });
+
   it("outside production, a call that is not a GET must carry the Test header (a booking without it is real)", async () => {
     await expect(
       expediaRequest({ method: "POST", path: "/itineraries", body: {}, context, timeoutMs: 60_000 }),

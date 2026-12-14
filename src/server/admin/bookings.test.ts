@@ -141,4 +141,21 @@ describe("admin bookings and supplier log", () => {
     expect(await paths({ type: "search" })).toEqual(["/properties/availability?x=1"]);
     expect(await paths({ from: "2027-02-11", to: "2027-02-12" })).toEqual(["/properties/availability?x=1", "/itineraries/1?token=x"]);
   });
+
+  it("supplier log filters: one admin search's calls, and one supplier's", async () => {
+    const at = (minute: number) => new Date(Date.UTC(2027, 1, 10, 10, minute));
+    await db.supplierCallLog.createMany({
+      data: [
+        { supplier: "expedia", method: "GET", path: "/properties/availability?a=1", status: 200, durationMs: 100, searchRef: "s1", createdAt: at(1) },
+        { supplier: "hotelbeds", method: "POST", path: "/v1/search", status: 200, durationMs: 300, searchRef: "s1", createdAt: at(2) },
+        { supplier: "expedia", method: "GET", path: "/properties/availability?a=2", status: 200, durationMs: 100, searchRef: "s2", createdAt: at(3) },
+        { supplier: "expedia", method: "GET", path: "/properties/availability?agent=1", status: 200, durationMs: 100, createdAt: at(4) },
+      ],
+    });
+    const paths = async (opts: Parameters<typeof listSupplierLog>[0]) => (await listSupplierLog(opts)).rows.map((r) => `${r.supplier} ${r.path}`);
+    expect(await paths({ search: "s1" })).toEqual(["hotelbeds /v1/search", "expedia /properties/availability?a=1"]);
+    expect(await paths({ search: "s1", supplier: "expedia" })).toEqual(["expedia /properties/availability?a=1"]);
+    expect(await paths({ supplier: "hotelbeds" })).toEqual(["hotelbeds /v1/search"]);
+    expect(await paths({ search: "x".repeat(65) })).toEqual([]);
+  });
 });

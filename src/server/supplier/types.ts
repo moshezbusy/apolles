@@ -77,7 +77,9 @@ export type PriceCheckResult =
 // The rate to check again, with the rooms it is for (the same occupancies as the search).
 export type PriceCheckRef = { propertyId: string; roomId: string; rateId: string; token: string; occupancies: Occupancy[] };
 
-export type SupplierContext = { customerIp?: string; userAgent?: string; sessionId?: string };
+// logRef: the admin search (AdminSearch.id) a call is made for; written on its supplier log rows
+// (SupplierCallLog.searchRef). Never sent to the supplier. Agents' calls have none.
+export type SupplierContext = { customerIp?: string; userAgent?: string; sessionId?: string; logRef?: string };
 
 export interface SupplierAdapter {
   searchAvailability(query: AvailabilityQuery, context: SupplierContext): Promise<PropertyOffers[]>;

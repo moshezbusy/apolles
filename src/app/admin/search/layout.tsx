@@ -1,11 +1,11 @@
 import { AdminHeader } from "@/components/AdminHeader";
 import { countsForAdminHeader } from "@/server/admin/header";
 
-// Shell of the admin searches pages: the header only. Each page calls requireAdmin() itself.
+// Shell of the admin's own search pages: the header only. Each page calls requireAdmin() itself.
 export default async function Layout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <AdminHeader active="searches" counts={await countsForAdminHeader()} />
+      <AdminHeader active="search" counts={await countsForAdminHeader()} />
       {children}
     </>
   );

@@ -3,12 +3,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// The supplier's name is for admins only (owner decisions 2026-11-23 and 2026-12-01,
-// docs/plans/2026-12-01-admin-supplier-tag-and-search-screens.md). The pieces that can show it
-// take it as an input (ResultCard's supplierName, RoomsTable's supplierOf, listResults'
-// withSupplier), so one careless line in an agent page could leak it, and nobody reviews a PR
-// after it is opened. This test reads the source: whatever asks for the supplier's name, or
-// reads an agent's search for an admin, may be used only by the admin pages.
+// The supplier's name is for admins only (owner decisions 2026-11-23, 2026-12-01 and 2026-12-14,
+// docs/plans/2026-12-14-admin-own-search.md). One careless line in an agent page could leak it,
+// and nobody reviews a PR after it is opened. This test reads the source: whatever gives the
+// supplier's name, or runs or reads the admin's own search (every supplier's prices side by
+// side), may be used only by the admin pages.
 
 const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -23,21 +22,22 @@ function sourceFiles(dir: string): string[] {
 const rel = (file: string) => path.relative(srcDir, file).split(path.sep).join("/");
 
 // What only admin code may use, and the files that define it.
+const OWN_SEARCH = "server/admin/own-search.ts";
 const ADMIN_ONLY: { word: RegExp; definedIn: string[] }[] = [
   { word: /\bsupplierLabel\b/, definedIn: ["server/supplier/label.ts"] },
-  { word: /\bSupplierTag\b/, definedIn: ["components/SupplierTag.tsx", "app/(agent)/search/result-card.tsx", "app/(agent)/search/rooms-table.tsx"] },
-  { word: /\bsupplierName=/, definedIn: ["app/(agent)/search/rooms-table.tsx"] },
-  { word: /\bsupplierOf=/, definedIn: [] },
-  { word: /\bwithSupplier\b/, definedIn: ["server/search/search.ts"] },
-  { word: /\bgetHotelOffersForAdmin\b/, definedIn: ["server/search/search.ts"] },
-  { word: /\bsearchForAdmin\b/, definedIn: ["server/admin/searches.ts"] },
-  { word: /\blistLiveSearches\b/, definedIn: ["server/admin/searches.ts"] },
+  { word: /\bSupplierTag\b/, definedIn: ["components/SupplierTag.tsx"] },
+  { word: /\bsearchSuppliers\b/, definedIn: ["server/supplier/index.ts", OWN_SEARCH] },
+  { word: /\brunAdminSearch\b/, definedIn: [OWN_SEARCH] },
+  { word: /\bgetAdminSearch\b/, definedIn: [OWN_SEARCH] },
+  { word: /\blistAdminSearches\b/, definedIn: [OWN_SEARCH] },
+  { word: /\blistAdminSearchHotels\b/, definedIn: [OWN_SEARCH] },
+  { word: /\bgetAdminSearchHotel\b/, definedIn: [OWN_SEARCH] },
 ];
 
 describe("the supplier's name stays on admin screens", () => {
   const files = sourceFiles(srcDir).map((file) => ({ name: rel(file), source: readFileSync(file, "utf8") }));
 
-  it("only admin pages ask for the supplier's name or read an agent's search for an admin", () => {
+  it("only admin pages ask for the supplier's name or run or read the admin's own search", () => {
     const misuse: string[] = [];
     for (const { word, definedIn } of ADMIN_ONLY) {
       for (const { name, source } of files) {

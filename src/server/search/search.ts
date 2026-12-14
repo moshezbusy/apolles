@@ -7,7 +7,7 @@ import { hitRateLimit } from "@/server/rate-limit";
 import { SupplierError, SupplierRequestRejected } from "@/server/supplier/expedia/client";
 import { multiRoomAllowed, supplierAdapter } from "@/server/supplier";
 import { feesAtProperty } from "@/server/supplier/price";
-import { type Image, type Occupancy, type Offer, type PropertyContent, SUPPLIER_IDS, type SupplierAdapter, type SupplierContext, type SupplierId } from "@/server/supplier/types";
+import { type Image, type Occupancy, type Offer, type PropertyContent, SUPPLIER_IDS, type SupplierAdapter, type SupplierContext } from "@/server/supplier/types";
 import type { Money } from "@/lib/supplier-money";
 import { SEVERAL_ROOMS_UNAVAILABLE, SearchInputInvalid, SearchRateLimited, SearchUnavailable } from "./errors";
 import { hotelDestination } from "./destinations";
@@ -58,9 +58,7 @@ export type HotelCard = {
   heroImage: Image | null;
   // The rate behind the shown price, for "Book this room" / "Add to quote" on the card (plan 8d-3).
   // Without the price-check tokens: those stay on the server. Null if the stored offers do not read.
-  // `supplier`: only when the admin's read-only view asks for it (listResults, `withSupplier`);
-  // never there for an agent page.
-  best: { offer: CardOffer; otherRates: number; supplier?: SupplierId } | null;
+  best: { offer: CardOffer; otherRates: number } | null;
 };
 
 // Without the supplier too: which supplier a rate comes from is never shown to agents or clients.
@@ -105,14 +103,6 @@ export function roomsOfQuery(query: StoredQuery): Occupancy[] {
 // The stored search read back, with the totals over every room for the callers that count
 // guests (booking, quotes) as well as the rooms themselves.
 export type SnapshotQuery = { destinationId: string; checkin: string; checkout: string; countryCode: string; nationality: string; adults: number; childAges: number[] };
-
-// What a stored search asked for, for the admin's list of searches (src/server/admin/searches.ts).
-export function readStoredSearch(raw: unknown): { destinationId: string; propertyId: string | null; checkin: string; checkout: string; rooms: Occupancy[] } | null {
-  const parsed = storedQuery.safeParse(raw);
-  if (!parsed.success) return null;
-  const { destinationId, checkin, checkout, propertyId } = parsed.data;
-  return { destinationId, propertyId: propertyId ?? null, checkin, checkout, rooms: roomsOfQuery(parsed.data) };
-}
 
 function readQuery(raw: unknown): { query: SnapshotQuery; rooms: Occupancy[] } | null {
   const parsed = storedQuery.safeParse(raw);
@@ -182,7 +172,7 @@ const storedOffers = z.array(offerSchema).min(1);
 
 // Plan 10: an offer is priced for every room of its search, one price per room, and the rooms'
 // prices add up to the offer's price (same currency and nights, totals summing exactly).
-function pricedForRooms(offer: Offer, rooms: Occupancy[]): boolean {
+export function pricedForRooms(offer: Offer, rooms: Occupancy[]): boolean {
   if (offer.roomPrices.length !== rooms.length) return false;
   const { total, nights } = offer.price;
   let sum = 0;
@@ -530,9 +520,6 @@ export async function listResults(
   snapshotId: string,
   opts: ListOptions,
   now: Date = new Date(),
-  // Owner decision 2026-12-01: the admin's read-only view of an agent's search shows which
-  // supplier each rate is from. Only that view (requireAdmin) passes `withSupplier`.
-  view: { withSupplier?: boolean } = {},
 ): Promise<{
   hotels: HotelCard[];
   total: number;
@@ -613,7 +600,6 @@ export async function listResults(
       offer: { ...(shown as Omit<Offer, "supplier">), bedGroups: offer.bedGroups.map((b) => ({ id: b.id, description: b.description })) },
       // Every other rate of the hotel, as its page lists them (that page has its own filters).
       otherRates: offers.length - 1,
-      ...(view.withSupplier === true ? { supplier: offer.supplier ?? "expedia" } : {}),
     };
   };
   const heroById = new Map(
@@ -698,22 +684,6 @@ export async function getHotelOffers(
 ): Promise<HotelOffers | null> {
   await limitPerUser("hotel", who, HOTEL_RATE_LIMIT, HOTEL_AGENCY_CEILING, HOTEL_LIMIT_MESSAGE);
   return readHotelOffers(who.agencyId, snapshotId, propertyId, now, deps);
-}
-
-// The same read for the admin's read-only view of an agent's search (owner decision 2026-12-01;
-// the caller checks requireAdmin and takes the agencyId from the stored search, never from the
-// request). The admin has their own limit and never uses up the agency's.
-export async function getHotelOffersForAdmin(
-  adminUserId: string,
-  agencyId: string,
-  snapshotId: string,
-  propertyId: string,
-  now: Date = new Date(),
-  deps: { content?: typeof getContent } = {},
-): Promise<HotelOffers | null> {
-  const own = await hitRateLimit(`hotel:user:${adminUserId}`, HOTEL_RATE_LIMIT.limit, HOTEL_RATE_LIMIT.windowMs);
-  if (!own.allowed) throw new SearchRateLimited(HOTEL_LIMIT_MESSAGE);
-  return readHotelOffers(agencyId, snapshotId, propertyId, now, deps);
 }
 
 async function readHotelOffers(agencyId: string, snapshotId: string, propertyId: string, now: Date, deps: { content?: typeof getContent }): Promise<HotelOffers | null> {

@@ -160,6 +160,7 @@ model User {
   reviewedApplications AgencyApplication[]
   recentSearches       RecentSearch[]
   trustedDevices       TrustedDevice[]
+  adminSearches        AdminSearch[]
   recoveryCodes        TotpRecoveryCode[]
   changeRequests       ChangeRequest[]        @relation("ChangeRequestAuthor")
   doneChangeRequests   ChangeRequest[]        @relation("ChangeRequestDoneBy")
@@ -277,10 +278,44 @@ model SupplierCallLog {
   // Names (never values) of response fields the adapter did not know and dropped
   // (owner decision 2026-11-10, docs/decisions/2026-11-10-supplier-unknown-fields.md).
   unknownFields        String[] @default([])
+  // The admin search (AdminSearch.id) that made this call, so its calls can be listed; null for
+  // every other call (agents' searches, bookings, content).
+  searchRef            String?
   createdAt            DateTime @default(now())
 
   @@index([createdAt])
   @@index([affiliateReferenceId])
+  @@index([searchRef])
+}
+
+// An admin's own search (owner decision 2026-12-14, docs/plans/2026-12-14-admin-own-search.md):
+// every supplier asked on its own, their prices kept side by side. Nothing here can be booked
+// (no price-check tokens are kept). Kept 90 days (the daily cleanup).
+model AdminSearch {
+  id          String             @id @default(cuid())
+  adminUserId String
+  adminUser   User               @relation(fields: [adminUserId], references: [id], onDelete: Restrict)
+  createdAt   DateTime           @default(now())
+  query       Json // what was asked: destination or hotel, dates, guests, point of sale, nationality
+  suppliers   Json // per supplier: response time, outcome, hotels, rooms
+  hotelCount  Int
+  hotels      AdminSearchHotel[]
+
+  @@index([createdAt])
+}
+
+model AdminSearchHotel {
+  id         String      @id @default(cuid())
+  searchId   String
+  search     AdminSearch @relation(fields: [searchId], references: [id], onDelete: Cascade)
+  propertyId String
+  position   Int // the order agents' searches ask for hotels in
+  name       String
+  city       String
+  rates      Json // every supplier's rates: supplier, room, board, free cancellation, total, won
+
+  @@unique([searchId, propertyId])
+  @@index([searchId, position])
 }
 
 enum JobStatus {

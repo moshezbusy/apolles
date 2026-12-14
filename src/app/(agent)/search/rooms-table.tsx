@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { SupplierTag } from "@/components/SupplierTag";
 import { pillAmber, pillGreen, pillRed, tbody } from "@/components/ui";
 import type { Offer } from "@/server/supplier/types";
 import { CancellationPolicy, PriceDetails } from "../_components/hotel-info";
@@ -94,14 +93,12 @@ function RateRow({
   stay,
   now,
   bed,
-  supplierName,
   actions,
 }: {
   offer: Offer;
   stay: string;
   now: Date;
   bed: string | null;
-  supplierName: string | null;
   actions: ReactNode;
 }) {
   const board = boardLabel(offer.amenities);
@@ -124,11 +121,6 @@ function RateRow({
       <td data-label="Price" className={`${rateCell} max-md:col-start-2 max-md:row-start-1 max-md:text-right`}>
         <PriceDetails price={offer.price} stay={stay} compact />
       </td>
-      {supplierName ? (
-        <td data-label="Supplier" className={`${rateCell} max-md:col-span-2`}>
-          <SupplierTag name={supplierName} />
-        </td>
-      ) : null}
       {actions ? (
         <td data-label="" className={`${rateCell} max-md:col-span-2 max-md:border-t max-md:border-[#eceff5] max-md:pt-3`}>
           {/* `relative`: the "Add to quote" menu hangs from this box's right edge. */}
@@ -143,23 +135,20 @@ const headCell = "px-4 py-3 font-semibold";
 
 // `renderActions`: the buttons of a rate (the agent's "Book" and "Add to quote"); without
 // it there is no actions column. It gets the rate's place in the table (0, 1, 2, ...), for an id
-// that no other row has (supplier ids joined together could run into each other). `supplierOf`: given only by the admin's read-only view
-// (requireAdmin), it adds the "Supplier" column; an agent page never passes it.
+// that no other row has (supplier ids joined together could run into each other).
 // The card has no overflow clipping, so the "Add to quote" menu of a row is never cut off.
 export function RoomsTable({
   groups,
   stay,
   now,
-  supplierOf,
   renderActions,
 }: {
   groups: RoomGroup[];
   stay: string;
   now: Date;
-  supplierOf?: (offer: Offer) => string;
   renderActions?: (offer: Offer, row: number) => ReactNode;
 }) {
-  const columns = 3 + (supplierOf ? 1 : 0) + (renderActions ? 1 : 0);
+  const columns = 3 + (renderActions ? 1 : 0);
   // Each rate's place in the whole table, counted across the room types.
   const firstRow = groups.map((_, i) => groups.slice(0, i).reduce((n, g) => n + g.offers.length, 0));
   return (
@@ -169,8 +158,7 @@ export function RoomsTable({
           <tr>
             <th className={`${headCell} w-[19%] rounded-tl-[17px]`}>Board</th>
             <th className={`${headCell} w-[25%]`}>Cancellation</th>
-            <th className={`${headCell} ${renderActions ? "w-[20%]" : ""} ${supplierOf || renderActions ? "" : "rounded-tr-[17px]"}`}>Price · {stay}</th>
-            {supplierOf ? <th className={`${headCell} ${renderActions ? "" : "rounded-tr-[17px]"}`}>Supplier</th> : null}
+            <th className={`${headCell} ${renderActions ? "w-[20%]" : ""} ${renderActions ? "" : "rounded-tr-[17px]"}`}>Price · {stay}</th>
             {renderActions ? (
               <th className={`${headCell} rounded-tr-[17px]`}>
                 <span className="sr-only">Book</span>
@@ -196,7 +184,6 @@ export function RoomsTable({
                 stay={stay}
                 now={now}
                 bed={group.beds.length > 1 && offer.bedGroups.length === 1 ? (offer.bedGroups[0]?.description ?? null) : null}
-                supplierName={supplierOf ? supplierOf(offer) : null}
                 actions={renderActions ? renderActions(offer, (firstRow[g] ?? 0) + i) : null}
               />
             ))}
