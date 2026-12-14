@@ -43,6 +43,7 @@
   --color-danger-dark: #74342a;
   --color-danger-line: #edd9d4;
   --color-danger-soft: #fbf4f2;
+  --color-danger-ring: #c9786b; /* the border of a field marked wrong */
   /* Warnings that need someone: counters, "Needs attention", a cancelled or failed status. */
   --color-alert: #9b3b2e;
   --color-alert-soft: #fbecea;

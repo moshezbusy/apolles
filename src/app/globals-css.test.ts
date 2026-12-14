@@ -25,7 +25,7 @@ describe("globals.css", () => {
   it("names every colour the shared pieces use", () => {
     const tokens: Record<string, string> = {
       "line-strong": "#dde1ea", "line-hover": "#c9ced9", "line-soft": "#eceff5", placeholder: "#9ca1ad", subtle: "#5a5f6c", "ink-2": "#4a4f5c", "muted-2": "#666b78",
-      danger: "#8a3f32", "danger-dark": "#74342a", "danger-line": "#edd9d4", "danger-soft": "#fbf4f2", alert: "#9b3b2e", "alert-soft": "#fbecea",
+      danger: "#8a3f32", "danger-dark": "#74342a", "danger-line": "#edd9d4", "danger-soft": "#fbf4f2", "danger-ring": "#c9786b", alert: "#9b3b2e", "alert-soft": "#fbecea",
       warn: "#6f5a20", "warn-line": "#eadfbe", "warn-soft": "#fff9e9", amber: "#8a5a00", "amber-soft": "#fff4d6", caution: "#8a6d1f", "caution-soft": "#fff2c7", "ok-line": "#cfe6d6",
     };
     for (const [name, value] of Object.entries(tokens)) expect(css, name).toContain(`--color-${name}: ${value};`);

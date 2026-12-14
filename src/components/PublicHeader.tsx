@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 // The "apolles." wordmark with its neon dot (owner decision 2026-12-11), on the dark bar.
 export function Wordmark({ className = "text-[22px]" }: { className?: string }) {
   return (
-    <span className={`${className} font-bold tracking-[-0.5px] text-white`}>
+    <span className={`${className} font-bold tracking-[-0.5px] text-paper`}>
       apolles<span aria-hidden="true" className="text-accent">.</span>
     </span>
   );
@@ -26,7 +26,7 @@ export function PublicHeader({ children }: { children?: ReactNode }) {
 }
 
 // A plain link on the dark bar.
-export const publicHeaderLink = "text-[13px] font-semibold text-night-muted hover:text-white";
+export const publicHeaderLink = "text-[13px] font-semibold text-night-muted hover:text-paper";
 
 // The one name of the join button everywhere (UX review 2026-12-12, item 6).
 export const JOIN_LABEL = "Join Apolles";

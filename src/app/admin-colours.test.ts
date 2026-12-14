@@ -20,14 +20,19 @@ function filesUnder(dir: string): string[] {
 
 const FILES = [
   ...filesUnder(path.join(src, "app/admin")),
-  ...["AdminHeader.tsx", "Wordmark.tsx", "ui.ts", "PhoneMenu.tsx", "StatePanel.tsx", "SupplierTag.tsx", "SignOutButton.tsx", "DemoBanner.tsx", "AuthShell.tsx"].map((name) => path.join(src, "components", name)),
+  ...["AdminHeader.tsx", "PublicHeader.tsx", "date-picker/DateField.tsx", "ui.ts", "PhoneMenu.tsx", "StatePanel.tsx", "SupplierTag.tsx", "SignOutButton.tsx", "DemoBanner.tsx", "AuthShell.tsx"].map((name) => path.join(src, "components", name)),
 ];
 
-const PALETTE = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
+const PALETTE = "slate|gray|zinc|neutral|stone|mauve|olive|mist|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
+// A colour utility: bg, text, border (and border-t, border-x, ...), ring and ring-offset, ...
+const UTILITY = "(?:bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|fill|stroke|from|to|via|divide|outline|decoration|shadow|accent|caret|placeholder)";
 const FIXED = [
   { name: "hex colour", re: /#[0-9a-fA-F]{3,8}\b/g },
-  { name: "rgb colour", re: /\brgba?\(/g },
-  { name: "palette colour", re: new RegExp(`\\b(?:bg|text|border|ring|fill|stroke|from|to|via|divide|outline|decoration|shadow|accent|caret)-(?:white|black|(?:${PALETTE})-\\d{2,3})\\b`, "g") },
+  { name: "colour function", re: /\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb|color)\(/g },
+  { name: "palette colour", re: new RegExp(`\\b${UTILITY}-(?:white|black|(?:${PALETTE})-\\d{2,3})\\b`, "g") },
+  { name: "colour word in brackets", re: /\[(?:color:)?(?:white|black|red|blue|green|transparent|currentcolor)\]/gi },
+  { name: "inline style colour", re: /\b(?:color|background(?:Color)?|borderColor)\s*:\s*["'`]/g },
+  { name: "svg colour value", re: /\b(?:fill|stroke)="(?!none|currentColor|url\()[^"]+"/g },
 ];
 
 describe("admin screens: no fixed colours", () => {

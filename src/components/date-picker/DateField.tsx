@@ -116,7 +116,7 @@ export function DateText({ id, value }: { id: string; value: string }) {
       {formatDmy(value)}
     </span>
   ) : (
-    <span id={id} className="text-[#9ca1ad]">
+    <span id={id} className="text-(--color-placeholder)">
       <span aria-hidden="true">DD/MM/YYYY</span>
       <span className="sr-only">not chosen</span>
     </span>

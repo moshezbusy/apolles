@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PhoneMenu, PhoneMenuSection, phoneMenuItem } from "@/components/PhoneMenu";
 import { SignOutButton } from "@/components/SignOutButton";
-import { Wordmark } from "@/components/Wordmark";
+import { Wordmark } from "@/components/PublicHeader";
 
 // Admin header (same frame as the agent header, mockup 07; owner request 2026-12-14: the black
 // and neon green look of 2026-12-11, as on the agent header): the "apolles." wordmark with an
@@ -42,7 +42,9 @@ export function AdminHeader({ active = "agencies", counts }: { active?: Tab["key
     <header className="sticky top-0 z-30 h-16 bg-night">
       <div className="mx-auto flex h-full w-[min(1260px,calc(100%-40px))] items-center gap-4 sm:gap-7">
         <span className="flex items-center gap-2.5 whitespace-nowrap">
-          <Wordmark href="/admin" label="Apolles admin" />
+          <Link href="/admin" aria-label="Apolles admin">
+            <Wordmark />
+          </Link>
           <span aria-hidden="true" className="rounded-full border border-night-line px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.12em] text-night-muted">Admin</span>
         </span>
 

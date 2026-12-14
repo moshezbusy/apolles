@@ -65,3 +65,20 @@ admin screens still carry fixed colour values (`#9b3b2e`, `bg-white`, ...).
 ## Not verified by this plan
 
 - Expedia's site review of admin screens (unchanged from before: no Expedia logo anywhere).
+
+## After review (2026-12-14)
+
+- **Fixed:** the guest form's wrong field had lost its red border (it swapped a class string that
+  no longer existed). The red field is now `inputInvalid` in `ui.ts`, next to `input`, with a test.
+- **Fixed:** the open date field had lost its dark border (named classes sort after arbitrary
+  ones in Tailwind 4). In `ui.ts` every colour that used to be a value is now used through its
+  CSS variable as an arbitrary value (`border-(--color-line-strong)`), so the order of the CSS,
+  and which class wins, is exactly as before. Checked in the built CSS.
+- **Fixed:** one wordmark only: the one in `PublicHeader.tsx`, used by the agent, admin and
+  public headers.
+- **Fixed:** the colour test now also catches more palette names, `border-t-...`,
+  `ring-offset-...`, `placeholder-...`, colour words in brackets, `hsl()`/`oklch()`, inline style
+  colours and SVG fill values, and reads `PublicHeader` and `DateField` too.
+- **Left for the admin search change (next PR):** the agent search pieces the old admin search
+  pages render (`result-card.tsx`, `rooms-table.tsx`, `parts.tsx`) still have fixed colours; that
+  change replaces those admin pages.

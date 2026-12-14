@@ -33,7 +33,7 @@ describe("AdminHeader", () => {
   // 2026-12-11): near-black bar, the "apolles." wordmark with its neon dot and an "Admin" label.
   it("is the near-black bar with the apolles wordmark, its neon dot and an Admin label", () => {
     expect(html).toMatch(/<header[^>]*class="[^"]*\bbg-night\b/);
-    const wordmark = /<a [^>]*href="\/admin"[^>]*>apolles<span [^>]*>\.<\/span><\/a>/.exec(html)?.[0] ?? "";
+    const wordmark = /<a [^>]*href="\/admin"[^>]*><span [^>]*>apolles<span [^>]*>\.<\/span><\/span><\/a>/.exec(html)?.[0] ?? "";
     expect(wordmark).toContain('aria-label="Apolles admin"');
     expect(wordmark).toMatch(/<span aria-hidden="true" class="text-accent">\.<\/span>/);
     expect(html).toMatch(/<span[^>]*>Admin<\/span>/);
