@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { PhoneMenu, PhoneMenuSection, phoneMenuItem } from "@/components/PhoneMenu";
 import { SignOutButton } from "@/components/SignOutButton";
+import { Wordmark } from "@/components/Wordmark";
 
-// Admin header (same frame as the agent header, mockup 07): wordmark, the section tabs and
-// Sign out. Presentational only: the layout passes the counters (adminHeaderCounts, read only for
+// Admin header (same frame as the agent header, mockup 07; owner request 2026-12-14: the black
+// and neon green look of 2026-12-11, as on the agent header): the "apolles." wordmark with an
+// "Admin" label, the section tabs (the open one white with a neon line) and Sign out. Presentational only: the layout passes the counters (adminHeaderCounts, read only for
 // a signed-in admin); the pages under it still check requireAdmin() themselves. Below md the tabs
 // do not fit: a "Menu" button opens them with Sign out (plan 9).
 // Counters: applications waiting for a review, bookings that need attention, open change requests.
@@ -28,7 +30,7 @@ function Count({ tab, counts }: { tab: Tab; counts: AdminHeaderCounts | null | u
   const n = counts[tab.count];
   if (n === 0) return null;
   return (
-    <span className="ml-1.5 rounded-full bg-[#fbecea] px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-[#9b3b2e]">
+    <span className="ml-1.5 rounded-full bg-alert-soft px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-alert">
       {n}
       <span className="sr-only"> {tab.countLabel}</span>
     </span>
@@ -37,9 +39,12 @@ function Count({ tab, counts }: { tab: Tab; counts: AdminHeaderCounts | null | u
 
 export function AdminHeader({ active = "agencies", counts }: { active?: Tab["key"]; counts?: AdminHeaderCounts | null }) {
   return (
-    <header className="sticky top-0 z-30 h-[68px] border-b border-line bg-white">
+    <header className="sticky top-0 z-30 h-16 bg-night">
       <div className="mx-auto flex h-full w-[min(1260px,calc(100%-40px))] items-center gap-4 sm:gap-7">
-        <span className="whitespace-nowrap font-semibold text-[22px] text-ink sm:text-[27px]">Apolles Admin</span>
+        <span className="flex items-center gap-2.5 whitespace-nowrap">
+          <Wordmark href="/admin" label="Apolles admin" />
+          <span aria-hidden="true" className="rounded-full border border-night-line px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.12em] text-night-muted">Admin</span>
+        </span>
 
         <nav aria-label="Main" className="hidden h-full items-center gap-5 text-[13px] md:flex">
           {TABS.map((tab) => (
@@ -49,8 +54,8 @@ export function AdminHeader({ active = "agencies", counts }: { active?: Tab["key
               aria-current={tab.key === active ? "page" : undefined}
               className={
                 tab.key === active
-                  ? "relative flex h-full items-center whitespace-nowrap font-bold text-brand after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-brand"
-                  : "flex h-full items-center whitespace-nowrap font-semibold text-[#4a4f5c] hover:text-brand"
+                  ? "relative flex h-full items-center whitespace-nowrap font-bold text-paper after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-accent"
+                  : "flex h-full items-center whitespace-nowrap font-medium text-night-muted outline-none hover:text-paper focus-visible:text-paper focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-8"
               }
             >
               {tab.label}
@@ -60,10 +65,10 @@ export function AdminHeader({ active = "agencies", counts }: { active?: Tab["key
         </nav>
 
         <div className="ml-auto hidden md:block">
-          <SignOutButton className="whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-semibold text-[#4a4f5c] hover:bg-brand-soft hover:text-brand" />
+          <SignOutButton className="whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-semibold text-night-muted hover:bg-night-2 hover:text-paper" />
         </div>
 
-        <PhoneMenu className="ml-auto md:hidden">
+        <PhoneMenu className="ml-auto md:hidden" dark>
           <PhoneMenuSection>
             {TABS.map((tab) => (
               <Link key={tab.key} href={tab.href} aria-current={tab.key === active ? "page" : undefined} className={phoneMenuItem}>

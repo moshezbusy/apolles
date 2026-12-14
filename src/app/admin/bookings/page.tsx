@@ -60,7 +60,7 @@ function BookingsTable({ rows, caption }: { rows: Row[]; caption: string }) {
               <td data-label="Total" className={`${td} tabular-nums`}>{formatUsd(r.totalMinor)}</td>
               <td data-label="Status" className={td}>
                 {STATUS_LABEL[r.status]}
-                {r.needsAttention ? <span className="ml-2 rounded-full bg-[#fbecea] px-2 py-0.5 text-[11px] font-bold text-[#9b3b2e]">Needs attention</span> : null}
+                {r.needsAttention ? <span className="ml-2 rounded-full bg-alert-soft px-2 py-0.5 text-[11px] font-bold text-alert">Needs attention</span> : null}
               </td>
               <td data-label="Supplier" className={td}>
                 <SupplierTag name={supplierLabel(r.supplier)} />

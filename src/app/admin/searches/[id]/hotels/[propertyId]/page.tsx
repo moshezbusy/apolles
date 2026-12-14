@@ -73,7 +73,7 @@ export default async function AdminSearchHotelPage({ params }: { params: Params;
             {name} <Stars rating={content?.starRating ?? hotel.starRating} />
           </h1>
           <p className="text-[13px] text-muted">{address}</p>
-          <p className="mt-1 text-[13px] text-[#3a3e48]">
+          <p className="mt-1 text-[13px] text-brand-2">
             {shortDate(summary.checkin)} to {shortDate(summary.checkout)} · {stay}
           </p>
           <p className="text-[13px] text-muted">

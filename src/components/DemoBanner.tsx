@@ -7,7 +7,7 @@ export async function DemoBanner() {
   await connection();
   if (!isDemoSupplier()) return null;
   return (
-    <div role="note" className="bg-[#fff2c7] px-4 py-2 text-center text-[13px] font-semibold text-[#6f5a20]">
+    <div role="note" className="bg-caution-soft px-4 py-2 text-center text-[13px] font-semibold text-warn">
       Demo mode: hotels, prices and bookings are sample data, not real. Nothing is booked with a hotel.
     </div>
   );

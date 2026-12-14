@@ -4,6 +4,7 @@ import { PhoneMenu, PhoneMenuSection, phoneMenuItem } from "@/components/PhoneMe
 import { SignOutButton } from "@/components/SignOutButton";
 import { formatUsd } from "@/lib/money";
 import { ChevronIcon } from "@/components/ChevronIcon";
+import { Wordmark } from "@/components/Wordmark";
 
 // Agent header (mockup 07; owner decision 2026-12-08, calmer design; owner decision 2026-12-11,
 // black and neon green: a near-black bar, the open section white with a neon line under it,
@@ -45,9 +46,7 @@ export function Header({ agencyName, balanceCents, newSelections = 0 }: { agency
   return (
     <header className="sticky top-0 z-30 h-16 bg-night">
       <div className="mx-auto flex h-full w-[min(1260px,calc(100%-40px))] items-center gap-4 sm:gap-7">
-        <Link href="/search" aria-label="Apolles" className="text-[22px] font-bold tracking-[-0.5px] text-white">
-          apolles<span aria-hidden="true" className="text-accent">.</span>
-        </Link>
+        <Wordmark href="/search" label="Apolles" />
 
         <nav aria-label="Main" className="hidden h-full items-center gap-7 text-[15px] lg:flex">
           {SECTIONS.map((item) => (
