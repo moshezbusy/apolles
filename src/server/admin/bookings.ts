@@ -1,6 +1,6 @@
 import type { BookingStatus, Prisma } from "@/generated/prisma/client";
 import { db } from "@/server/db";
-import { deleteInBatches } from "@/server/jobs/cleanup";
+import { deleteInBatches } from "@/server/jobs/batches";
 
 // Admin views (spec section 3 row 14): every agency's bookings, one booking with its event
 // trail and the supplier's own reference (ER1: admin only), and the supplier call log. The
@@ -179,14 +179,21 @@ export async function getSupplierCall(id: string) {
 
 // Supplier log rows older than 90 days are deleted (spec section 6: kept 90 days), every supplier
 // alike. Run daily by the worker (job "supplier-log.cleanup"). Like every other cleanup it deletes
-// in batches (1,000 rows, at most 50 batches a run; the rest goes the next day), so a backlog is
-// never one long, heavy delete of large JSON bodies. A row exactly 90 days old stays.
+// in batches (1,000 rows), so a backlog is never one long, heavy delete of large JSON bodies. The
+// log can hold many rows a day (every search call), so a run may take up to 500 batches (500,000
+// rows); if old rows are still left after that, it says so in the worker's log, and the next run
+// goes on. A row exactly 90 days old stays.
 export const SUPPLIER_LOG_DAYS = 90;
-export async function cleanupSupplierLog(now: Date = new Date(), opts: { batchSize?: number } = {}): Promise<number> {
+export async function cleanupSupplierLog(now: Date = new Date(), opts: { batchSize?: number; maxBatches?: number } = {}): Promise<number> {
   const old = { createdAt: { lt: new Date(now.getTime() - SUPPLIER_LOG_DAYS * 86_400_000) } };
-  return deleteInBatches(
+  const deleted = await deleteInBatches(
     opts.batchSize ?? 1_000,
     async (take) => (await db.supplierCallLog.findMany({ where: old, orderBy: { createdAt: "asc" }, select: { id: true }, take })).map((r) => r.id),
     (ids) => db.supplierCallLog.deleteMany({ where: { id: { in: ids }, ...old } }),
+    opts.maxBatches ?? 500,
   );
+  const left = (await db.supplierCallLog.findFirst({ where: old, select: { id: true } })) !== null;
+  console.info(`supplier log cleanup: ${deleted} rows older than ${SUPPLIER_LOG_DAYS} days deleted`);
+  if (left) console.warn("supplier log cleanup: rows older than 90 days are still left after this run's limit; the next run goes on");
+  return deleted;
 }

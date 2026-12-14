@@ -43,3 +43,11 @@ No database change, no new job, no change to how long anything is kept.
 ## Not verified by this plan
 
 - How long the first run takes on staging's real log size (there is no copy of it here).
+
+## After review (2026-12-14)
+
+- The supplier log can grow by many rows a day (every search call is logged), so its run may take
+  up to 500 batches (500,000 rows) instead of 50, and says in the worker's log how many rows went
+  and when old rows are still left; the next run goes on.
+- `deleteInBatches` moved to its own small file (`src/server/jobs/batches.ts`), so the admin
+  service does not import the whole jobs module.
