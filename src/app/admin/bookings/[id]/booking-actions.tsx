@@ -26,7 +26,7 @@ function Message({ state }: { state: BookingActionState }) {
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className={`${card} bg-white p-5`}>
+    <section className={`${card} p-5`}>
       <h2 className="mb-3 text-base font-bold text-ink">{title}</h2>
       <div className="flex flex-col gap-3">{children}</div>
     </section>

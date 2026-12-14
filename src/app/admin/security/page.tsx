@@ -15,7 +15,7 @@ export default async function SecurityPage() {
   return (
     <main className="mx-auto w-[min(760px,calc(100%-40px))] flex-1 py-8">
       <h1 className={pageTitle}>Security</h1>
-      <section aria-labelledby="recovery-title" className={`${card} mt-5 bg-white p-6`}>
+      <section aria-labelledby="recovery-title" className={`${card} mt-5 p-6`}>
         <h2 id="recovery-title" className={sectionTitle}>
           Recovery codes
         </h2>

@@ -66,3 +66,14 @@ describe("phone layout of the shared styles (plan 9)", () => {
     expect(missing).toEqual([]);
   });
 });
+
+// Review 2026-12-14: the guest form's wrong field once lost its red border when `input` changed
+// and a string replace in the form found nothing. inputInvalid is built next to `input` now.
+describe("inputInvalid", () => {
+  it("is `input` with a red border and ring in place of the grey border", async () => {
+    const { input, inputInvalid } = await import("./ui");
+    expect(inputInvalid).not.toBe(input);
+    expect(inputInvalid).toContain("border-(--color-danger-ring) ring-2 ring-(--color-danger-ring)/15");
+    expect(inputInvalid).not.toContain("border-(--color-line-strong)");
+  });
+});

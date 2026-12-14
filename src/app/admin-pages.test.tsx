@@ -25,9 +25,35 @@ function adminPages(dir = adminDir): string[] {
 describe("AdminHeader", () => {
   const html = renderToStaticMarkup(<AdminHeader />);
 
-  it("shows the Apolles Admin wordmark and an Agencies link", () => {
-    expect(html).toContain("Apolles Admin");
+  it("shows an Agencies link", () => {
     expect(html).toMatch(/<a[^>]*href="\/admin\/agencies"[^>]*>Agencies<\/a>/);
+  });
+
+  // Owner request 2026-12-14: the admin follows the black and neon green look (decision
+  // 2026-12-11): near-black bar, the "apolles." wordmark with its neon dot and an "Admin" label.
+  it("is the near-black bar with the apolles wordmark, its neon dot and an Admin label", () => {
+    expect(html).toMatch(/<header[^>]*class="[^"]*\bbg-night\b/);
+    const wordmark = /<a [^>]*href="\/admin"[^>]*><span [^>]*>apolles<span [^>]*>\.<\/span><\/span><\/a>/.exec(html)?.[0] ?? "";
+    expect(wordmark).toContain('aria-label="Apolles admin"');
+    expect(wordmark).toMatch(/<span aria-hidden="true" class="text-accent">\.<\/span>/);
+    expect(html).toMatch(/<span[^>]*>Admin<\/span>/);
+    expect(html).not.toContain("Apolles Admin");
+  });
+
+  it("marks the open tab white with a neon line; the others are light grey", () => {
+    const html = renderToStaticMarkup(<AdminHeader active="bookings" />);
+    const nav = /<nav aria-label="Main"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "";
+    const open = /<a[^>]*aria-current="page"[^>]*>/.exec(nav)?.[0] ?? "";
+    expect(open).toContain('href="/admin/bookings"');
+    expect(open).toMatch(/text-paper/);
+    expect(open).toMatch(/after:bg-accent/);
+    const other = /<a[^>]*href="\/admin\/agencies"[^>]*>/.exec(nav)?.[0] ?? "";
+    expect(other).toMatch(/text-night-muted/);
+  });
+
+  it("uses the dark Menu button for phones", () => {
+    const summary = /<summary[^>]*aria-label="Menu"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(summary).toContain("border-night-line");
   });
 
   it("has a Sign out POST form to /logout", () => {
@@ -58,7 +84,8 @@ describe("admin pages", () => {
     const { default: AgenciesLayout } = await import("./admin/agencies/layout");
     const html = renderToStaticMarkup(await AgenciesLayout({ children: <p>page body</p> }));
     expect(html).toMatch(SIGN_OUT_FORM);
-    expect(html.indexOf("Apolles Admin")).toBeLessThan(html.indexOf("<p>page body</p>"));
+    expect(html.indexOf('aria-label="Apolles admin"')).toBeGreaterThan(-1);
+    expect(html.indexOf('aria-label="Apolles admin"')).toBeLessThan(html.indexOf("<p>page body</p>"));
   });
 
   // The header (and so Sign out) comes from the agencies layout. Only these pages live outside

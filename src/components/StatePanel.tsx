@@ -5,8 +5,8 @@ import { card } from "@/components/ui";
 export function StatePanel({ icon, tone, title, children, actions, footnote }: { icon: string; tone: "neutral" | "warn"; title: string; children: React.ReactNode; actions: React.ReactNode; footnote?: React.ReactNode }) {
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-16">
-      <div className={`w-full max-w-[500px] p-8 text-center ${card} bg-white`}>
-        <div aria-hidden="true" className={`mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full font-semibold text-[22px] ${tone === "warn" ? "bg-[#fff2c7] text-[#8a6d1f]" : "bg-[#eceff5] text-[#4a4f5c]"}`}>
+      <div className={`w-full max-w-[500px] p-8 text-center ${card}`}>
+        <div aria-hidden="true" className={`mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full font-semibold text-[22px] ${tone === "warn" ? "bg-caution-soft text-caution" : "bg-line-soft text-ink-2"}`}>
           {icon}
         </div>
         <h1 className="mb-2 text-[26px] font-bold leading-tight text-ink">{title}</h1>
