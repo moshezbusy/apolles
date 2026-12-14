@@ -30,7 +30,11 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const report = await reconciliationReport(month, supplier);
   const name = SUPPLIER_NAMES[supplier];
   const suppliers = SUPPLIERS.map((value) => ({ value, name: SUPPLIER_NAMES[value] }));
-  const exportHref = `/admin/reconciliation/export?${new URLSearchParams({ month, supplier })}`;
+  const exportQuery = new URLSearchParams([
+    ["month", month],
+    ["supplier", supplier],
+  ]).toString();
+  const exportHref = `/admin/reconciliation/export?${exportQuery}`;
   const t = report.totals;
   return (
     <main className="mx-auto w-[min(1260px,calc(100%-40px))] flex-1 py-8">
