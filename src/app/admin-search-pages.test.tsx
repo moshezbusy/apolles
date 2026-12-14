@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runAdminSearch } from "@/server/admin/own-search";
 import { requireAdmin } from "@/server/auth/guards";
 import { db } from "@/server/db";
+import { SupplierTimeout } from "@/server/supplier/expedia/client";
 import type { Offer, PropertyOffers, SupplierAdapter } from "@/server/supplier/types";
 import { resetTestDb } from "@/test/db";
 
@@ -125,6 +126,30 @@ describe("admin search pages", () => {
     expect(html).toContain("Hotelbeds wins");
     expect(html).toContain("Only Hotelbeds");
     expect(html).not.toContain("secret-token");
+  });
+
+  it("when the main supplier failed, both pages say agents would have got an error and show no winner", async () => {
+    const failing = { searchAvailability: vi.fn(async () => Promise.reject(new SupplierTimeout("Expedia timed out"))), priceCheck: vi.fn() } as unknown as SupplierAdapter;
+    const { id: failed } = await runAdminSearch({ userId: "admin", supplierContext: {} }, ASK, {
+      now: new Date(NOW.getTime() + 60_000),
+      suppliers: [
+        { id: "expedia", adapter: failing },
+        { id: "hotelbeds", adapter: adapter([{ propertyId: "1", offers: [offer("1", 18_000, { supplier: "hotelbeds" })] }]) },
+      ],
+    });
+    const { default: ResultPage } = await import("./admin/search/[id]/page");
+    const { default: HotelPage } = await import("./admin/search/[id]/hotels/[propertyId]/page");
+    const result = renderToStaticMarkup(await ResultPage({ params: Promise.resolve({ id: failed }), searchParams: Promise.resolve({}) }));
+    expect(result).toContain("an agent searching at that moment would have got an error");
+    expect(result).toContain("Timed out");
+    const hotel = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id: failed, propertyId: "1" }) }));
+    expect(hotel).toContain("an agent searching at that moment would have got an error");
+    expect(hotel).toContain("Not shown");
+    expect(hotel).not.toContain("Only Hotelbeds");
+    // The search before it, where both answered, has no such note and counts the calls.
+    const ok = renderToStaticMarkup(await ResultPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }));
+    expect(ok).not.toContain("would have got an error");
+    expect(ok).toContain("Calls (0)");
   });
 
   it("an unknown search or hotel is not found", async () => {

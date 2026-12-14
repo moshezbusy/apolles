@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { btnSecondary, cell, card, emptyState, link, pageTitle, sectionTitle, table, tableWrap, tbody, td, th, thead, tr } from "@/components/ui";
+import { alertError, btnSecondary, cell, card, emptyState, link, pageTitle, sectionTitle, table, tableWrap, tbody, td, th, thead, tr } from "@/components/ui";
 import { countryName } from "@/lib/countries";
 import { formatMinor } from "@/lib/supplier-money";
 import { OUTCOME_LABEL, getAdminSearch, listAdminSearchHotels } from "@/server/admin/own-search";
 import { requireAdmin } from "@/server/auth/guards";
 import { supplierLabel } from "@/server/supplier/label";
-import { outcomePill } from "../parts";
+import { MAIN_FAILED, mainFailed, outcomePill } from "../parts";
 
 export const metadata: Metadata = { title: "Search result · Admin · Apolles", robots: { index: false, follow: false } };
 
@@ -65,7 +65,7 @@ export default async function AdminSearchResultPage({ params, searchParams }: { 
                 <td data-label="Rooms (rates)" className={`${td} text-right tabular-nums`}>{stat.rooms}</td>
                 <td data-label="Supplier log" className={td}>
                   <Link href={`/admin/supplier-log?search=${encodeURIComponent(search.id)}&supplier=${stat.supplier}`} className={link}>
-                    Calls
+                    Calls ({stat.calls ?? 0})
                   </Link>
                 </td>
               </tr>
@@ -73,6 +73,8 @@ export default async function AdminSearchResultPage({ params, searchParams }: { 
           </tbody>
         </table>
       </div>
+
+      {mainFailed(search.suppliers) ? <p className={`${alertError} mt-4`}>{MAIN_FAILED}</p> : null}
 
       <h2 className={`${sectionTitle} mt-8`}>Hotels ({search.hotelCount})</h2>
       {list.hotels.length === 0 ? (
@@ -101,10 +103,10 @@ export default async function AdminSearchResultPage({ params, searchParams }: { 
                     <span className="block text-xs text-muted">{h.city}</span>
                   </td>
                   {suppliers.map((supplier) => {
-                    const minor = h.cheapest[supplier];
+                    const from = h.cheapest[supplier];
                     return (
                       <td key={supplier} data-label={`${supplierLabel(supplier)} from`} className={`${td} text-right tabular-nums`}>
-                        {minor === undefined ? <span className="text-muted">—</span> : formatMinor(minor, "USD")}
+                        {from ? formatMinor(from.minor, from.currency) : <span className="text-muted">—</span>}
                         {h.rates[supplier] ? <span className="block text-xs text-muted">{h.rates[supplier]} {h.rates[supplier] === 1 ? "rate" : "rates"}</span> : null}
                       </td>
                     );
@@ -112,7 +114,7 @@ export default async function AdminSearchResultPage({ params, searchParams }: { 
                   <td data-label="Agents see from" className={`${td} text-right tabular-nums`}>
                     {h.agentSees ? (
                       <>
-                        <strong>{formatMinor(h.agentSees.minor, "USD")}</strong>
+                        <strong>{formatMinor(h.agentSees.minor, h.agentSees.currency)}</strong>
                         <span className="block text-xs text-muted">{supplierLabel(h.agentSees.supplier)}</span>
                       </>
                     ) : (

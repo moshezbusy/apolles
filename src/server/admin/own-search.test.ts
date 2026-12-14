@@ -89,8 +89,8 @@ describe("the admin's own search", () => {
     const search = await getAdminSearch(id);
     expect(search).toMatchObject({ id, adminEmail: "admin@t.local", hotelCount: 3, query: { destinationId: "paris", place: "Paris, France", checkin: "2027-04-10", checkout: "2027-04-12", adults: 2, childAges: [], countryCode: "IL", nationality: "FR" } });
     expect(search?.suppliers.map(({ durationMs, ...rest }) => [rest, Number.isInteger(durationMs) && durationMs >= 0])).toEqual([
-      [{ supplier: "expedia", outcome: "ok", hotels: 2, rooms: 3 }, true],
-      [{ supplier: "hotelbeds", outcome: "ok", hotels: 3, rooms: 3 }, true],
+      [{ supplier: "expedia", outcome: "ok", hotels: 2, rooms: 3, calls: 0 }, true],
+      [{ supplier: "hotelbeds", outcome: "ok", hotels: 3, rooms: 3, calls: 0 }, true],
     ]);
   });
 
@@ -110,10 +110,52 @@ describe("the admin's own search", () => {
 
     // The hotels, in the agents' order, with each supplier's cheapest and what an agent would see.
     const list = await listAdminSearchHotels(id, 1);
-    expect(list.hotels.map((h) => [h.propertyId, h.cheapest.expedia ?? null, h.cheapest.hotelbeds ?? null, h.agentSees])).toEqual([
-      ["1", 15_000, 18_000, { supplier: "expedia", minor: 15_000 }],
-      ["2", 30_000, 30_000, { supplier: "expedia", minor: 30_000 }],
-      ["3", null, 10_000, { supplier: "hotelbeds", minor: 10_000 }],
+    expect(list.hotels.map((h) => [h.propertyId, h.cheapest.expedia?.minor ?? null, h.cheapest.hotelbeds?.minor ?? null, h.agentSees])).toEqual([
+      ["1", 15_000, 18_000, { supplier: "expedia", minor: 15_000, currency: "USD" }],
+      ["2", 30_000, 30_000, { supplier: "expedia", minor: 30_000, currency: "USD" }],
+      ["3", null, 10_000, { supplier: "hotelbeds", minor: 10_000, currency: "USD" }],
+    ]);
+  });
+
+  it("when the main supplier fails, agents would get an error: no rate is shown as what agents see", async () => {
+    const slow = supplier(() => {
+      throw new SupplierTimeout("Expedia GET /properties/availability timed out");
+    });
+    const { id } = await runAdminSearch(ADMIN, ASK, { suppliers: [{ id: "expedia", adapter: slow.adapter }, { id: "hotelbeds", adapter: supplier(hotelbedsOffers).adapter }], now: NOW });
+    const list = await listAdminSearchHotels(id, 1);
+    expect(list.hotels.map((h) => [h.propertyId, h.cheapest.hotelbeds?.minor ?? null, h.agentSees])).toEqual([
+      ["1", 18_000, null],
+      ["2", 30_000, null],
+      ["3", 10_000, null],
+    ]);
+    const three = await getAdminSearchHotel(id, "3");
+    expect(three?.rooms.map((r) => [r.only, r.cells.hotelbeds?.kept, r.winner])).toEqual([["hotelbeds", false, null]]);
+  });
+
+  it("decides the winner as the agents' search does: merge first, then drop rates not priced for the rooms", async () => {
+    // Expedia's cheaper rate for hotel 1 has room prices that do not add up to its total: the
+    // merge keeps it over Hotelbeds' 180, then the agents' search drops it, so agents see neither.
+    const broken = (q: AvailabilityQuery): PropertyOffers[] => {
+      const bad = offer("1", 17_000);
+      return expediaOffers(q).map((p) => (p.propertyId === "1" ? { propertyId: "1", offers: [{ ...bad, roomPrices: [{ ...bad.price, total: { minor: 16_000, currency: "USD" } }] }] } : p));
+    };
+    const { id } = await runAdminSearch(ADMIN, ASK, { suppliers: [{ id: "expedia", adapter: supplier(broken).adapter }, { id: "hotelbeds", adapter: supplier(hotelbedsOffers).adapter }], now: NOW });
+    const one = await getAdminSearchHotel(id, "1");
+    expect(one?.rooms.map((r) => [r.cells.expedia?.minor ?? null, r.cells.hotelbeds?.minor ?? null, r.cells.hotelbeds?.kept, r.winner, r.only])).toEqual([[null, 18_000, false, null, "hotelbeds"]]);
+    expect((await listAdminSearchHotels(id, 1)).hotels.find((h) => h.propertyId === "1")?.agentSees).toBeNull();
+    expect((await getAdminSearch(id))?.suppliers[0]).toMatchObject({ supplier: "expedia", hotels: 1, rooms: 1 });
+  });
+
+  it("counts each supplier's calls in the supplier log for this search", async () => {
+    const logging = supplier(async (q) => {
+      const ref = (logging.searchAvailability.mock.calls[0]![1] as SupplierContext).logRef!;
+      await db.supplierCallLog.create({ data: { supplier: "hotelbeds", method: "POST", path: "/v1/search", status: 200, durationMs: 5, searchRef: ref } });
+      return hotelbedsOffers(q);
+    });
+    const { id } = await runAdminSearch(ADMIN, ASK, { suppliers: [{ id: "expedia", adapter: supplier(expediaOffers).adapter }, { id: "hotelbeds", adapter: logging.adapter }], now: NOW });
+    expect((await getAdminSearch(id))?.suppliers.map((s) => [s.supplier, s.calls])).toEqual([
+      ["expedia", 0],
+      ["hotelbeds", 1],
     ]);
   });
 
@@ -163,7 +205,7 @@ describe("the admin's own search", () => {
     const expedia = supplier(expediaOffers);
     const { id } = await runAdminSearch(ADMIN, { ...ASK, destinationId: "empty" }, { suppliers: [{ id: "expedia", adapter: expedia.adapter }], now: NOW });
     expect(expedia.searchAvailability).not.toHaveBeenCalled();
-    expect((await getAdminSearch(id))?.suppliers).toEqual([{ supplier: "expedia", outcome: "not_asked", durationMs: 0, hotels: 0, rooms: 0 }]);
+    expect((await getAdminSearch(id))?.suppliers).toEqual([{ supplier: "expedia", outcome: "not_asked", durationMs: 0, hotels: 0, rooms: 0, calls: 0 }]);
   });
 
   it("refuses bad input before asking anyone", async () => {

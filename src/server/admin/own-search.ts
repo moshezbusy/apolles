@@ -8,6 +8,7 @@ import { deleteInBatches } from "@/server/jobs/batches";
 import { hitRateLimit } from "@/server/rate-limit";
 import { SearchInputInvalid, SearchRateLimited } from "@/server/search/errors";
 import { searchInputSchema } from "@/server/search/input";
+import { pricedForRooms } from "@/server/search/search";
 import { searchSuppliers } from "@/server/supplier";
 import { SupplierRequestRejected, SupplierTimeout } from "@/server/supplier/expedia/client";
 import { mergeKey, mergeOffers } from "@/server/supplier/multi";
@@ -54,6 +55,7 @@ const statSchema = z
     durationMs: z.number().int().nonnegative(),
     hotels: z.number().int().nonnegative(),
     rooms: z.number().int().nonnegative(),
+    calls: z.number().int().nonnegative().optional(), // its rows in the supplier log for this search
     detail: z.string().max(80).optional(),
   })
   .strict();
@@ -119,6 +121,9 @@ function outcomeOf(error: unknown): { outcome: SupplierOutcome; detail: string }
   return { outcome: "error", detail };
 }
 
+// One supplier asked on its own. `offers` holds its answer per hotel as the supplier gave it
+// (only the hotel's own rates), for the merge; the counts are of the rates an agent could be
+// shown (priced for the rooms asked, plan 10).
 async function askOne(supplier: AdminSearchSupplier, query: AvailabilityQuery, context: SupplierContext): Promise<{ stat: SupplierStat; offers: Map<string, Offer[]> }> {
   const offers = new Map<string, Offer[]>();
   if (query.propertyIds.length === 0) return { stat: { supplier: supplier.id, outcome: "not_asked", durationMs: 0, hotels: 0, rooms: 0 }, offers };
@@ -129,11 +134,11 @@ async function askOne(supplier: AdminSearchSupplier, query: AvailabilityQuery, c
     const durationMs = Math.round(performance.now() - started);
     for (const property of found) {
       if (!asked.has(property.propertyId) || offers.has(property.propertyId)) continue; // a stranger or a duplicate
-      const own = property.offers.filter((o) => o.propertyId === property.propertyId && o.roomPrices.length === query.occupancies.length).map((o) => ({ ...o, supplier: supplier.id }));
+      const own = property.offers.filter((o) => o.propertyId === property.propertyId).map((o) => ({ ...o, supplier: supplier.id }));
       if (own.length > 0) offers.set(property.propertyId, own);
     }
-    const rooms = [...offers.values()].reduce((n, list) => n + list.length, 0);
-    return { stat: { supplier: supplier.id, outcome: "ok", durationMs, hotels: offers.size, rooms }, offers };
+    const priced = [...offers.values()].map((list) => list.filter((o) => pricedForRooms(o, query.occupancies)).length);
+    return { stat: { supplier: supplier.id, outcome: "ok", durationMs, hotels: priced.filter((n) => n > 0).length, rooms: priced.reduce((a, b) => a + b, 0) }, offers };
   } catch (error) {
     // One supplier's failure never fails the admin's search: it is what the admin came to see.
     return { stat: { supplier: supplier.id, durationMs: Math.round(performance.now() - started), hotels: 0, rooms: 0, ...outcomeOf(error) }, offers };
@@ -191,21 +196,33 @@ export async function runAdminSearch(admin: { userId: string; supplierContext: S
   const suppliers = deps.suppliers ?? searchSuppliers();
   const answers = await Promise.all(suppliers.map((s) => askOne(s, query, { ...admin.supplierContext, logRef: id })));
 
+  // Each supplier's calls in the supplier log for this search (index searchRef): "OK" with no
+  // call means the supplier was not asked (e.g. no hotel of the destination is mapped to it).
+  const logged = await db.supplierCallLog.groupBy({ by: ["supplier"], where: { searchRef: id }, _count: { _all: true } });
+  const calls = new Map(logged.map((row) => [row.supplier, row._count._all]));
+  const stats = answers.map((answer) => ({ ...answer.stat, calls: calls.get(answer.stat.supplier) ?? 0 }));
+
+  // What an agent would be shown, decided as the agents' search does (MultiSupplierAdapter, then
+  // fetchBatch): the main supplier's failure fails the agents' whole search, so nothing is kept;
+  // otherwise the merge runs on the suppliers' answers as given, and then rates not priced for the
+  // rooms are dropped. Only rates priced for the rooms are stored.
+  const mainOk = answers[0]?.stat.outcome === "ok";
   const priced = [...new Set(answers.flatMap((answer) => [...answer.offers.keys()]))];
   const properties = priced.length ? await db.property.findMany({ where: { id: { in: priced } }, select: { id: true, name: true, city: true } }) : [];
   const position = new Map(candidates.map((propertyId, i) => [propertyId, i]));
-  const hotels = properties.map((property) => {
+  const hotels = properties.flatMap((property) => {
     const [main, ...rest] = answers.map((answer) => answer.offers.get(property.id) ?? []);
-    const extra = rest.flat();
-    const kept = new Set(mergeOffers(main ?? [], extra));
-    const rates = [...(main ?? []), ...extra].map((offer) => storedRate(offer, kept.has(offer)));
-    return { searchId: id, propertyId: property.id, position: position.get(property.id) ?? 0, name: property.name, city: property.city, rates: rates as unknown as Prisma.InputJsonValue };
+    const all = [...(main ?? []), ...rest.flat()];
+    const kept = new Set(mainOk ? mergeOffers(main ?? [], rest.flat()) : []);
+    const rates = all.filter((offer) => pricedForRooms(offer, query.occupancies)).map((offer) => storedRate(offer, kept.has(offer)));
+    if (rates.length === 0) return [];
+    return [{ searchId: id, propertyId: property.id, position: position.get(property.id) ?? 0, name: property.name, city: property.city, rates: rates as unknown as Prisma.InputJsonValue }];
   });
 
   const stored: AdminSearchQuery = { ...(a.destinationId ? { destinationId: a.destinationId } : { propertyId: a.propertyId! }), place, checkin: a.checkin, checkout: a.checkout, adults: a.adults, childAges: a.childAges, countryCode: a.countryCode, nationality: a.nationality };
   await db.$transaction([
     db.adminSearch.create({
-      data: { id, adminUserId: admin.userId, createdAt: now, query: stored, suppliers: answers.map((answer) => answer.stat) as unknown as Prisma.InputJsonValue, hotelCount: hotels.length },
+      data: { id, adminUserId: admin.userId, createdAt: now, query: stored, suppliers: stats as unknown as Prisma.InputJsonValue, hotelCount: hotels.length },
     }),
     db.adminSearchHotel.createMany({ data: hotels }),
   ]);
@@ -274,20 +291,21 @@ export type AdminSearchHotelRow = {
   propertyId: string;
   name: string;
   city: string;
-  cheapest: Partial<Record<SupplierId, number>>; // each supplier's cheapest total (minor units)
+  cheapest: Partial<Record<SupplierId, { minor: number; currency: string }>>; // each supplier's cheapest total
   rates: Partial<Record<SupplierId, number>>; // how many rates each supplier offered
-  agentSees: { supplier: SupplierId; minor: number } | null; // the cheapest rate the merge keeps
+  agentSees: { supplier: SupplierId; minor: number; currency: string } | null; // the cheapest rate an agent would be shown
 };
 
 function hotelRow(row: { propertyId: string; name: string; city: string; rates: unknown }): AdminSearchHotelRow {
   const rates = read(ratesSchema, row.rates, []);
-  const cheapest: Partial<Record<SupplierId, number>> = {};
+  const cheapest: AdminSearchHotelRow["cheapest"] = {};
   const counts: Partial<Record<SupplierId, number>> = {};
   let agentSees: AdminSearchHotelRow["agentSees"] = null;
   for (const rate of rates) {
-    cheapest[rate.supplier] = Math.min(cheapest[rate.supplier] ?? Number.POSITIVE_INFINITY, rate.totalMinor);
+    const own = cheapest[rate.supplier];
+    if (!own || rate.totalMinor < own.minor) cheapest[rate.supplier] = { minor: rate.totalMinor, currency: rate.currency };
     counts[rate.supplier] = (counts[rate.supplier] ?? 0) + 1;
-    if (rate.kept && (!agentSees || rate.totalMinor < agentSees.minor)) agentSees = { supplier: rate.supplier, minor: rate.totalMinor };
+    if (rate.kept && (!agentSees || rate.totalMinor < agentSees.minor)) agentSees = { supplier: rate.supplier, minor: rate.totalMinor, currency: rate.currency };
   }
   return { propertyId: row.propertyId, name: row.name, city: row.city, cheapest, rates: counts, agentSees };
 }

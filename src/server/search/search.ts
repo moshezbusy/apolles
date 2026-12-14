@@ -172,7 +172,7 @@ const storedOffers = z.array(offerSchema).min(1);
 
 // Plan 10: an offer is priced for every room of its search, one price per room, and the rooms'
 // prices add up to the offer's price (same currency and nights, totals summing exactly).
-function pricedForRooms(offer: Offer, rooms: Occupancy[]): boolean {
+export function pricedForRooms(offer: Offer, rooms: Occupancy[]): boolean {
   if (offer.roomPrices.length !== rooms.length) return false;
   const { total, nights } = offer.price;
   let sum = 0;

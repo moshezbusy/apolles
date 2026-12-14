@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { boardLabel } from "@/app/(agent)/_components/rate-text";
-import { cell, link, pageTitle, pillAmber, pillGreen, table, tableWrap, tbody, td, th, thead, tr } from "@/components/ui";
+import { alertError, cell, link, pageTitle, pillAmber, pillGreen, table, tableWrap, tbody, td, th, thead, tr } from "@/components/ui";
 import { formatMinor } from "@/lib/supplier-money";
 import { getAdminSearch, getAdminSearchHotel } from "@/server/admin/own-search";
 import { requireAdmin } from "@/server/auth/guards";
 import { supplierLabel } from "@/server/supplier/label";
+import { MAIN_FAILED, mainFailed } from "../../../parts";
 
 export const metadata: Metadata = { title: "Hotel prices · Admin · Apolles", robots: { index: false, follow: false } };
 
@@ -31,6 +32,7 @@ export default async function AdminSearchHotelPage({ params }: { params: Params 
       <p className="mt-1 text-sm text-muted">
         {found.hotel.city} · {s.checkin} → {s.checkout} · {s.adults} adults{s.childAges.length ? `, children aged ${s.childAges.join(", ")}` : ""} · total for the stay, taxes included
       </p>
+      {mainFailed(search.suppliers) ? <p className={`${alertError} mt-4`}>{MAIN_FAILED}</p> : null}
       <div className={`${tableWrap} mt-5`}>
         <table className={table}>
           <thead className={thead}>
@@ -71,10 +73,10 @@ export default async function AdminSearchHotelPage({ params }: { params: Params 
                 <td data-label="Agents see" className={td}>
                   {room.winner ? (
                     <span className={pillGreen}>{supplierLabel(room.winner)} wins</span>
-                  ) : room.only ? (
+                  ) : room.only && room.cells[room.only]?.kept ? (
                     <span className={pillAmber}>Only {supplierLabel(room.only)}</span>
                   ) : (
-                    "—"
+                    <span className="text-muted">Not shown</span>
                   )}
                 </td>
               </tr>

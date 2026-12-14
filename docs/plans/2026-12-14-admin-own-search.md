@@ -75,3 +75,22 @@ supplier; a new test checks that an agent search writes no `searchRef`.
 - pages: admin only (agents get "not found"/redirect), side-by-side table, winner, log link,
   history list, no hard-coded colours (admin colour test).
 - old pages gone; guard test updated.
+
+## After review (independent code and security review, 2026-12-14)
+
+No security issues found (every page, the action and the route check the admin first; strict
+input; no tokens stored). Fixed:
+
+- When the main supplier fails, an agent's search fails as a whole, so no rate is marked as what
+  agents see, and both pages say so in a red note.
+- The winner is decided exactly as the agents' search does: merge on the suppliers' answers as
+  given, then drop rates not priced for the rooms (`pricedForRooms`, now exported from search.ts).
+  A room no agent would see says "Not shown".
+- Each supplier shows how many calls it logged for the search ("Calls (n)"): "OK" with 0 calls
+  means the supplier was not asked (for Hotelbeds: no hotel of the destination is mapped).
+- Prices show the stored currency, not a fixed USD.
+- `supplierContextFrom` (agents) is tested never to set `logRef`.
+
+Left as is: an HTTP 429 from the supplier layer shows as "Refused" (the layer's own
+classification); the new `searchRef` index is a plain index (built at deploy; the 90-day log is
+small, so the short write lock is accepted).
