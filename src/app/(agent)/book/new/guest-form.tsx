@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useActionState, useEffect, useRef } from "react";
-import { alertError, btnPrimary, input, label, link } from "@/components/ui";
+import { alertError, btnPrimary, input, inputInvalid, label, link } from "@/components/ui";
 import type { GuestPrefill } from "@/server/quotes/quote-booking";
 import { type BookFormState, guestField } from "../form-state";
 
@@ -19,9 +19,7 @@ const REQUESTS = [
 // The guest form's id: "Choose from clients" (outside the form) looks at what was typed in it.
 const FORM_ID = "guest-details";
 
-// A wrong field (mockup 10): a red border and its message under it. Built from `input` with its
-// border colour swapped, so the two border colours never compete in one class list.
-const invalidInput = input.replace("border-[#dde1ea]", "border-[#c9786b] ring-2 ring-[#c9786b]/15");
+// A wrong field (mockup 10): a red border (inputInvalid) and its message under it.
 const fieldMessage = "text-[11px] font-semibold text-[#a0493b]";
 
 // One room of the form: its heading ("Room 1 · 2 adults, 1 child"; none when the booking is one
@@ -30,7 +28,7 @@ export type GuestFormRoom = { heading: string | null; guests: string[] };
 
 // The class and the accessibility attributes of a field, by whether it is marked wrong.
 function fieldClass(errors: Record<string, string>, name: string): string {
-  return errors[name] ? invalidInput : input;
+  return errors[name] ? inputInvalid : input;
 }
 function describedBy(errors: Record<string, string>, name: string): string | undefined {
   return errors[name] ? `${name}-error` : undefined;

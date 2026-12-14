@@ -29,6 +29,39 @@
   /* The neon green accent: the active tab, the search button, the logo dot. Text on it is night. */
   --color-accent: #d9f45b;
 
+  /* Named shades the shared pieces and the admin screens use (owner request 2026-12-14: no
+     fixed colours in the code; same values as before, so nothing looks different). */
+  --color-line-strong: #dde1ea; /* inputs and secondary buttons */
+  --color-line-hover: #c9ced9;
+  --color-line-soft: #eceff5; /* dividers between rows */
+  --color-placeholder: #9ca1ad;
+  --color-subtle: #5a5f6c; /* table headers, small labels */
+  --color-ink-2: #4a4f5c; /* secondary text */
+  --color-muted-2: #666b78; /* subtitles of the sign-in pages */
+  /* Errors and destructive buttons. */
+  --color-danger: #8a3f32;
+  --color-danger-dark: #74342a;
+  --color-danger-line: #edd9d4;
+  --color-danger-soft: #fbf4f2;
+  --color-danger-ring: #c9786b; /* the border of a field marked wrong */
+  /* Warnings that need someone: counters, "Needs attention", a cancelled or failed status. */
+  --color-alert: #9b3b2e;
+  --color-alert-soft: #fbecea;
+  /* Information to read ("waiting", "invited"). */
+  --color-warn: #6f5a20;
+  --color-warn-line: #eadfbe;
+  --color-warn-soft: #fff9e9;
+  /* Charges that are neither free nor the whole price. */
+  --color-amber: #8a5a00;
+  --color-amber-soft: #fff4d6;
+  /* The "something went wrong" panel. */
+  --color-caution: #8a6d1f;
+  --color-caution-soft: #fff2c7;
+  --color-ok-line: #cfe6d6;
+
+  --shadow-card: 0 14px 36px rgb(12 13 14 / 0.08);
+  --shadow-menu: 0 18px 38px rgb(12 13 14 / 0.14);
+
   --font-sans: var(--font-heebo), ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 

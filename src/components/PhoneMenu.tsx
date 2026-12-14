@@ -10,7 +10,7 @@ export function PhoneMenu({ className, dark = false, children }: { className: st
     <details data-menu="nav" className={`group ${className}`}>
       <summary
         aria-label="Menu"
-        className={`grid h-10 w-10 cursor-pointer list-none place-items-center rounded-lg border [&::-webkit-details-marker]:hidden ${dark ? "border-night-line text-white hover:border-night-muted" : "border-[#e2e6ee] bg-white text-brand hover:bg-brand-soft"}`}
+        className={`grid h-10 w-10 cursor-pointer list-none place-items-center rounded-lg border [&::-webkit-details-marker]:hidden ${dark ? "border-night-line text-paper hover:border-night-muted" : "border-line bg-paper text-brand hover:bg-brand-soft"}`}
       >
         <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5 group-open:hidden" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <path d="M3 5.5h14M3 10h14M3 14.5h14" />
@@ -19,7 +19,7 @@ export function PhoneMenu({ className, dark = false, children }: { className: st
           <path d="M5 5l10 10M15 5L5 15" />
         </svg>
       </summary>
-      <div className="absolute inset-x-0 top-full z-40 max-h-[calc(100dvh-140px)] overflow-y-auto border-b border-line bg-white px-5 pb-6 pt-2 shadow-[0_18px_38px_rgba(12,13,14,0.14)]">
+      <div className="absolute inset-x-0 top-full z-40 max-h-[calc(100dvh-140px)] overflow-y-auto border-b border-line bg-paper px-5 pb-6 pt-2 shadow-menu">
         {children}
       </div>
     </details>
@@ -28,7 +28,7 @@ export function PhoneMenu({ className, dark = false, children }: { className: st
 
 export function PhoneMenuSection({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col border-b border-[#eceff5] py-2 last:border-b-0">
+    <div className="flex flex-col border-b border-line-soft py-2 last:border-b-0">
       {title ? <p className="px-3 pb-1 pt-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted">{title}</p> : null}
       {children}
     </div>
