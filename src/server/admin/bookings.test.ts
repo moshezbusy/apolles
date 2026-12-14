@@ -78,6 +78,21 @@ describe("admin bookings and supplier log", () => {
     expect((await db.supplierCallLog.findMany({ orderBy: { path: "asc" }, select: { path: true } })).map((r) => r.path)).toEqual(["/edge", "/new"]);
   });
 
+  it("supplier log cleanup says so when old rows are left after its batch limit", async () => {
+    const old = new Date(NOW.getTime() - 100 * 86_400_000);
+    await db.supplierCallLog.createMany({ data: [1, 2, 3].map((i) => ({ supplier: "expedia", method: "GET", path: `/old-${i}`, status: 200, durationMs: 1, createdAt: old })) });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    expect(await cleanupSupplierLog(NOW, { batchSize: 1, maxBatches: 2 })).toBe(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("still left"));
+    expect(info).toHaveBeenCalledWith("supplier log cleanup: 2 rows older than 90 days deleted");
+    warn.mockClear();
+    expect(await cleanupSupplierLog(NOW)).toBe(1);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+    info.mockRestore();
+  });
+
   it("filters: status, agency and booking date range; needs attention comes first in its own list", async () => {
     const a = await db.booking.findUniqueOrThrow({ where: { reference: "APL-AAAAAAA1" } });
     await db.booking.update({ where: { reference: "APL-BBBBBBB1" }, data: { status: "PENDING_CONFIRMATION", createdAt: new Date("2027-02-01T12:00:00Z") } });
