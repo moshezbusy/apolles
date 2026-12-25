@@ -213,6 +213,9 @@ export interface BookingRecord {
    * Reconcile keeps asking the supplier; cancel may be sent again.
    */
   cancelOutcomeUnknown?: boolean;
+  /** The supplier wants a confirmed booking read once more: from when, and how often it was tried. Gone once done. */
+  verifyFrom?: IsoDateTime;
+  verifyAttempts?: number;
   /** Supplier lookups that got a real answer without settling the booking. */
   reconcileAttempts: number;
   /** Last time the supplier was asked about this booking. */

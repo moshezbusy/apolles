@@ -23,7 +23,7 @@ import type { SecretProvider } from '../../security/secrets.js';
  */
 export interface TboAdapterConfig {
   id: string;
-  /** e.g. https://api.tbotechnology.in/TBOHolidays_HotelAPI (test) */
+  /** e.g. https://api.tbotechnology.in/HotelAPI (test) */
   baseUrl: string;
   environment: 'test' | 'production';
   /** TBO signs off certification before live credentials are issued. */
@@ -57,7 +57,14 @@ const STATUS = {
   UNEXPECTED_ERROR: 500,
 } as const;
 
-const TIMEOUTS = { search: 23_000, prebook: 23_000, book: 120_000, detail: 30_000, cancel: 60_000 };
+/** TBO's own limits per Search request. */
+const MAX_ROOMS = 6;
+const MAX_ADULTS = 6;
+const MAX_CHILDREN = 4;
+/** How long TBO may look for rates. The platform waits 15 s for the whole search. */
+const RESPONSE_SECONDS = 12;
+
+const TIMEOUTS = { search: 14_000, prebook: 23_000, book: 120_000, detail: 30_000, cancel: 60_000 };
 
 const MEAL: Record<string, BoardCode> = {
   room_only: 'RO',
@@ -115,6 +122,8 @@ export class TboAdapter implements SupplierAdapter {
     lookupByClientReference: true,
     cancel: true,
     reconcileAfterMs: 120_000,
+    // TBO: "you need to call BookingDetail 120 seconds after Book" (their mail of 2 Sep 2026).
+    verifyBookingAfterMs: 120_000,
   };
 
   constructor(private readonly cfg: TboAdapterConfig) {
@@ -130,14 +139,19 @@ export class TboAdapter implements SupplierAdapter {
       // TBO: never hardcode nationality; prices depend on it.
       throw new SupplierError(this.id, 'VALIDATION', 'search: guest nationality is required for TBO');
     }
+    if (req.rooms.length > MAX_ROOMS || req.rooms.some((r) => r.adults > MAX_ADULTS || r.childrenAges.length > MAX_CHILDREN)) {
+      throw new SupplierError(this.id, 'VALIDATION', `search: TBO takes at most ${MAX_ROOMS} rooms, ${MAX_ADULTS} adults and ${MAX_CHILDREN} children a room`);
+    }
     const res = await this.post<{ Status?: TboStatus; HotelResult?: TboHotelResult[] }>('search', 'Search', {
       CheckIn: req.checkIn,
       CheckOut: req.checkOut,
       HotelCodes: req.supplierHotelCodes.join(','),
       GuestNationality: req.nationality,
       PaxRooms: req.rooms.map((r) => ({ Adults: r.adults, Children: r.childrenAges.length, ChildrenAges: r.childrenAges })),
-      ResponseTime: 20,
-      IsDetailedResponse: false,
+      ResponseTime: RESPONSE_SECONDS,
+      // The cancellation policies come only in the detailed answer. Without them every PreBook
+      // would look like "the terms changed".
+      IsDetailedResponse: true,
       Filters: { Refundable: false, NoOfRooms: 0, MealType: 'All' },
     }, TIMEOUTS.search, ctx, true);
     const code = res.Status?.Code;
@@ -177,16 +191,23 @@ export class TboAdapter implements SupplierAdapter {
     const totalFare = req.offer.supplierData['totalFare'];
     if (!bookingCode || !totalFare) throw new SupplierError(this.id, 'VALIDATION', 'book: offer is missing BookingCode/TotalFare');
 
+    const name = (raw: string): string => {
+      const clean = tboName(raw);
+      if (!clean) throw new SupplierError(this.id, 'VALIDATION', 'book: every guest name must be 2 to 25 Latin letters');
+      return clean;
+    };
+    const customers = req.guests.map((room) => ({
+      CustomerNames: room.map((g) => ({
+        Title: g.title ?? 'Mr',
+        FirstName: name(g.firstName),
+        LastName: name(g.lastName),
+        Type: g.type === 'CHILD' ? 'Child' : 'Adult',
+      })),
+    }));
+
     const res = await this.post<{ Status?: TboStatus; ConfirmationNumber?: string; ClientReferenceId?: string }>('book', 'Book', {
       BookingCode: bookingCode,
-      CustomerDetails: req.guests.map((room) => ({
-        CustomerNames: room.map((g) => ({
-          Title: g.title ?? 'Mr',
-          FirstName: g.firstName,
-          LastName: g.lastName,
-          Type: g.type === 'CHILD' ? 'Child' : 'Adult',
-        })),
-      })),
+      CustomerDetails: customers,
       ClientReferenceId: req.clientReference,
       // Our reference doubles as BookingReferenceId so BookingDetail can find it after a timeout.
       BookingReferenceId: req.clientReference,
@@ -208,9 +229,8 @@ export class TboAdapter implements SupplierAdapter {
   }
 
   async getBooking(ref: BookingLookup, ctx: CallContext): Promise<SupplierBookingResult | null> {
-    const body: Record<string, string> = ref.supplierBookingRef
-      ? { ConfirmationNumber: ref.supplierBookingRef, PaymentMode: 'Limit' }
-      : { BookingReferenceId: ref.clientReference, PaymentMode: 'Limit' };
+    // By our own reference always (TBO asks for it): it finds the booking also when the Book answer was lost.
+    const body = { BookingReferenceId: ref.clientReference, PaymentMode: 'Limit' };
     const res = await this.post<{ Status?: TboStatus; BookingDetail?: Record<string, unknown> }>('getBooking', 'BookingDetail', body, TIMEOUTS.detail, ctx, true);
     const code = res.Status?.Code;
     if (code === STATUS.UNAUTHORIZED || code === STATUS.AGENT_BLOCKED || code === STATUS.LIMIT_EXCEEDED || code === STATUS.UNEXPECTED_ERROR) {
@@ -266,12 +286,12 @@ export class TboAdapter implements SupplierAdapter {
     const payAtHotel = supplements
       .filter((s) => s.Type === 'AtProperty' && typeof s.Price === 'number' && s.Currency)
       .map((s) => amount(s.Price!, s.Currency!.toUpperCase()));
-    const remarks = [
+    const remarks = [...new Set([
       ...(r.Inclusion ? [r.Inclusion] : []),
       ...(Array.isArray(r.RoomPromotion) ? r.RoomPromotion : r.RoomPromotion ? [r.RoomPromotion] : []),
-      ...supplements.map((s) => `${s.Type === 'AtProperty' ? 'Pay at hotel' : 'Included'}: ${s.Description ?? ''} ${s.Price ?? ''} ${s.Currency ?? ''}`.trim()),
+      ...supplements.map((s) => `${s.Type === 'AtProperty' ? 'Pay at hotel' : 'Included'}: ${(s.Description ?? '').replace(/_/g, ' ')} ${s.Price ?? ''} ${s.Currency ?? ''}`.trim()),
       ...(r.RateConditions ?? []),
-    ];
+    ].map(plainText).filter((line) => line !== ''))];
     return {
       supplierHotelCode: h.HotelCode,
       ratePlanCode: r.BookingCode,
@@ -337,6 +357,40 @@ export class TboAdapter implements SupplierAdapter {
 }
 
 // --------------------------------------------------------------------- helpers
+
+/** TBO takes 2 to 25 letters, no special characters. Undefined when the name cannot be written that way. */
+export function tboName(raw: string): string | undefined {
+  const clean = raw
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f'’`.]/g, '')
+    .replace(/[-\s]+/g, ' ')
+    .trim();
+  return /^[A-Za-z ]{2,25}$/.test(clean) ? clean : undefined;
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+
+/** TBO's texts are HTML, often escaped once or twice. This gives the words only. */
+export function plainText(raw: string): string {
+  let s = String(raw);
+  for (let i = 0; i < 3; i++) {
+    const next = s.replace(/&(?:#(\d{1,6})|(amp|lt|gt|quot|apos|nbsp));/gi, (whole, num: string | undefined, name: string | undefined) => {
+      if (name) return ENTITIES[name.toLowerCase()]!;
+      const point = Number(num);
+      return point >= 32 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff) ? String.fromCodePoint(point) : whole;
+    });
+    if (next === s) break;
+    s = next;
+  }
+  return s
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<\/(?:li|p|div)\s*>|<br\s*\/?>/gi, '. ')
+    .replace(/<\/?[a-z][^>]*>/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/(?:\s*\.){2,}/g, '.')
+    .replace(/\s+\./g, '.')
+    .replace(/^[.\s]+|[.\s]+$/g, '');
+}
 
 /**
  * TBO returns JSON numbers that can carry more decimals than the currency.

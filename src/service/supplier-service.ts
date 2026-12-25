@@ -311,6 +311,8 @@ export class SupplierService {
       if (status === 'FAILED') record.failureReason = res.message ?? 'Supplier rejected the booking';
       this.transition(record, status, res.message);
       this.applySupplierAnswer(record, res);
+      const verifyAfter = s.adapter.capabilities.verifyBookingAfterMs;
+      if (status === 'CONFIRMED' && verifyAfter) record.verifyFrom = new Date(this.opts.now().getTime() + verifyAfter).toISOString();
     } catch (err) {
       if (err instanceof SupplierError && DEFINITE_BOOK_FAILURES.has(err.code)) {
         record.failureReason = `${err.code}: ${err.message}`;
@@ -482,7 +484,48 @@ export class SupplierService {
         this.opts.log(`reconcile ${r.clientReference} failed: ${errorMessage(err)}`);
       }
     }
+    const now = this.opts.now().getTime();
+    const toVerify = (await this.bookings.listByStatus(['CONFIRMED'])).filter((r) => r.verifyFrom && Date.parse(r.verifyFrom) <= now);
+    for (const r of toVerify) {
+      try {
+        await this.locks.run(r.clientReference, () => this.verifyLocked(r.clientReference));
+      } catch (err) {
+        this.opts.log(`check after booking ${r.clientReference} failed: ${errorMessage(err)}`);
+      }
+    }
     return out;
+  }
+
+  /**
+   * The one extra look at a confirmed booking (capabilities.verifyBookingAfterMs). The booking stays
+   * CONFIRMED whatever the supplier shows: only a person decides that a confirmed booking is not one.
+   */
+  private async verifyLocked(ref: string): Promise<void> {
+    const record = await this.bookings.get(ref);
+    const s = record && this.registry.get(record.supplierId);
+    if (!record || !s || record.status !== 'CONFIRMED' || !record.verifyFrom) return;
+    let found: SupplierBookingResult | null = null;
+    let answered = true;
+    try {
+      found = await s.adapter.getBooking(this.lookupFor(record), { requestId: randomUUID() });
+    } catch (err) {
+      this.note(record, `check after booking failed: ${errorMessage(err)}`);
+      answered = err instanceof SupplierError && !OUR_SIDE_LOOKUP_ERRORS.has(err.code);
+    }
+    record.lastCheckedAt = this.iso();
+    // Only an answer from the supplier counts: a network fault is not a missing booking.
+    if (answered) record.verifyAttempts = (record.verifyAttempts ?? 0) + 1;
+    if (found?.status === 'CONFIRMED') {
+      this.note(record, 'checked with the supplier after booking: confirmed');
+      this.applySupplierAnswer(record, found);
+      record.verifyFrom = undefined;
+    } else if (found?.status === 'CANCELLED' || found?.status === 'FAILED' || (record.verifyAttempts ?? 0) >= this.opts.maxReconcileAttempts) {
+      record.reviewReason = `The booking was confirmed, but the supplier now shows it as ${found ? found.status.toLowerCase() : 'not found'}. Check with the supplier.`;
+      this.note(record, record.reviewReason);
+      this.opts.alerts.send({ event: 'BOOKING_NEEDS_REVIEW', clientReference: ref, supplierId: record.supplierId, status: record.status, reason: record.reviewReason });
+      record.verifyFrom = undefined;
+    }
+    await this.commit(record);
   }
 
   // ------------------------------------------------- get / cancel / resolve

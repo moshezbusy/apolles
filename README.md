@@ -160,6 +160,9 @@ failed (the offers of the other parts are still returned).
   resolve of the same reference run one after the other. The reconcile run
   never overlaps itself. A settled booking (`CONFIRMED`, `CANCELLED`,
   `FAILED`) is never taken back to an unsettled state by an older copy.
+- **A second look after booking**, for suppliers that ask for it (TBO: BookingDetail 120 s after
+  every Book). It fills in the hotel's confirmation number. If the supplier shows anything but
+  "confirmed" the booking keeps its status and gets a `reviewReason` and an alert.
 - **Price guard.** Booking is refused if the re-checked price is above what
   the client approved (`maxPriceIncreasePercent`, default 0). Whole-number
   math, no rounding surprises.
@@ -221,7 +224,7 @@ write fails, the booking still goes through, an error is logged, `GET
 | Supplier | Adapter | Status |
 |---|---|---|
 | Hotelbeds APItude (bed bank, JSON) | `src/adapters/hotelbeds` | live on the TEST environment; **one room per booking only** (see below) |
-| TBO Holidays (bed bank, JSON) | `src/adapters/tbo` | built from spec V2.1; staging credentials currently rejected (401) |
+| TBO Holidays (bed bank, JSON) | `src/adapters/tbo` | built from spec V2.1 and TBO's certification review sheet; staging only until certified |
 | Omnibees (OTA 2014B, SOAP) | `src/adapters/ota` + profile | profile not verified yet |
 | Dingus | `src/adapters/ota` + profile | profile not verified yet |
 | Mock | `src/adapters/mock` | dev/test only |
@@ -233,6 +236,16 @@ npm run build
 TBO_USERNAME=... TBO_PASSWORD=... node dist/tools/tbo-smoke.js            # search + prebook
 TBO_USERNAME=... TBO_PASSWORD=... node dist/tools/tbo-smoke.js --book     # + fake booking, detail, cancel
 ```
+
+TBO certification package (inside the running container, staging only; the request/response JSON of every case):
+
+```bash
+docker exec apolles-suppliers node dist/tools/tbo-certify.js --out /data/tbo-certification            # search + prebook
+docker exec apolles-suppliers node dist/tools/tbo-certify.js --out /data/tbo-certification --book     # + dummy bookings and BookingDetail
+```
+
+It goes through the service's own API. BookingDetail is the service's own check, 120 s after each
+booking. Nothing is cancelled.
 
 Behind an HTTPS proxy add `NODE_USE_ENV_PROXY=1`.
 

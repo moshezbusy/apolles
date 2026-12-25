@@ -57,6 +57,12 @@ export interface SupplierCapabilities {
    * supplier (TBO requires 120 s). Earlier lookups can return a false "not found".
    */
   reconcileAfterMs?: number;
+  /**
+   * Also a confirmed booking is read once more at the supplier, this long
+   * after it was made (TBO requires it). Anything but "confirmed" flags the
+   * booking for a person; it never changes the booking's status by itself.
+   */
+  verifyBookingAfterMs?: number;
 }
 
 export interface CallContext {

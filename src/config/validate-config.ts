@@ -87,7 +87,9 @@ export function requiredSecretNames(s: SupplierConfig): string[] {
 /** Host-name parts that mark a supplier's test system. */
 const TEST_MARKERS = new Set(['test', 'testing', 'tst', 'staging', 'stage', 'stg', 'sandbox', 'uat', 'dev', 'qa', 'cert', 'preprod', 'demo', 'localhost']);
 /** Production hosts we know. A "test" supplier pointing at one of these would make real bookings. */
-const KNOWN_PRODUCTION_HOSTS = new Set(['api.hotelbeds.com', 'api-secure.hotelbeds.com']);
+const KNOWN_PRODUCTION_HOSTS = new Set(['api.hotelbeds.com', 'api-secure.hotelbeds.com', 'apiwr.tboholidays.com', 'api.tboholidays.com']);
+/** Test hosts whose name does not say so. */
+const KNOWN_TEST_HOSTS = new Set(['api.tbotechnology.in']);
 
 /**
  * The declared environment must agree with the host: "production" on a test
@@ -107,7 +109,7 @@ export function checkEnvironmentHost(supplierId: string, environment: 'test' | '
   const host = url.hostname.toLowerCase();
   const local = host === 'localhost' || host === '127.0.0.1';
   if (url.protocol !== 'https:' && !local) throw new Error(`Supplier ${supplierId}: base URL must be https`);
-  const looksTest = local || host.split(/[.\-_]/).some((part) => TEST_MARKERS.has(part));
+  const looksTest = local || KNOWN_TEST_HOSTS.has(host) || host.split(/[.\-_]/).some((part) => TEST_MARKERS.has(part));
   if (environment === 'production' && looksTest) {
     throw new Error(`Supplier ${supplierId}: environment is "production" but ${host} is a test host. Fix the base URL or the environment.`);
   }

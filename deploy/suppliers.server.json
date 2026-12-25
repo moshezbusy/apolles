@@ -16,6 +16,18 @@
       "secrets": { "apiKey": "HOTELBEDS_API_KEY", "secret": "HOTELBEDS_SECRET" },
       "rateLimitPerSecond": 2,
       "searchTimeoutMs": 22000
+    },
+    {
+      "id": "tbo",
+      "type": "tbo",
+      "enabled": false,
+      "environment": "test",
+      "baseUrl": "https://api.tbotechnology.in/HotelAPI",
+      "certified": false,
+      "secrets": { "username": "TBO_USERNAME", "password": "TBO_PASSWORD" },
+      "agencyEmail": "bookings@example.com",
+      "agencyPhone": "972000000000",
+      "searchTimeoutMs": 14500
     }
   ]
 }
