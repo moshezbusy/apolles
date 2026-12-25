@@ -190,6 +190,21 @@ export default async function ReviewPage({ params }: { params: Params }) {
               <CancellationPolicy refundable={b.refundable} penalties={b.cancelPenalties as unknown as CancelPenalty[]} nonrefundableDateRanges={b.nonrefundableDateRanges as unknown as { start: string; end: string }[]} />
             </div>
           </section>
+          {/* The rate's own conditions from the price check, all of them and unfolded: they must be seen before booking. */}
+          {b.rateRemarks.length > 0 ? (
+            <section aria-labelledby="conditions-title" className={`${card} bg-white p-5`}>
+              <h2 id="conditions-title" className={sectionTitle}>
+                Rate conditions
+              </h2>
+              <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-[13.5px] leading-relaxed text-[#3a3e48]">
+                {b.rateRemarks.map((remark, i) => (
+                  <li key={i} className="whitespace-pre-line break-words">
+                    {remark}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           {content ? <Policies content={content} folded /> : null}
         </div>
 

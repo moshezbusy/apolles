@@ -13,9 +13,9 @@ import { db } from "@/server/db";
 // Read only: nothing here moves money. Amounts are integer cents, USD (phase 1).
 // The callers check requireAdmin().
 
-export const SUPPLIERS = ["expedia", "hotelbeds"] as const;
+export const SUPPLIERS = ["expedia", "hotelbeds", "tbo"] as const;
 export type StatementSupplier = (typeof SUPPLIERS)[number];
-export const SUPPLIER_NAMES: Record<StatementSupplier, string> = { expedia: "Expedia", hotelbeds: "Hotelbeds" };
+export const SUPPLIER_NAMES: Record<StatementSupplier, string> = { expedia: "Expedia", hotelbeds: "Hotelbeds", tbo: "TBO" };
 
 export const MAX_LINES = 5_000;
 export const MAX_FILE_BYTES = 1_000_000;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feesAtProperty, sumBreakdowns } from "./price";
+import { feeTotals, feesAtProperty, sumBreakdowns } from "./price";
 import type { PriceBreakdown } from "./types";
 
 const usd = (minor: number) => ({ minor, currency: "USD" });
@@ -99,5 +99,16 @@ describe("feesAtProperty", () => {
 
   it("listed fees that do not add up to the total: the total is shown too", () => {
     expect(feesAtProperty({ dueAtProperty: [fee(1_000)], dueAtPropertyTotal: usd(2_500) })).toEqual({ due: true, total: usd(2_500) });
+  });
+});
+
+describe("feeTotals", () => {
+  const fee = (minor: number, currency: string) => ({ kind: "mandatory_fee" as const, amount: { minor, currency }, localAmount: null });
+
+  it("the one total when there is one; a sum per currency when there cannot be; nothing when it is not known", () => {
+    expect(feeTotals({ dueAtProperty: [fee(2_000, "AED")], dueAtPropertyTotal: { minor: 2_000, currency: "AED" } })).toEqual([{ minor: 2_000, currency: "AED" }]);
+    expect(feeTotals({ dueAtProperty: [fee(2_000, "AED"), fee(500, "USD"), fee(100, "AED")], dueAtPropertyTotal: null })).toEqual([{ minor: 2_100, currency: "AED" }, { minor: 500, currency: "USD" }]);
+    expect(feeTotals({ dueAtProperty: [fee(500, "USD")], dueAtPropertyTotal: null })).toEqual([]);
+    expect(feeTotals(null)).toEqual([]);
   });
 });

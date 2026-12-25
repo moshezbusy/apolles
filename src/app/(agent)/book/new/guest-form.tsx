@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useActionState, useEffect, useRef } from "react";
 import { alertError, btnPrimary, input, inputInvalid, label, link } from "@/components/ui";
+import type { GuestRules } from "@/server/booking/guest-rules";
 import type { GuestPrefill } from "@/server/quotes/quote-booking";
 import { type BookFormState, guestField } from "../form-state";
 
@@ -38,11 +39,13 @@ function describedBy(errors: Record<string, string>, name: string): string | und
 // room's first adult is its main guest, TR5), and the lead guest's email and phone (TR4). One
 // contact and one special request for the whole booking. `hidden`: the rate as ids only (a new
 // booking) or the draft's id ("Edit guest details" on the review page). A wrong field is marked
-// with its own message, and the first one gets the focus.
+// with its own message, and the first one gets the focus. `rules`: what this rate asks beyond the
+// usual (a title for every guest, no special requests); the server checks it.
 export function GuestForm({
   action,
   hidden,
   rooms,
+  rules,
   prefill,
   initial,
   back,
@@ -51,6 +54,7 @@ export function GuestForm({
   action: Action;
   hidden: Record<string, string>;
   rooms: GuestFormRoom[];
+  rules: GuestRules;
   prefill: GuestPrefill | null;
   // The draft's own details, when they are being edited (no "Save to Clients" then).
   initial?: Record<string, string> | null;
@@ -65,7 +69,7 @@ export function GuestForm({
   useEffect(() => {
     const wrong = state?.fields;
     if (!wrong) return;
-    const first = Array.from(formRef.current?.querySelectorAll<HTMLInputElement>("input[name]") ?? []).find((el) => el.name in wrong);
+    const first = Array.from(formRef.current?.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input[name], select[name]") ?? []).find((el) => el.name in wrong);
     first?.focus();
   }, [state]);
   return (
@@ -84,10 +88,10 @@ export function GuestForm({
             <h2 id={`room-${r}`} className="text-base font-bold text-ink">
               {room.heading}
             </h2>
-            <RoomGuests room={room} r={r} v={v} errors={errors} />
+            <RoomGuests room={room} r={r} v={v} errors={errors} titleRequired={rules.titleRequired} />
           </section>
         ) : (
-          <RoomGuests key={r} room={room} r={r} v={v} errors={errors} />
+          <RoomGuests key={r} room={room} r={r} v={v} errors={errors} titleRequired={rules.titleRequired} />
         ),
       )}
       <fieldset className="grid gap-3 sm:grid-cols-[1fr_110px_1fr]">
@@ -108,24 +112,31 @@ export function GuestForm({
           <FieldError name="phoneNumber" errors={errors} />
         </label>
       </fieldset>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-bold text-ink">
-          Special requests <span className="ml-1 text-xs font-normal text-muted">Optional. Sent to the hotel and not guaranteed.</span>
-        </legend>
-        <div className="flex flex-wrap gap-x-5 gap-y-2">
-          {REQUESTS.map((r) => (
-            <label key={r.id} className="flex items-center gap-2 text-sm text-ink">
-              <input type="checkbox" name="requests" value={r.id} defaultChecked={(v.requests ?? "").split(",").includes(r.id)} className="h-4 w-4 accent-brand" />
-              {r.label}
-            </label>
-          ))}
+      {rules.specialRequests ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-bold text-ink">
+            Special requests <span className="ml-1 text-xs font-normal text-muted">Optional. Sent to the hotel and not guaranteed.</span>
+          </legend>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {REQUESTS.map((r) => (
+              <label key={r.id} className="flex items-center gap-2 text-sm text-ink">
+                <input type="checkbox" name="requests" value={r.id} defaultChecked={(v.requests ?? "").split(",").includes(r.id)} className="h-4 w-4 accent-brand" />
+                {r.label}
+              </label>
+            ))}
+          </div>
+          <label className={label}>
+            Additional request
+            <input type="text" name="requestText" maxLength={300} defaultValue={v.requestText ?? ""} placeholder="e.g. Quiet room, twin beds if possible" className={input} />
+          </label>
+          <p className="text-xs text-muted">Do not write personal, ID, card or phone details here.</p>
+        </fieldset>
+      ) : (
+        <div>
+          <p className="mb-1 text-sm font-bold text-ink">Special requests</p>
+          <p className="text-xs text-muted">This rate does not take special requests. Ask the hotel directly after you book.</p>
         </div>
-        <label className={label}>
-          Additional request
-          <input type="text" name="requestText" maxLength={300} defaultValue={v.requestText ?? ""} placeholder="e.g. Quiet room, twin beds if possible" className={input} />
-        </label>
-        <p className="text-xs text-muted">Do not write personal, ID, card or phone details here.</p>
-      </fieldset>
+      )}
       {initial ? null : prefill ? (
         <input type="hidden" name="clientId" value={prefill.clientId} />
       ) : (
@@ -156,7 +167,7 @@ function FieldError({ name, errors }: { name: string; errors: Record<string, str
 }
 
 // A given and family name (and title) for each guest of one room.
-function RoomGuests({ room, r, v, errors }: { room: GuestFormRoom; r: number; v: Record<string, string>; errors: Record<string, string> }) {
+function RoomGuests({ room, r, v, errors, titleRequired }: { room: GuestFormRoom; r: number; v: Record<string, string>; errors: Record<string, string>; titleRequired: boolean }) {
   return (
     <>
       {room.guests.map((title, i) => {
@@ -170,12 +181,13 @@ function RoomGuests({ room, r, v, errors }: { room: GuestFormRoom; r: number; v:
             </legend>
             <label className={`${label} sm:col-span-2 sm:max-w-[140px]`}>
               Title
-              <select name={titleField} defaultValue={v[titleField] ?? ""} className={input}>
-                <option value="">None</option>
+              <select name={titleField} required={titleRequired} defaultValue={v[titleField] ?? ""} className={fieldClass(errors, titleField)} aria-invalid={errors[titleField] ? true : undefined} aria-describedby={describedBy(errors, titleField)}>
+                <option value="">{titleRequired ? "Choose" : "None"}</option>
                 <option value="MR">Mr</option>
                 <option value="MRS">Mrs</option>
                 <option value="MS">Ms</option>
               </select>
+              <FieldError name={titleField} errors={errors} />
             </label>
             <label className={label}>
               Given name

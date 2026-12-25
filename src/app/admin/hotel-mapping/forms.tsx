@@ -16,12 +16,13 @@ function Message({ state }: { state: MappingFormState }) {
 }
 
 // One hotel found by name: link it to a supplier layer hotel id (proposed, not live yet).
-export function ProposeForm({ propertyId, layerHotelIds }: { propertyId: string; layerHotelIds: string[] }) {
+export function ProposeForm({ supplier, propertyId, layerHotelIds }: { supplier: string; propertyId: string; layerHotelIds: string[] }) {
   const [state, formAction, pending] = useActionState<MappingFormState, FormData>(proposeMappingAction, null);
   const listId = `layer-ids-${propertyId}`;
   return (
     <form action={formAction} className="flex flex-col gap-2">
       <Message state={state} />
+      <input type="hidden" name="supplier" value={supplier} />
       <input type="hidden" name="propertyId" value={propertyId} />
       <div className="flex flex-wrap items-end gap-2">
         <label className={label}>

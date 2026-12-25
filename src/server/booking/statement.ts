@@ -4,6 +4,7 @@ import { formatUsd } from "@/lib/money";
 import { formatMinor } from "@/lib/supplier-money";
 import { withPdfTimeout } from "@/server/booking/pdf-safety";
 import { db } from "@/server/db";
+import { feeTotals } from "@/server/supplier/price";
 import type { PriceBreakdown } from "@/server/supplier/types";
 
 // The booking statement (mockup 22, owner decision 18.11.2026): a PDF from Apolles to the agency
@@ -102,8 +103,9 @@ export async function renderStatement(agencyId: string, bookingId: string): Prom
   } else if (b.status === "CANCEL_PENDING") {
     line("A cancellation is waiting for the hotel to confirm. The refund follows.", { muted: true });
   }
-  if (price?.dueAtPropertyTotal) {
-    line(`Not included: ${formatMinor(price.dueAtPropertyTotal.minor, price.dueAtPropertyTotal.currency)} paid by the guest at the hotel (taxes and fees).`, { muted: true });
+  const atHotel = feeTotals(price);
+  if (atHotel.length > 0) {
+    line(`Not included: ${atHotel.map((fee) => formatMinor(fee.minor, fee.currency)).join(" and ")} paid by the guest at the hotel (taxes and fees).`, { muted: true });
   }
 
   doc.moveDown(1.2);

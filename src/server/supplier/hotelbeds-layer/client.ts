@@ -3,12 +3,12 @@ import { removeNul } from "@/lib/strip-nul";
 import { db } from "@/server/db";
 import { forLog } from "@/server/supplier/mask";
 import { SupplierNotSent, SupplierOutcomeUnknown, SupplierResponseTooLarge, SupplierTimeout, SupplierUnavailable } from "@/server/supplier/expedia/client";
-import { type Env, type LayerConfig, readLayerConfig } from "./config";
+import { type Env, type LayerConfig, type LayerSupplierId, readLayerConfig } from "./config";
 
 // The one HTTP client for the supplier layer service (README of the layer: /v1/search,
 // /v1/quotes, /v1/bookings). Every call carries the x-api-key header, has a timeout, never
 // follows a redirect, reads at most MAX_RESPONSE_BYTES, and is written to SupplierCallLog
-// (supplier "hotelbeds") with guest data masked. Nothing is ever retried here: a call that may
+// (under the supplier it is for) with guest data masked. Nothing is ever retried here: a call that may
 // have changed something at the layer (book, cancel) and got no clear answer is
 // SupplierOutcomeUnknown. HTTP answers are returned as they are; the adapter decides what each
 // one means. Error messages never carry a body or the key.
@@ -27,6 +27,7 @@ function maskLayer(value: unknown): unknown {
 }
 
 export type LayerRequest = {
+  supplier: LayerSupplierId; // which supplier the call is for: written on its log row
   method: "GET" | "POST";
   path: string; // e.g. "/v1/search"; built by the adapter from checked values only
   body?: unknown;
@@ -57,13 +58,13 @@ async function readText(response: Response): Promise<string> {
   return text + decoder.decode();
 }
 
-async function writeLog(entry: { method: string; path: string; status: number | null; durationMs: number; affiliateReferenceId?: string | undefined; searchRef?: string | undefined; requestBody: unknown; responseBody?: unknown; error?: string }): Promise<void> {
+async function writeLog(entry: { supplier: LayerSupplierId; method: string; path: string; status: number | null; durationMs: number; affiliateReferenceId?: string | undefined; searchRef?: string | undefined; requestBody: unknown; responseBody?: unknown; error?: string }): Promise<void> {
   const requestBody = forLog(maskLayer(entry.requestBody)) as Prisma.InputJsonValue | undefined;
   const responseBody = forLog(maskLayer(entry.responseBody)) as Prisma.InputJsonValue | undefined;
   try {
     await db.supplierCallLog.create({
       data: {
-        supplier: "hotelbeds",
+        supplier: entry.supplier,
         method: entry.method,
         path: entry.path,
         status: entry.status,
@@ -116,12 +117,12 @@ export async function layerRequest(request: LayerRequest, env: Env = process.env
     const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
     const tooLarge = error instanceof SupplierResponseTooLarge;
     const kind = timedOut ? "timeout" : tooLarge ? "too_large" : "network";
-    await writeLog({ method: request.method, path: request.path, status: null, durationMs: elapsed(), affiliateReferenceId: request.affiliateReferenceId, searchRef: request.logRef, requestBody: request.body, error: kind });
+    await writeLog({ supplier: request.supplier, method: request.method, path: request.path, status: null, durationMs: elapsed(), affiliateReferenceId: request.affiliateReferenceId, searchRef: request.logRef, requestBody: request.body, error: kind });
     if (request.changesState) throw new SupplierOutcomeUnknown(`${what}: no clear answer (${kind})`);
     if (tooLarge) throw error;
     if (timedOut) throw new SupplierTimeout(`${what} timed out`);
     throw new SupplierUnavailable(`${what} could not be reached`);
   }
-  await writeLog({ method: request.method, path: request.path, status, durationMs: elapsed(), affiliateReferenceId: request.affiliateReferenceId, searchRef: request.logRef, requestBody: request.body, responseBody: data });
+  await writeLog({ supplier: request.supplier, method: request.method, path: request.path, status, durationMs: elapsed(), affiliateReferenceId: request.affiliateReferenceId, searchRef: request.logRef, requestBody: request.body, responseBody: data });
   return { status, data };
 }

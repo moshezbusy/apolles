@@ -54,15 +54,15 @@ export function startupProblems(env: Env): string[] {
   if (isSet(env, "TOTP_ENCRYPTION_KEY") && !isValidTotpKey(env.TOTP_ENCRYPTION_KEY ?? "")) {
     problems.push("TOTP_ENCRYPTION_KEY must be 32 random bytes written as base64 (make one with: openssl rand -base64 32).");
   }
-  // The second supplier (Hotelbeds through the supplier layer) and the temporary staging-only
+  // The suppliers behind the supplier layer (Hotelbeds, TBO) and the temporary staging-only
   // currency conversion: the conversion is refused in production (fxProblems says so).
-  let suppliers: ReturnType<typeof readSupplierList> = { main: null, hotelbeds: false };
+  let suppliers: ReturnType<typeof readSupplierList> = { main: null, extras: [] };
   try {
     suppliers = readSupplierList(env);
   } catch (error) {
     problems.push(error instanceof Error ? `${error.message}.` : "SUPPLIERS cannot be read.");
   }
-  if (suppliers.hotelbeds) problems.push(...layerConfigProblems(env));
+  if (suppliers.extras.length > 0) problems.push(...layerConfigProblems(env));
   problems.push(...fxProblems(env));
   if (appEnv !== "production") return problems;
   if (suppliers.main === "fake") {

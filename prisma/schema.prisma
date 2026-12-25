@@ -544,6 +544,9 @@ model Booking {
   cancelPenalties         Json // CancelPenalty[]
   nonrefundableDateRanges Json
   amenities               String[]      @default([]) // what the rate includes, as the supplier named it (plan 8f)
+  // The final rate conditions of the price check, as plain text lines (TBO): what is included,
+  // promotions, supplements, conditions. Shown on the review page before booking.
+  rateRemarks             String[]      @default([])
   priceCheckToken         String // from the search snapshot; server-only
   bookToken               String? // from the last price check; server-only
   priceCheckedAt          DateTime?
@@ -959,7 +962,7 @@ enum SupplierHotelMapStatus {
   REJECTED
 }
 
-// "This property is this supplier-layer hotel" (owner decision 2026-11-23: Hotelbeds through the
+// "This property is this supplier-layer hotel" (owner decision 2026-11-23: Hotelbeds; 2026-12-25: TBO, through the
 // supplier layer, hotel mapping only from a list an admin approved). Only APPROVED links are
 // searched with the second supplier; a proposed or rejected one never is. Changed only on
 // /admin/hotel-mapping (src/server/admin/hotel-mapping.ts), each change with an audit row.
@@ -1070,7 +1073,7 @@ model AssistantConnection {
 model SupplierStatement {
   id           String                  @id @default(cuid())
   month        String // "YYYY-MM"
-  supplier     String // "expedia" | "hotelbeds"
+  supplier     String // "expedia" | "hotelbeds" | "tbo"
   fileName     String
   uploadedById String
   uploadedAt   DateTime                @default(now())

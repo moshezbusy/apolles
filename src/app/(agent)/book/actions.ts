@@ -30,7 +30,7 @@ function inputErrorState(error: BookingInputInvalid | BookingRateExpired, values
   if (error instanceof BookingInputInvalid) {
     for (const path of error.fields) {
       const field = formFieldOf(path);
-      if (field) fields[field] ??= "Check this field.";
+      if (field) fields[field] ??= error.fieldMessages[path] ?? "Check this field.";
     }
   }
   return { status: "error", message: error.message, values, ...(Object.keys(fields).length > 0 ? { fields } : {}) };
