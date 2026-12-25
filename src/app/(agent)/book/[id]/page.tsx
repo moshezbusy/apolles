@@ -7,7 +7,7 @@ import { alertError, alertInfo, card, link, pageTitle, sectionTitle } from "@/co
 import { formatUsd } from "@/lib/money";
 import { supportContact, termsLinks } from "@/server/app-info";
 import { requireAgent } from "@/server/auth/guards";
-import { BookingUnavailable, getBooking, getBookingRooms, prepareReview } from "@/server/booking/service";
+import { BookingUnavailable, conditionsKey, getBooking, getBookingRooms, prepareReview } from "@/server/booking/service";
 import { getContent } from "@/server/content/content-cache";
 import { supplierContextFrom } from "@/server/supplier-context";
 import type { CancelPenalty, PriceBreakdown, PropertyContent } from "@/server/supplier/types";
@@ -259,6 +259,7 @@ export default async function ReviewPage({ params }: { params: Params }) {
               action={bookAction}
               bookingId={b.id}
               expectedTotal={b.totalMinor}
+              conditionsKey={conditionsKey(b.rateRemarks)}
               terms={termsLinks()}
               canPay={shortfall === 0}
               quoteCheck={fromQuote?.needsCheck === true}

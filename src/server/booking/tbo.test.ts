@@ -8,7 +8,7 @@ import type { BookInput, BookingSupplier, Offer, PriceBreakdown, PriceCheckRef, 
 import { credit, getBalance } from "@/server/wallet/ledger";
 import { resetTestDb } from "@/test/db";
 import { updateDraftGuests } from "./drafts";
-import { BookingInputInvalid, book, cancel, cancelQuote, createDraft, prepareReview, reconcile, roomsOf } from "./service";
+import { BookingInputInvalid, book, cancel, cancelQuote, conditionsKey, createDraft, prepareReview, reconcile, roomsOf } from "./service";
 
 // A TBO booking from the search to the cancellation (docs/decisions/2026-12-25-tbo-third-supplier.md).
 // The supplier is a stand-in kept in memory: nothing reaches the network and nothing real is
@@ -30,6 +30,7 @@ class StandIn implements SupplierAdapter, BookingSupplier {
   refs: PriceCheckRef[] = [];
   booked: BookInput | null = null;
   status = "booked";
+  note = false; // the layer's review note
   half: number | null = null; // the charge of a partial penalty; null: the whole price
   total = 20_001;
   check: () => PriceCheckResult = () => ({ status: "sold_out" });
@@ -61,6 +62,7 @@ class StandIn implements SupplierAdapter, BookingSupplier {
   private view(): RetrievedItinerary {
     return {
       itineraryId: "TB-1",
+      ...(this.note ? { reviewNeeded: true } : {}),
       rooms: this.booked!.rooms.map((room, i) => ({ id: `ref-${i + 1}`, status: this.status as "booked", hotelConfirmationId: null, cancelLink: this.status === "booked" ? "ref" : null, givenName: room.givenName, familyName: room.familyName })),
     };
   }
@@ -123,7 +125,7 @@ describe("a TBO booking", () => {
     const { bookingId } = await draft();
     const review = await prepareReview(ctx(), bookingId, deps(later(1)));
     if (review.kind !== "ready") throw new Error("not ready");
-    expect(await book(ctx(), bookingId, { acceptedTerms: true, expectedTotalMinor: review.booking.totalMinor }, deps(later(2)))).toEqual({ kind: "confirmed", bookingId });
+    expect(await book(ctx(), bookingId, { acceptedTerms: true, expectedTotalMinor: review.booking.totalMinor, conditionsKey: conditionsKey(review.booking.rateRemarks) }, deps(later(2)))).toEqual({ kind: "confirmed", bookingId });
     return bookingId;
   }
 
@@ -184,7 +186,7 @@ describe("a TBO booking", () => {
     const review = await prepareReview(ctx(), bookingId, deps(later(1)));
     if (review.kind !== "ready") throw new Error("not ready");
     tbo.status = "cancelled";
-    expect(await book(ctx(), bookingId, { acceptedTerms: true, expectedTotalMinor: review.booking.totalMinor }, deps(later(2)))).toEqual({ kind: "failed", bookingId });
+    expect(await book(ctx(), bookingId, { acceptedTerms: true, expectedTotalMinor: review.booking.totalMinor, conditionsKey: conditionsKey(review.booking.rateRemarks) }, deps(later(2)))).toEqual({ kind: "failed", bookingId });
     expect(await getBalance("A")).toEqual({ balanceCents: 500_000, heldCents: 0 });
   });
 
@@ -207,5 +209,44 @@ describe("a TBO booking", () => {
   it("special requests do not reach this supplier's hotels, so none is taken (never a false promise)", async () => {
     await expect(draft(guestsTwo, { specialRequests: { options: ["HIGH_FLOOR"], text: "" } })).rejects.toThrow("This rate does not take special requests. Remove them, or ask the hotel directly.");
     await expect(draft(guestsTwo, { specialRequests: { options: [], text: "" } })).resolves.toBeTruthy();
+  });
+
+  it("rate conditions that changed after the page was drawn: nothing is held or sent until they are read", async () => {
+    const { bookingId } = await draft();
+    const review = await prepareReview(ctx(), bookingId, deps(later(1)));
+    if (review.kind !== "ready") throw new Error("not ready");
+    const terms = { refundable: true, cancelPenalties: [penalty(20_001)], remarks: ["No breakfast"] };
+    tbo.check = () => final(20_001, 20_001, { terms });
+    await prepareReview(ctx(), bookingId, deps(later(3))); // another tab
+    const seen = { acceptedTerms: true, expectedTotalMinor: 20_001 };
+    for (const key of [conditionsKey(review.booking.rateRemarks), undefined]) expect(await book(ctx(), bookingId, { ...seen, conditionsKey: key }, deps(later(4)))).toMatchObject({ kind: "review_again" });
+    expect(tbo.log).not.toContain("book");
+    expect(await book(ctx(), bookingId, { ...seen, conditionsKey: conditionsKey(["No breakfast"]) }, deps(later(4)))).toMatchObject({ kind: "confirmed" });
+  });
+
+  it("a note the supplier layer leaves only after the confirmation still reaches an admin", async () => {
+    const bookingId = await booked();
+    expect((await read(bookingId)).needsAttention).toBe(false);
+    const queued = await db.job.findMany({ where: { kind: "booking.reconcile", payload: { path: ["bookingId"], equals: bookingId } }, orderBy: { runAt: "asc" } });
+    expect(queued.map((job) => job.runAt)).toEqual(expect.arrayContaining([later(8), later(62)]));
+    await reconcile(bookingId, deps(later(8)));
+    expect((await read(bookingId)).needsAttention).toBe(false); // no note: nothing
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    tbo.note = true;
+    await reconcile(bookingId, deps(later(62)));
+    expect(await read(bookingId)).toMatchObject({ status: "CONFIRMED", needsAttention: true });
+    expect(await getBalance("A")).toEqual({ balanceCents: 500_000 - 20_001, heldCents: 0 });
+  });
+
+  it("a cancellation still waiting with nothing sent is charged once for the stay when it is sent", async () => {
+    tbo.half = 5_000;
+    tbo.check = () => final(20_001, 5_000);
+    const bookingId = await booked();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    // The agent cancelled while it was free, and the app stopped before anything was sent.
+    await db.booking.update({ where: { id: bookingId }, data: { status: "CANCEL_PENDING", cancelChargeMinor: 0, cancelRequestedAt: new Date("2027-03-20T00:00:00Z") } });
+    expect(await reconcile(bookingId, deps(new Date("2027-04-05T00:00:00Z")))).toBe("cancelled");
+    expect(await getBalance("A")).toEqual({ balanceCents: 500_000 - 5_000, heldCents: 0 });
+    expect(await read(bookingId)).toMatchObject({ cancelChargeMinor: 5_000 });
   });
 });

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { fitsShortName } from "@/lib/guest-name";
-import type { Money } from "@/lib/supplier-money";
+import { currencyExponent, type Money } from "@/lib/supplier-money";
 import { db } from "@/server/db";
 import {
   SupplierAuthError,
@@ -77,12 +77,11 @@ type Rules = {
   foreignFees: boolean; // fees paid at the hotel are kept in the hotel's currency
   finalTerms: boolean; // the price check's cancellation terms are compared and handed on
   guestTitles: boolean; // every guest needs a title and a short plain name
-  ratePrefix: string; // of our rate ids: says nothing about the supplier
 };
 const NO_LIMIT = Number.MAX_SAFE_INTEGER;
 const RULES: Record<LayerSupplierId, Rules> = {
-  hotelbeds: { maxRooms: 1, maxAdults: NO_LIMIT, maxChildren: NO_LIMIT, nationalityRequired: false, usdConversion: true, foreignFees: false, finalTerms: false, guestTitles: false, ratePrefix: "h" },
-  tbo: { maxRooms: 6, maxAdults: 6, maxChildren: 4, nationalityRequired: true, usdConversion: false, foreignFees: true, finalTerms: true, guestTitles: true, ratePrefix: "t" },
+  hotelbeds: { maxRooms: 1, maxAdults: NO_LIMIT, maxChildren: NO_LIMIT, nationalityRequired: false, usdConversion: true, foreignFees: false, finalTerms: false, guestTitles: false },
+  tbo: { maxRooms: 6, maxAdults: 6, maxChildren: 4, nationalityRequired: true, usdConversion: false, foreignFees: true, finalTerms: true, guestTitles: true },
 };
 const TITLE_TEXT: Record<GuestTitle, string> = { MR: "Mr", MRS: "Mrs", MS: "Ms" };
 
@@ -94,7 +93,7 @@ const rateOffer = z.object({
   environment: z.enum(["test", "production"]),
   hotelId: z.string().min(1).max(100),
   ratePlanName: z.string().max(300).optional(),
-  rooms: z.array(z.object({ occupancyIndex: z.number().int(), supplierRoomCode: z.string().max(300), roomName: z.string().max(300) })).min(1),
+  rooms: z.array(z.object({ occupancyIndex: z.number().int(), supplierRoomCode: z.string().max(200), roomName: z.string().max(300) })).min(1),
   board: z.string().max(20).optional(),
   total: money,
   payAtHotel: z.array(money).optional(),
@@ -103,16 +102,22 @@ const rateOffer = z.object({
   checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   occupancy: z.array(occupancy),
+});
+// What only TBO's offers are read for.
+const tboOffer = rateOffer.extend({
+  rooms: z.array(z.object({ occupancyIndex: z.number().int(), supplierRoomCode: z.string().max(300), roomName: z.string().max(300) })).min(1),
+  // `text`: a cancellation rule the layer could not turn into an amount.
+  cancellation: rateOffer.shape.cancellation.extend({ text: z.string().optional() }),
   // TBO: what is included, promotions, supplements, rate conditions, as plain text. Never cut:
   // an answer beyond these limits does not read at all.
   remarks: z.array(z.string().max(50_000)).max(500).optional(),
 });
-type RateOffer = z.infer<typeof rateOffer>;
+type RateOffer = z.infer<typeof rateOffer> & Partial<Pick<z.infer<typeof tboOffer>, "remarks">> & { cancellation: { text?: string } };
 const searchAnswer = z.object({ offers: z.array(z.unknown()) });
 const quoteAnswer = z.object({
   quoteId: z.string().min(1).max(100),
   environment: z.enum(["test", "production"]),
-  offer: rateOffer,
+  offer: z.unknown(),
   priceChanged: z.boolean(),
   cancellationChanged: z.boolean(),
 });
@@ -157,9 +162,28 @@ export async function approvedLinks(supplier: LayerSupplierId, propertyIds: stri
 }
 
 // The supplier's own name inside its texts is never shown to agents (owner decision 2026-11-23).
-const OWN_NAME = /\b(?:https?:\/\/)?(?:[a-z0-9-]+\.)*tbo(?:\s*holidays?)?(?:\.[a-z]{2,3})*\b/gi;
+// Word by word (never one pattern over the whole text: these texts can be very long). A web or
+// mail address with the name in it goes as a whole; "outbound" and the like stay.
+const OWN_NAME = /(?<![a-z])tbo[a-z0-9_-]*/gi;
+const OWN_ADDRESS = /tbo[a-z0-9-]{0,60}\.(?:com|net|org|in|co|ae|io)(?![a-z])/i;
 function withoutOwnName(text: string): string {
-  return text.replace(OWN_NAME, "the supplier");
+  return text
+    .replace(/\bTravel\s{1,5}Boutique(?:\s{1,5}Online)?\b|\bTek\s{0,5}Travels?\b/gi, "the supplier")
+    .replace(/[^\s,;()"'<>]+/g, (word) => {
+      if (!/tbo/i.test(word)) return word;
+      if (word.length <= 300 && OWN_ADDRESS.test(word)) return `the supplier${/[.:!?]$/.exec(word)?.[0] ?? ""}`;
+      return word.replace(OWN_NAME, "the supplier");
+    })
+    .replace(/the supplier\s{1,5}holidays?\b/gi, "the supplier");
+}
+
+function knownCurrency(currency: string): boolean {
+  try {
+    currencyExponent(currency);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // The whole total over the rooms, to the cent: evenly, the odd cents on the first rooms.
@@ -224,6 +248,10 @@ export class SupplierLayer implements SupplierAdapter, BookingSupplier {
     return this.rules.usdConversion ? readFxRule(this.env) : null;
   }
 
+  private get offerShape() {
+    return this.supplier === "tbo" ? tboOffer : rateOffer;
+  }
+
   private roomsAllowed(rooms: Occupancy[]): boolean {
     const { maxRooms, maxAdults, maxChildren } = this.rules;
     return rooms.length >= 1 && rooms.length <= maxRooms && rooms.every((room) => room.adults <= maxAdults && room.childAges.length <= maxChildren);
@@ -255,7 +283,7 @@ export class SupplierLayer implements SupplierAdapter, BookingSupplier {
     const dueAtProperty: DueAtProperty[] = [];
     for (const fee of raw.payAtHotel ?? []) {
       if (this.rules.foreignFees) {
-        if (fee.minor < 0) return null;
+        if (fee.minor < 0 || !knownCurrency(fee.currency)) return null; // a fee we cannot show: not sold
         dueAtProperty.push({ kind: "mandatory_fee", amount: fee, localAmount: null });
         continue;
       }
@@ -275,6 +303,15 @@ export class SupplierLayer implements SupplierAdapter, BookingSupplier {
     // TBO: a non-refundable rate with no charge listed comes with one "from 1970": a stand-in
     // date, not a term to show. "Non-refundable" already says it all.
     const listed = this.rules.finalTerms && !raw.cancellation.refundable ? raw.cancellation.penalties.filter((p) => !(Date.parse(p.from) < Date.parse("2000-01-01T00:00:00Z"))) : raw.cancellation.penalties;
+    // TBO: sold only when the listed terms are the whole truth, because the refund is worked out
+    // from them. Not when a rule did not read, when a refundable rate lists no charge at all, or
+    // when a rate that is no longer refundable lists a charge below the full price (we would show
+    // one amount and charge another).
+    if (this.rules.finalTerms) {
+      const { refundable, text } = raw.cancellation;
+      if (refundable && (listed.length === 0 || text)) return null;
+      if (!refundable && listed.some((p) => p.amount.minor < raw.total.minor)) return null;
+    }
     const sorted = [...listed].sort((a, b) => Date.parse(a.from) - Date.parse(b.from));
     if (sorted.some((p) => !Number.isFinite(Date.parse(p.from)))) return null;
     const checkinEnd = `${raw.checkIn}T00:00:00Z`;
@@ -297,12 +334,12 @@ export class SupplierLayer implements SupplierAdapter, BookingSupplier {
     const roomPrices: PriceBreakdown[] =
       rooms.length === 1 ? [price] : splitEvenly(total, rooms.length).map((share) => ({ total: share, lines: [{ kind: "room_rate", amount: share }], dueAtProperty: [], dueAtPropertyTotal: null, nights }));
     const board = raw.board ? BOARD_TEXT[raw.board.toUpperCase()] : undefined;
-    const roomName = this.ownText(room.roomName).trim().slice(0, 300) || "Room";
+    const roomName = this.ownText(this.supplier === "tbo" ? room.roomName.replace(/,(?=[^\s\d]|\d+ )/g, ", ") : room.roomName).trim().slice(0, 300) || "Room";
     return {
       propertyId,
       roomId: SAFE_ROOM_ID.test(room.supplierRoomCode) ? room.supplierRoomCode : opaqueId("r", room.supplierRoomCode),
       roomName,
-      rateId: opaqueId(this.rules.ratePrefix, raw.offerId),
+      rateId: opaqueId("h", raw.offerId),
       refundable: raw.cancellation.refundable,
       bedGroups: [{ id: "1", description: "Bed type as assigned by the hotel", priceCheckToken: raw.offerId }],
       cancelPenalties,
@@ -351,7 +388,7 @@ export class SupplierLayer implements SupplierAdapter, BookingSupplier {
     const byProperty = new Map<string, Offer[]>();
     for (const item of parsed.data.offers) {
       // One offer that does not read is dropped, not the whole search.
-      const offer = rateOffer.safeParse(item);
+      const offer = this.offerShape.safeParse(item);
       if (!offer.success) continue;
       const propertyId = propertyOf.get(offer.data.hotelId);
       if (!propertyId) continue; // a hotel we did not ask for
@@ -369,8 +406,9 @@ export class SupplierLayer implements SupplierAdapter, BookingSupplier {
     if (answer.status === 409 || answer.status === 410) return { status: "sold_out" };
     if (answer.status !== 200) throw readFailure(answer, "the price check");
     const parsed = quoteAnswer.safeParse(answer.data);
-    if (!parsed.success) throw new SupplierUnavailable("Supplier layer quote could not be read");
-    const quote = parsed.data;
+    const quotedOffer = parsed.success ? this.offerShape.safeParse(parsed.data.offer) : null;
+    if (!parsed.success || !quotedOffer?.success) throw new SupplierUnavailable("Supplier layer quote could not be read");
+    const quote = { ...parsed.data, offer: quotedOffer.data as RateOffer };
     // Another environment, another offer, or new cancellation terms: never booked as shown. The
     // agent searches again and sees the current terms (the stored terms would be out of date).
     if (quote.environment !== this.environment || quote.offer.offerId !== ref.token) return { status: "sold_out" };

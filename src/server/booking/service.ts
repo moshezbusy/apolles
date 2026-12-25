@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Booking, BookingRoom, BookingStatus, Prisma } from "@/generated/prisma/client";
 import { GUEST_NAME_PATTERN } from "@/lib/guest-name";
@@ -69,6 +69,9 @@ const PRICE_CHECK_LIMIT = { limit: 12, windowMs: 10 * 60_000 };
 const RECONCILE_DELAY_MS = 2 * 60_000;
 const QUICK_RECHECK_MS = 30_000; // the supplier accepted the booking but its status could not be read yet
 const QUICK_RECHECKS = 4;
+// A supplier that can still drop a booking minutes after it said yes (TBO: the layer looks again
+// 2 minutes later and only leaves a note): our own looks at the note, after the confirmation.
+const NOTE_CHECKS_MS = [6 * 60_000, 60 * 60_000];
 const SAFETY_NET_MS = 5 * 60_000; // queued with every pending change, before the supplier call
 const CANCEL_RESTORE_AFTER_MS = 30 * 60_000; // a cancellation still "booked" this long after the request did not go through
 // After a cancellation was put back, the supplier is looked at again at these times: a
@@ -496,11 +499,16 @@ async function lockBookingAsRead(tx: Prisma.TransactionClient, read: Booking, re
   }
 }
 
+// A short name for a set of rate conditions: the review page sends it back with the booking.
+export function conditionsKey(remarks: string[]): string {
+  return createHash("sha256").update(JSON.stringify(remarks)).digest("hex").slice(0, 32);
+}
+
 // Screen 11's one button: "Book and pay USD … from balance".
 export async function book(
   ctx: BookingContext,
   bookingId: string,
-  confirm: { acceptedTerms: boolean; expectedTotalMinor: number },
+  confirm: { acceptedTerms: boolean; expectedTotalMinor: number; conditionsKey?: string | undefined },
   deps: Deps = {},
 ): Promise<BookOutcome> {
   const now = deps.now ?? new Date();
@@ -516,6 +524,10 @@ export async function book(
   // The total the agent saw must still be the checked total (the browser's number is only compared).
   if (confirm.expectedTotalMinor !== booking.totalMinor) {
     return { kind: "review_again", message: "The price changed. Review the new price before booking." };
+  }
+  // And the rate conditions on their page must be the ones of the last price check.
+  if ((confirm.conditionsKey ?? conditionsKey([])) !== conditionsKey(booking.rateRemarks)) {
+    return { kind: "review_again", message: "The rate conditions changed. Reload this page and read them before booking." };
   }
   // The rooms sent are the rooms price-checked (the same rows): every one of them, adding up to
   // the total about to be held. Anything else holds nothing and sends nothing.
@@ -642,13 +654,12 @@ async function settlePending(
       { itineraryId: found.itineraryId, links: { ...links, ...(theirs?.cancelLink ? { cancel: theirs.cancelLink } : {}) }, roomId: theirs?.id ?? null, hotelConfirmationId: theirs?.hotelConfirmationId ?? null },
       actorUserId,
       confirmedReason,
+      wholeStay(booking) ? NOTE_CHECKS_MS.map((ms) => new Date((deps.now ?? new Date()).getTime() + ms)) : [],
     );
     await fillRoomsFromSupplier(booking.id, deps, found);
     // Booked, and the supplier asks for a person to look (the supplier layer's review reason:
     // e.g. its final price is not the approved one). The booking stays confirmed.
-    if (found.reviewNeeded && (await db.$transaction((tx) => flagForAdmin(tx, booking.id, "The supplier confirmed the booking with a note that needs a review: check it at the supplier")))) {
-      console.error(`booking ${booking.reference}: confirmed with a supplier review note, needs an admin`);
-    }
+    if (found.reviewNeeded) await flagSupplierNote(booking);
     return "confirmed";
   }
   if ((oneRoom || wholeStay(booking)) && sameRooms && found.rooms.every((room) => room.status === "cancelled")) {
@@ -661,6 +672,12 @@ async function settlePending(
     console.error(`booking ${booking.reference}: not booked at the supplier as expected, needs an admin`);
   }
   return "wait";
+}
+
+async function flagSupplierNote(booking: Booking): Promise<void> {
+  if (await db.$transaction((tx) => flagForAdmin(tx, booking.id, "The supplier confirmed the booking with a note that needs a review: check it at the supplier"))) {
+    console.error(`booking ${booking.reference}: confirmed with a supplier review note, needs an admin`);
+  }
 }
 
 // A room's stored guests as names, in their order (adults first, then children).
@@ -723,6 +740,7 @@ async function confirmBooking(
   supplier: { itineraryId: string; links: SupplierLinks; roomId?: string | null; hotelConfirmationId?: string | null },
   actorUserId: string | null,
   reason: string,
+  lookAgainAt: Date[] = [],
 ): Promise<void> {
   // Capture first (idempotent): if anything fails after it, reconcile captures again (a no-op)
   // and finishes the move.
@@ -747,6 +765,7 @@ async function confirmBooking(
     // Plan 5d: from a quote, the quote is booked once all its picked destinations are.
     await syncQuoteOfBooking(tx, bookingId);
     await queueEmail(tx, bookingId, "confirmed");
+    for (const at of lookAgainAt) await scheduleReconcile(bookingId, at, tx);
     // Email #19, its own job (a failure there never repeats the confirmation email).
     const charged = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { agencyId: true } });
     await enqueue("email.low-balance", { agencyId: charged.agencyId }, { dedupeKey: `email.low-balance:${bookingId}` }, tx);
@@ -925,6 +944,17 @@ export async function reconcile(bookingId: string, deps: Deps = {}): Promise<"co
     }
     // Confirmed, but the retrieve after booking failed: the safety-net job fills the rooms now.
     if (!booking.needsAttention) await fillRoomsFromSupplier(booking.id, deps);
+    // The later looks at a note the supplier layer may have left since (NOTE_CHECKS_MS).
+    if (wholeStay(booking)) {
+      try {
+        const found = await supplierView(booking, supplier);
+        if (!found || found.reviewNeeded || found.rooms.some((room) => room.status !== "booked")) await flagSupplierNote(booking);
+      } catch (error) {
+        if (!(error instanceof SupplierError)) throw error;
+        // Not readable now: again in an hour, for two days after the confirmation.
+        if (booking.confirmedAt && now.getTime() - booking.confirmedAt.getTime() < LATE_NOT_FOUND_GIVE_UP_MS) await scheduleReconcile(booking.id, new Date(now.getTime() + HOUR_MS));
+      }
+    }
     return "nothing";
   }
 

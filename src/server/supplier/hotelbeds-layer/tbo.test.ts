@@ -64,7 +64,7 @@ describe("supplier layer adapter (TBO)", () => {
       const [hotel] = await tbo().searchAvailability(QUERY);
       expect(calls[0]!.body).toMatchObject({ suppliers: ["tbo"], hotelIds: [HOTEL], nationality: "IL", currency: "USD" });
       expect(hotel!.offers).toHaveLength(1);
-      expect(hotel!.offers[0]).toMatchObject({ supplier: "tbo", roomName: name, price: { total: { minor: 24_680, currency: "USD" } } });
+      expect(hotel!.offers[0]).toMatchObject({ supplier: "tbo", roomName: "Deluxe Room, 1 King Bed, NonSmoking", price: { total: { minor: 24_680, currency: "USD" } } });
       expect(JSON.stringify([hotel!.offers[0]!.rateId, hotel!.offers[0]!.roomId])).not.toMatch(/tbo/i);
       expect(await db.supplierCallLog.findMany({ select: { supplier: true } })).toEqual([{ supplier: "tbo" }]);
     });
@@ -123,6 +123,33 @@ describe("supplier layer adapter (TBO)", () => {
     answers([200, searchAnswer([offerOf({ cancellation: { refundable: false, penalties: [{ from: "1970-01-01T00:00:00Z", amount: { minor: 24_680, currency: "USD" } }] } })])]);
     const [hotel] = await tbo().searchAvailability(QUERY);
     expect(hotel!.offers[0]).toMatchObject({ refundable: false, cancelPenalties: [] });
+  });
+
+  it("a rate whose cancellation terms are not fully known, or a fee in a currency we cannot show, is not sold", async () => {
+    const usd = (minor: number) => ({ minor, currency: "USD" });
+    const full = { from: "2027-04-08T00:00:00Z", amount: usd(24_680) };
+    const sold = async (over: Record<string, unknown>) => {
+      answers([200, searchAnswer([offerOf(over)])]);
+      return (await tbo().searchAvailability(QUERY)).length === 1;
+    };
+    expect(await sold({ cancellation: { refundable: true, penalties: [full] } })).toBe(true);
+    expect(await sold({ cancellation: { refundable: true, penalties: [full], text: "Weekly 1 from 01-04-2027" } })).toBe(false);
+    expect(await sold({ cancellation: { refundable: true, penalties: [] } })).toBe(false);
+    // Already being charged: a part now and all of it later. We would show one amount and charge another.
+    expect(await sold({ cancellation: { refundable: false, penalties: [{ from: "2027-03-01T00:00:00Z", amount: usd(5_000) }, full] } })).toBe(false);
+    expect(await sold({ cancellation: { refundable: false, penalties: [full] } })).toBe(true);
+    expect(await sold({ payAtHotel: [{ minor: 100, currency: "NIS" }] })).toBe(false);
+  });
+
+  it("the supplier's name goes in all its forms, other words stay, and a very long text is quick", async () => {
+    const quote = (remarks: string[]) => quoteAnswer({}, offerOf({ cancellation: { refundable: true, penalties: [{ from: "2027-04-08T00:00:00Z", amount: { minor: 24_680, currency: "USD" } }] }, remarks }));
+    const hostile = "a-".repeat(24_000);
+    answers([200, quote(["TBOH policy, TBO_Holidays: see https://api.tbotechnology.in/x.", "Travel Boutique Online or TekTravels", "help@tboholidays.com", "Outbound footboard (TBO)", hostile])]);
+    const started = Date.now();
+    const result = await tbo().priceCheck({ propertyId: "900", roomId: "r", rateId: "t", token: OFFER_ID, occupancies: [ROOM], shownTerms: { refundable: true, totalMinor: 24_680, cancelPenalties: [{ start: "2027-04-08T00:00:00Z", end: "2027-04-10T00:00:00Z", amount: { minor: 24_680, currency: "USD" }, nights: null, percent: null }] } });
+    if (result.status === "sold_out") throw new Error("unexpected");
+    expect(result.terms!.remarks).toEqual(["the supplier policy, the supplier: see the supplier.", "the supplier or the supplier", "the supplier", "Outbound footboard (the supplier)", hostile]);
+    expect(Date.now() - started).toBeLessThan(1_500);
   });
 
   describe("price check", () => {

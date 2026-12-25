@@ -114,7 +114,7 @@ export async function bookAction(_previous: BookFormState, formData: FormData): 
     outcome = await book(
       { agencyId, userId, supplierContext: supplierContextFrom(await headers()) },
       bookingId,
-      { acceptedTerms: formData.get("acceptedTerms") === "on", expectedTotalMinor: Number(expected) },
+      { acceptedTerms: formData.get("acceptedTerms") === "on", expectedTotalMinor: Number(expected), conditionsKey: String(formData.get("conditionsKey") ?? "") || undefined },
     );
   } catch (error) {
     if (error instanceof BookingNotFound) notFound();
