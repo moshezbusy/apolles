@@ -1,3 +1,4 @@
+import { serviceChargeMinor, serviceChargeRuleFor } from "@/server/service-charge";
 import type { Booking, BookingStatus, Prisma } from "@/generated/prisma/client";
 import { audit } from "@/server/audit";
 import { db } from "@/server/db";
@@ -68,7 +69,8 @@ export async function prepareQuoteBooking(
     throw error;
   }
   const offers = await snapshotOffers(ctx.agencyId, snapshotId, propertyId, now);
-  const found = matchRate(offers, room);
+  const rule = await serviceChargeRuleFor(ctx.agencyId);
+  const found = matchRate(offers, room, (total) => serviceChargeMinor(rule, total, 1));
   if (found) return { ok: true, rate: { s: snapshotId, p: propertyId, r: found.offer.rateId, b: found.bedGroupId } };
   // The hotel has other rooms: the agent chooses one of them for this destination (any rate of
   // the picked hotel can be booked for it). Nothing at all: the quote stays as it is, to be
@@ -88,6 +90,8 @@ export type OtherRooms = {
   propertyId: string;
   picked: { roomName: string; bedDescription: string; amenities: string[]; quotedMinor: number; currency: string };
   offers: Offer[];
+  // What the agency pays for each offer (same order): the supplier's total plus Apolles' charge.
+  netMinor: number[];
 };
 
 // The page that follows "the picked room is gone": the rooms the picked hotel has now, from the
@@ -111,6 +115,8 @@ export async function otherRooms(agencyId: string, quoteId: string, stayId: stri
   if (!stay || !room || stay.bookings.length > 0) return null;
   const offers = await snapshotOffers(agencyId, snapshotId, room.hotel.propertyId, now);
   if (offers.length === 0) return null;
+  const sorted = [...offers].sort((a, b) => a.price.total.minor - b.price.total.minor);
+  const rule = await serviceChargeRuleFor(agencyId);
   return {
     quoteId: stay.quote.id,
     number: stay.quote.agencyNumber ?? stay.quote.number,
@@ -121,7 +127,8 @@ export async function otherRooms(agencyId: string, quoteId: string, stayId: stri
     hotelName: room.hotel.name,
     propertyId: room.hotel.propertyId,
     picked: { roomName: room.roomName, bedDescription: room.bedDescription, amenities: room.amenities, quotedMinor: sellingMinor(room, stay.quote), currency: room.currency },
-    offers: [...offers].sort((a, b) => a.price.total.minor - b.price.total.minor),
+    offers: sorted,
+    netMinor: sorted.map((o) => o.price.total.minor + serviceChargeMinor(rule, o.price.total.minor, 1)),
   };
 }
 
@@ -137,7 +144,9 @@ function sameInclusions(a: string[], b: string[]): boolean {
 // rate of the same room with the same refund flag, exactly the same inclusions (breakfast, half
 // board: the client was promised them) and the same bed type stands in for it, and of several,
 // the one closest in price to what was quoted. Anything else is not the client's choice.
-export function matchRate(offers: Offer[], room: QuotedRate): { offer: Offer; bedGroupId: string } | null {
+// The room's net is what the agency pays (plan 2026-12-25): offers are compared on the same basis,
+// their total plus Apolles' charge by `chargeOf`.
+export function matchRate(offers: Offer[], room: QuotedRate, chargeOf: (supplierTotalMinor: number) => number = () => 0): { offer: Offer; bedGroupId: string } | null {
   const same = offers.find((o) => o.rateId === room.rateId && o.bedGroups.some((b) => b.id === room.bedGroupId));
   if (same) return { offer: same, bedGroupId: room.bedGroupId };
   let best: { offer: Offer; bedGroupId: string } | null = null;
@@ -145,7 +154,8 @@ export function matchRate(offers: Offer[], room: QuotedRate): { offer: Offer; be
     if (offer.roomId !== room.roomId || offer.refundable !== room.refundable || !sameInclusions(offer.amenities, room.amenities)) continue;
     const bed = offer.bedGroups.find((b) => b.description === room.bedDescription);
     if (!bed) continue;
-    const closer = !best || Math.abs(offer.price.total.minor - room.netMinor) < Math.abs(best.offer.price.total.minor - room.netMinor);
+    const net = (o: Offer) => o.price.total.minor + chargeOf(o.price.total.minor);
+    const closer = !best || Math.abs(net(offer) - room.netMinor) < Math.abs(net(best.offer) - room.netMinor);
     if (closer) best = { offer, bedGroupId: bed.id };
   }
   return best;
@@ -325,7 +335,7 @@ export type QuoteReview = {
   needsCheck: boolean;
 };
 
-type ReviewedBooking = Pick<Booking, "agencyId" | "quoteStayId" | "totalMinor" | "currency" | "roomId" | "rateId" | "bedGroupId" | "refundable" | "cancelPenalties">;
+type ReviewedBooking = Pick<Booking, "agencyId" | "quoteStayId" | "totalMinor" | "serviceChargeMinor" | "currency" | "roomId" | "rateId" | "bedGroupId" | "refundable" | "cancelPenalties">;
 
 // null: not from a quote (or the destination or the client's pick is gone: booking is refused
 // anyway). Reads the agency's own quote only.
@@ -347,7 +357,9 @@ export async function quoteReview(agencyId: string, booking: ReviewedBooking, no
   const quotedMinor = sellingMinor(room, stay.quote);
   const chosenAt = stay.selectedSellMinor !== null && stay.selectedSellMinor !== quotedMinor ? stay.selectedSellMinor : null;
   const profitThenMinor = (chosenAt ?? quotedMinor) - room.netMinor;
-  const profitNowMinor = quotedMinor - booking.totalMinor;
+  // The net now is what the agency pays: the supplier's total plus Apolles' service charge.
+  const netNowMinor = booking.totalMinor + booking.serviceChargeMinor;
+  const profitNowMinor = quotedMinor - netNowMinor;
   const freeThenDay = room.refundable ? room.freeCancelUntil : null;
   const last = lastFreeDay({ refundable: booking.refundable, cancelPenalties: booking.cancelPenalties as unknown as CancelPenalty[] });
   const freeNowDay = last && dayAhead(last, today) ? last : null;
@@ -365,7 +377,7 @@ export async function quoteReview(agencyId: string, booking: ReviewedBooking, no
     priced: quotedSellMinor(room, stay.quote) !== null,
     chosenAtMinor: chosenAt,
     netThenMinor: room.netMinor,
-    netNowMinor: booking.totalMinor,
+    netNowMinor,
     profitThenMinor,
     profitNowMinor,
     clientFreeDay: stay.quote.showCancellation && clientView.kind !== "none" ? (clientView.kind === "free" ? clientView.until : clientView.on) : null,

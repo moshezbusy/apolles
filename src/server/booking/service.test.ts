@@ -1468,3 +1468,117 @@ describe("booking: several rooms", () => {
 });
 
 vi.setConfig({ testTimeout: 30_000 });
+
+describe("booking: Apolles' service charge (plan 2026-12-25)", () => {
+  beforeEach(async () => {
+    await resetTestDb();
+  });
+
+  const tenPercent = () => db.agency.update({ where: { id: "A" }, data: { serviceChargeType: "PERCENT", serviceChargeValue: 1000 } });
+
+  async function chargedDraft(offerIndex = 1) {
+    const { snapshotId, offers } = await setup();
+    await tenPercent();
+    const offer = offers[offerIndex]!;
+    const { bookingId } = await draft(snapshotId, offer);
+    return { bookingId, offer };
+  }
+
+  it("the draft and the price check work it out on the server; the supplier's own total and rooms stay as they are", async () => {
+    const { bookingId, offer } = await chargedDraft();
+    const supplierTotal = offer.price.total.minor;
+    const charge = Math.floor((supplierTotal * 1000 + 5000) / 10000);
+    expect(await db.booking.findUniqueOrThrow({ where: { id: bookingId } })).toMatchObject({ totalMinor: supplierTotal, serviceChargeMinor: charge });
+    const review = await prepareReview(ctx(), bookingId, { supplier: supplier(), now: later(1) });
+    expect(review).toMatchObject({ kind: "ready", priceChanged: false, booking: { totalMinor: supplierTotal, serviceChargeMinor: charge } });
+    const rooms = await db.bookingRoom.findMany({ where: { bookingId } });
+    expect(rooms.reduce((n, r) => n + r.totalMinor, 0)).toBe(supplierTotal);
+  });
+
+  it("book holds and charges the supplier's total plus the charge; the supplier's total alone is refused", async () => {
+    const { bookingId } = await chargedDraft();
+    const review = await prepareReview(ctx(), bookingId, { supplier: supplier(), now: later(1) });
+    if (review.kind !== "ready") throw new Error("not ready");
+    const { totalMinor, serviceChargeMinor } = review.booking;
+    expect(serviceChargeMinor).toBeGreaterThan(0);
+    const s = supplier();
+    expect((await book(ctx(), bookingId, { acceptedTerms: true, expectedTotalMinor: totalMinor }, { supplier: s, now: later(2) })).kind).toBe("review_again");
+    expect(s.calls.book).toBe(0);
+    expect(await book(ctx(), bookingId, { acceptedTerms: true, expectedTotalMinor: totalMinor + serviceChargeMinor }, { supplier: s, now: later(2) })).toEqual({ kind: "confirmed", bookingId });
+    expect(await db.booking.findUniqueOrThrow({ where: { id: bookingId } })).toMatchObject({ status: "CONFIRMED", chargedMinor: totalMinor + serviceChargeMinor });
+    expect(await getBalance("A")).toEqual({ balanceCents: 500_000 - totalMinor - serviceChargeMinor, heldCents: 0 });
+  });
+
+  it("not enough balance: the shortfall counts the charge", async () => {
+    const { snapshotId, offers } = await setup(10_000);
+    await tenPercent();
+    const { bookingId } = await draft(snapshotId, offers[1]!);
+    const review = await prepareReview(ctx(), bookingId, { supplier: supplier(), now: later(1) });
+    if (review.kind !== "ready") throw new Error("not ready");
+    const pays = review.booking.totalMinor + review.booking.serviceChargeMinor;
+    expect(await book(ctx(), bookingId, { acceptedTerms: true, expectedTotalMinor: pays }, { supplier: supplier(), now: later(2) })).toEqual({ kind: "insufficient", shortfallMinor: pays - 10_000 });
+  });
+
+  it("a rule changed after the draft is a changed price at the price check, with the price before kept", async () => {
+    const { bookingId } = await chargedDraft();
+    const before = await db.booking.findUniqueOrThrow({ where: { id: bookingId } });
+    await db.agency.update({ where: { id: "A" }, data: { serviceChargeType: "FIXED", serviceChargeValue: 2_500 } });
+    const review = await prepareReview(ctx(), bookingId, { supplier: supplier(), now: later(1) });
+    expect(review).toMatchObject({ kind: "ready", priceChanged: true, booking: { serviceChargeMinor: 2_500, previousTotalMinor: before.totalMinor, previousServiceChargeMinor: before.serviceChargeMinor } });
+  });
+
+  it("another agency without a rule pays the supplier's price only", async () => {
+    const { snapshotId, offers } = await setup();
+    await tenPercent();
+    const search = await startSearch(ctx("B", "u-B"), { destinationId: "paris", checkin: "2027-04-10", checkout: "2027-04-12", rooms: [{ adults: 2, childAges: [7] }] }, { adapter: supplier(), now: NOW });
+    const offer = ((await db.searchHotel.findFirstOrThrow({ where: { snapshotId: search.snapshotId } })).offers as unknown as Offer[])[1]!;
+    const { bookingId } = await draft(search.snapshotId, offer, "B");
+    expect(await db.booking.findUniqueOrThrow({ where: { id: bookingId } })).toMatchObject({ serviceChargeMinor: 0 });
+    expect(snapshotId).not.toBe(search.snapshotId);
+    expect(offers.length).toBeGreaterThan(1);
+  });
+
+  it("cancelling: free cancellation refunds the charge too; non-refundable keeps all of it", async () => {
+    for (const [index, free] of [[1, true], [0, false]] as const) {
+      await resetTestDb();
+      const { bookingId } = await chargedDraft(index);
+      const review = await prepareReview(ctx(), bookingId, { supplier: supplier(), now: later(1) });
+      if (review.kind !== "ready") throw new Error("not ready");
+      const pays = review.booking.totalMinor + review.booking.serviceChargeMinor;
+      await book(ctx(), bookingId, { acceptedTerms: true, expectedTotalMinor: pays }, { supplier: supplier(), now: later(2) });
+      const b = await db.booking.findUniqueOrThrow({ where: { id: bookingId } });
+      const rooms = await db.bookingRoom.findMany({ where: { bookingId } });
+      expect(cancelQuote(b, rooms, later(10))).toEqual(free ? { allowed: true, chargeMinor: 0, refundMinor: pays } : { allowed: true, chargeMinor: pays, refundMinor: 0 });
+      expect(await cancel(ctx(), bookingId, { expectedChargeMinor: free ? 0 : pays }, { supplier: supplier(), now: later(10) })).toEqual({ kind: "cancelled" });
+      expect(await getBalance("A")).toEqual({ balanceCents: free ? 500_000 : 500_000 - pays, heldCents: 0 });
+    }
+  });
+
+  it("cancelling with a penalty of part of the price: Apolles keeps the same share of its charge", async () => {
+    const { bookingId } = await chargedDraft(1);
+    const review = await prepareReview(ctx(), bookingId, { supplier: supplier(), now: later(1) });
+    if (review.kind !== "ready") throw new Error("not ready");
+    const b = review.booking;
+    const rooms = await db.bookingRoom.findMany({ where: { bookingId } });
+    expect(rooms).toHaveLength(1);
+    const supplierCharge = Math.floor(b.totalMinor / 3);
+    const confirmedB = {
+      ...b,
+      status: "CONFIRMED" as const,
+      chargedMinor: b.totalMinor + b.serviceChargeMinor,
+      refundable: true,
+      nonrefundableDateRanges: [],
+      cancelPenalties: [{ start: "2027-03-01T00:00:00.000+00:00", end: "2027-04-10T00:00:00.000+00:00", amount: { minor: supplierCharge, currency: b.currency } }],
+    };
+    const kept = Math.floor((b.serviceChargeMinor * supplierCharge) / b.totalMinor);
+    expect(cancelQuote(confirmedB as never, rooms, later(10))).toEqual({ allowed: true, chargeMinor: supplierCharge + kept, refundMinor: b.totalMinor + b.serviceChargeMinor - supplierCharge - kept });
+  });
+
+  it("a paid amount that is not the supplier's total plus the charge is never worked out automatically", async () => {
+    const { bookingId } = await chargedDraft(1);
+    const review = await prepareReview(ctx(), bookingId, { supplier: supplier(), now: later(1) });
+    if (review.kind !== "ready") throw new Error("not ready");
+    const b = { ...review.booking, status: "CONFIRMED" as const, chargedMinor: review.booking.totalMinor };
+    expect(cancelQuote(b, await db.bookingRoom.findMany({ where: { bookingId } }), later(10))).toMatchObject({ allowed: false, code: "needs_support" });
+  });
+});

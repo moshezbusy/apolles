@@ -1,3 +1,4 @@
+import { supplierRefundToAgency } from "@/server/service-charge";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -26,7 +27,7 @@ export default async function AdminBookingPage({ params }: { params: Params }) {
   const b = await getBookingForAdmin(id);
   if (!b) notFound();
   const severalRooms = b.rooms.length > 1;
-  const paid = b.chargedMinor ?? b.totalMinor;
+  const paid = b.chargedMinor ?? b.totalMinor + b.serviceChargeMinor;
   const quote = b.status === "CONFIRMED" ? await adminCancelQuote(b.id) : null;
   const checkable = b.status === "PENDING_CONFIRMATION" || b.status === "CANCEL_PENDING" || b.status === "CONFIRMED" || b.status === "FAILED";
   const rows: [string, string][] = [
@@ -37,7 +38,9 @@ export default async function AdminBookingPage({ params }: { params: Params }) {
     ["Room / rate", `${b.roomName} · room ${b.roomId} · rate ${b.rateId}`],
     ["Stay", `${b.checkin} to ${b.checkout} · ${b.adults} adults${b.childAges.length ? ` · children ${b.childAges.join(", ")}` : ""}`],
     ["Lead guest", `${b.leadGivenName} ${b.leadFamilyName} · ${b.leadEmail} · ${b.leadPhone}`],
-    ["Total (as booked)", formatUsd(b.chargedMinor ?? b.totalMinor)],
+    ["Total (as booked)", formatUsd(paid)],
+    // Plan 2026-12-25: the supplier's own price and Apolles' service charge on top of it.
+    ["Supplier price / Apolles service charge", `${formatUsd(b.totalMinor)} / ${formatUsd(b.serviceChargeMinor)}`],
     ["Supplier", supplierLabel(b.supplier)], // admin screens only (owner decision 2026-12-01)
     ["Supplier itinerary", b.supplierItineraryId ?? "—"],
     ["Hotel confirmation", severalRooms ? "One for each room, under Rooms" : (oneRoomConfirmation(b, b.rooms) ?? "—")],
@@ -92,7 +95,7 @@ export default async function AdminBookingPage({ params }: { params: Params }) {
         {b.status === "CONFIRMED" && quote && !quote.allowed ? (
           <p className={`${alertInfo}`}>Cancel for the agent: {quote.reason}</p>
         ) : null}
-        {b.status === "CANCELLED_BY_SUPPLIER" && b.refundMinor === null ? <RefundForm bookingId={b.id} paidMinor={paid} /> : null}
+        {b.status === "CANCELLED_BY_SUPPLIER" && b.refundMinor === null ? <RefundForm bookingId={b.id} paidMinor={paid} maxMinor={supplierRefundToAgency(b.serviceChargeMinor, b.totalMinor, paid, 1)?.maxMinor ?? paid} serviceChargeMinor={b.serviceChargeMinor} /> : null}
         {b.status === "PENDING_CONFIRMATION" && b.holdId ? <ReleaseHoldForm bookingId={b.id} heldMinor={paid} /> : null}
       </aside>
       </div>

@@ -57,6 +57,11 @@ model Agency {
   quoteValidDays          Int           @default(7)
   // "Your Apolles balance is low" was sent and the balance is still under USD 500 (email #19).
   lowBalanceAlerted       Boolean       @default(false)
+  // Apolles' own service charge for this agency (plan 2026-12-25), set by an admin: a percent of
+  // the supplier's price (basis points) or USD per room (cents). Both null: the default for every
+  // agency (PlatformSetting). Not the agency's own markup above, which only its quotes use.
+  serviceChargeType       MarkupType?
+  serviceChargeValue      Int?
   createdAt               DateTime      @default(now())
 
   users                User[]
@@ -72,6 +77,16 @@ model Agency {
 
   @@index([createdAt, id])
   @@index([status, createdAt, id]) // admin agencies list, filtered by status
+}
+
+// Settings of the whole platform, set by an admin: one row, id "default" (plan 2026-12-25). The
+// Apolles service charge every agency pays unless the admin set its own: 0 until Expedia
+// approves an addition (BP5).
+model PlatformSetting {
+  id                 String     @id @default("default")
+  serviceChargeType  MarkupType @default(PERCENT)
+  serviceChargeValue Int        @default(0)
+  updatedAt          DateTime   @updatedAt
 }
 
 // A client of one agency (mockup 18, plan 5a). Personal data: only the agency that owns the row
@@ -538,7 +553,7 @@ model Booking {
   leadPhone               String
   guests                  Json // [{ givenName, familyName, title? }] for every guest, room by room in room order, lead first
   refundable              Boolean
-  totalMinor              Int // what the agency pays: the supplier's inclusive total (BP5)
+  totalMinor              Int // the supplier's inclusive total (BP5); the agency pays this plus serviceChargeMinor
   currency                String
   price                   Json // PriceBreakdown as last checked
   cancelPenalties         Json // CancelPenalty[]
@@ -548,6 +563,11 @@ model Booking {
   bookToken               String? // from the last price check; server-only
   priceCheckedAt          DateTime?
   previousTotalMinor      Int? // set when the last price check changed the price
+  // Apolles' service charge on this booking (plan 2026-12-25), in cents, on top of the supplier's
+  // total: what the agency pays is totalMinor + serviceChargeMinor. Worked out on the server from
+  // the agency's rule at the draft and again at each price check; fixed once the agent books.
+  serviceChargeMinor         Int     @default(0)
+  previousServiceChargeMinor Int? // the charge before the last price check, when the price changed
   holdId                  String?
   chargedMinor            Int? // the amount held (then charged) when the agent booked; refunds come from it
   supplierItineraryId     String?
@@ -817,7 +837,7 @@ model QuoteRoom {
   refundable        Boolean
   freeCancelUntil   String? // the supplier's last free-cancellation day, YYYY-MM-DD (hotel's calendar)
   clientCancelUntil String? // the date the client sees; never later than freeCancelUntil
-  netMinor          Int // the supplier's inclusive total for the stay (BP5), never recomputed
+  netMinor          Int // what the agency pays for the stay: the supplier's inclusive total (BP5) plus Apolles' service charge, never recomputed
   currency          String
   price             Json // PriceBreakdown as copied from the search (fees paid at the hotel, BP4)
   sellMinor         Int? // a price the agent typed; null = from the quote's markup

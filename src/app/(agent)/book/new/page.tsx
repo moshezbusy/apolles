@@ -6,6 +6,7 @@ import { requireAgent } from "@/server/auth/guards";
 import { clientOptions } from "@/server/clients";
 import { bookingPrefill } from "@/server/quotes/quote-booking";
 import { findOffer } from "@/server/search/search";
+import { serviceChargeMinor, serviceChargeRuleFor } from "@/server/service-charge";
 import { PriceDetails } from "../../_components/hotel-info";
 import { cancellationLabel } from "../../_components/rate-text";
 import { shortDate, stayText } from "../../search/parts";
@@ -48,6 +49,8 @@ export default async function GuestDetailsPage({ searchParams }: { searchParams:
     clientOptions(agencyId),
   ]);
   const stay = stayText({ nights: offer.price.nights, rooms: found.rooms });
+  // Apolles' service charge (plan 2026-12-25): shown here, worked out again by the server at the draft.
+  const serviceCharge = serviceChargeMinor(await serviceChargeRuleFor(agencyId), offer.price.total.minor, Math.max(1, found.rooms.length));
   // Green only for a real free-cancellation promise (the one rule, src/lib/cancellation.ts).
   const cancellation = cancellationLabel(offer);
   // A section per room when there are several (plan 10); one room looks as it always did.
@@ -82,7 +85,7 @@ export default async function GuestDetailsPage({ searchParams }: { searchParams:
         </p>
         <p className={`mt-2 text-[13px] font-bold ${cancellation.refundable ? "text-[#2f7d4a]" : "text-[#9b3b2e]"}`}>{cancellation.text}</p>
         <div className="mt-3 border-t border-line pt-3">
-          <PriceDetails price={offer.price} stay={stay} />
+          <PriceDetails price={offer.price} stay={stay} serviceChargeMinor={serviceCharge} />
           <p className="mt-2 text-xs text-muted">The price is checked again on the next page.</p>
         </div>
       </aside>

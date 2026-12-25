@@ -129,6 +129,8 @@ export default async function HotelPage({ params, searchParams }: { params: Para
   }
 
   const { offers, content, hotel } = data;
+  // Apolles' service charge of each rate (plan 2026-12-25), worked out on the server.
+  const charges = new Map(offers.map((offer, i) => [offer, data.serviceCharge[i] ?? 0]));
   const name = content?.name ?? hotel.name;
   const stay = stayText(summary);
   const address = content ? [content.address.line1, content.address.city, content.address.countryCode].filter(Boolean).join(", ") : hotel.city;
@@ -205,6 +207,7 @@ export default async function HotelPage({ params, searchParams }: { params: Para
             groups={groupByRoomType(sorted)}
             stay={stay}
             now={now}
+            serviceChargeOf={(offer) => charges.get(offer) ?? 0}
             renderActions={(offer, row) => <RateActions offer={offer} row={row} snapshotId={id} quotes={quotes} quoteId={quoteId} severalRooms={severalRooms} />}
           />
         ) : null}

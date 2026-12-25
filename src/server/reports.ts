@@ -100,7 +100,7 @@ function periodRows(agencyId: string, from: string, to: string): Prisma.Sql {
            ELSE b.net + (b.net * b.mv + 5000) / 10000 END AS sale
     FROM (
       SELECT "status"::text AS status, "checkin", "checkout", "hotelName", "hotelCity", "propertyId", "createdAt",
-        COALESCE("chargedMinor", "totalMinor")::bigint AS net,
+        COALESCE("chargedMinor"::bigint, "totalMinor"::bigint + "serviceChargeMinor"::bigint) AS net,
         COALESCE("cancelChargeMinor", 0)::bigint AS cancel_charge,
         "sellMarkupType"::text AS mt, "sellMarkupValue"::bigint AS mv, "sellMinor"::bigint AS sell
       FROM "Booking"
@@ -161,7 +161,7 @@ export async function agencyReport(agencyId: string, period: Period, now: Date =
       where: { agencyId, status: { notIn: ["DRAFT", "EXPIRED", "FAILED"] }, createdAt: { gte: new Date(ms(period.from)), lt: new Date(ms(period.to) + DAY) } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 5,
-      select: { id: true, reference: true, hotelName: true, leadGivenName: true, leadFamilyName: true, status: true, totalMinor: true, chargedMinor: true, sellMarkupType: true, sellMarkupValue: true, sellMinor: true },
+      select: { id: true, reference: true, hotelName: true, leadGivenName: true, leadFamilyName: true, status: true, totalMinor: true, serviceChargeMinor: true, chargedMinor: true, sellMarkupType: true, sellMarkupValue: true, sellMinor: true },
     }),
     getBalance(agencyId),
     db.$queryRaw<{ topups: bigint | null; topup_count: bigint; refunds: bigint | null; refund_count: bigint }[]>`
@@ -222,7 +222,7 @@ export async function reportCsv(agencyId: string, period: Period): Promise<strin
     where: { agencyId, status: { notIn: ["DRAFT", "EXPIRED", "FAILED"] }, createdAt: { gte: new Date(ms(period.from)), lt: new Date(ms(period.to) + DAY) } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: CSV_MAX_ROWS,
-    select: { reference: true, createdAt: true, status: true, hotelName: true, hotelCity: true, leadGivenName: true, leadFamilyName: true, checkin: true, checkout: true, totalMinor: true, chargedMinor: true, sellMarkupType: true, sellMarkupValue: true, sellMinor: true },
+    select: { reference: true, createdAt: true, status: true, hotelName: true, hotelCity: true, leadGivenName: true, leadFamilyName: true, checkin: true, checkout: true, totalMinor: true, serviceChargeMinor: true, chargedMinor: true, sellMarkupType: true, sellMarkupValue: true, sellMinor: true },
   });
   const header = "Reference,Booked at (UTC),Status,Hotel,City,Lead guest,Check-in,Check-out,Net (USD),Selling price (USD),Profit (USD)";
   const lines = rows.map((r) => {

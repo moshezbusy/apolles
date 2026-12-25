@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { getContent } from "@/server/content/content-cache";
 import { db } from "@/server/db";
+import { serviceChargeMinor, serviceChargeRuleFor, serviceChargeSql } from "@/server/service-charge";
 import { freeCancellation } from "@/lib/cancellation";
 import { hitRateLimit } from "@/server/rate-limit";
 import { SupplierError, SupplierRequestRejected } from "@/server/supplier/expedia/client";
@@ -52,7 +53,10 @@ export type HotelCard = {
   name: string;
   city: string;
   starRating: string | null;
+  // What the agency pays for the shown rate: the supplier's total plus Apolles' service charge
+  // (serviceChargeMinor, 0 unless an admin set one; plan 2026-12-25).
   minTotal: Money;
+  serviceChargeMinor: number;
   refundableAvailable: boolean;
   feesAtProperty: boolean; // the shown rate has something to pay at the hotel (BP4)
   heroImage: Image | null;
@@ -538,6 +542,13 @@ export async function listResults(
   if (snapshot.expiresAt <= now) return { hotels: [], total: 0, nextCursor: null, hasMoreFromSupplier: false, loaded, candidates, expired: true };
 
   const take = Math.min(Math.max(1, Math.trunc(opts.take ?? DEFAULT_TAKE)), MAX_TAKE);
+  const rooms = readQuery(snapshot.query)?.rooms;
+  // The price filter is on what the agency pays (the supplier's total plus Apolles' service
+  // charge, by the agency's rule as it is now). Sorting by price stays on the supplier's total:
+  // the charge only ever grows with it, so the order is the same.
+  const rule = await serviceChargeRuleFor(agencyId);
+  const roomCount = Math.max(1, rooms?.length ?? 1);
+  const pays = serviceChargeSql(rule, roomCount, Prisma.sql`r."totalMinor"`);
   const skip = opts.cursor && /^\d{1,6}$/.test(opts.cursor) ? Number(opts.cursor) : 0;
   // Rate filters (room name, free cancellation, price) must all hold for one rate; the hotel
   // then shows its cheapest such rate. Hotel filters (name, stars) apply to the hotel.
@@ -549,8 +560,8 @@ export async function listResults(
   const clock = now.toISOString().slice(0, 23);
   const freeNow = Prisma.sql`(r."freeCancelUntil" IS NOT NULL AND r."freeCancelUntil" > ${clock}::timestamp)`;
   if (opts.freeCancellation) rateWhere.push(freeNow);
-  if (opts.minPriceMinor !== undefined) rateWhere.push(Prisma.sql`r."totalMinor" >= ${Math.trunc(opts.minPriceMinor)}`);
-  if (opts.maxPriceMinor !== undefined) rateWhere.push(Prisma.sql`r."totalMinor" <= ${Math.trunc(opts.maxPriceMinor)}`);
+  if (opts.minPriceMinor !== undefined) rateWhere.push(Prisma.sql`${pays} >= ${Math.trunc(opts.minPriceMinor)}`);
+  if (opts.maxPriceMinor !== undefined) rateWhere.push(Prisma.sql`${pays} <= ${Math.trunc(opts.maxPriceMinor)}`);
   const hotelWhere: Prisma.Sql[] = [Prisma.sql`m."rn" = 1`];
   const name = opts.name?.trim().slice(0, 100);
   if (name) hotelWhere.push(Prisma.sql`h."name" ILIKE ${containsPattern(name)} ESCAPE '\\'`);
@@ -589,7 +600,6 @@ export async function listResults(
     db.searchHotel.findMany({ where: { snapshotId: snapshot.id, propertyId: { in: ids } }, select: { propertyId: true, offers: true } }),
   ]);
   const offersById = new Map(stored.map((h) => [h.propertyId, h.offers]));
-  const rooms = readQuery(snapshot.query)?.rooms;
   const bestOf = (row: ResultRow): HotelCard["best"] => {
     const offers = rooms ? readOffers(offersById.get(row.propertyId), rooms) : null;
     const offer = offers?.[row.rateIndex];
@@ -611,17 +621,21 @@ export async function listResults(
   );
 
   return {
-    hotels: page.map((row) => ({
-      propertyId: row.propertyId,
-      name: row.name,
-      city: row.city,
-      starRating: row.starRating?.toString() ?? null,
-      minTotal: { minor: row.totalMinor, currency: row.currency },
-      refundableAvailable: row.anyRefundable,
-      feesAtProperty: row.feesAtProperty,
-      heroImage: heroById.get(row.propertyId) ?? null,
-      best: bestOf(row),
-    })),
+    hotels: page.map((row) => {
+      const charge = serviceChargeMinor(rule, row.totalMinor, roomCount);
+      return {
+        propertyId: row.propertyId,
+        name: row.name,
+        city: row.city,
+        starRating: row.starRating?.toString() ?? null,
+        minTotal: { minor: row.totalMinor + charge, currency: row.currency },
+        serviceChargeMinor: charge,
+        refundableAvailable: row.anyRefundable,
+        feesAtProperty: row.feesAtProperty,
+        heroImage: heroById.get(row.propertyId) ?? null,
+        best: bestOf(row),
+      };
+    }),
     total,
     nextCursor: rows.length > take ? String(skip + take) : null,
     hasMoreFromSupplier: snapshot.nextIndex < snapshot.candidateIds.length,
@@ -672,7 +686,9 @@ export async function searchSummary(agencyId: string, snapshotId: string, now: D
   };
 }
 
-type HotelOffers = { offers: Offer[]; content: PropertyContent | null; hotel: { name: string; city: string; starRating: string | null } };
+// `serviceCharge`: Apolles' charge on each offer, in the same order (what the agency pays is the
+// offer's total plus it; plan 2026-12-25).
+type HotelOffers = { offers: Offer[]; serviceCharge: number[]; content: PropertyContent | null; hotel: { name: string; city: string; starRating: string | null } };
 const HOTEL_LIMIT_MESSAGE = "Too many hotel pages opened. Wait a minute and try again.";
 
 export async function getHotelOffers(
@@ -703,8 +719,11 @@ async function readHotelOffers(agencyId: string, snapshotId: string, propertyId:
   } catch (error) {
     console.error(`hotel content failed: ${error instanceof Error ? error.name : "Error"}`);
   }
+  const rule = await serviceChargeRuleFor(agencyId);
+  const roomCount = Math.max(1, read.rooms.length);
   return {
     offers,
+    serviceCharge: offers.map((offer) => serviceChargeMinor(rule, offer.price.total.minor, roomCount)),
     content,
     hotel: { name: hotel.name, city: hotel.city, starRating: hotel.starRating?.toString() ?? null },
   };
