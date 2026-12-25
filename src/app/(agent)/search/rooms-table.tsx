@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { pillAmber, pillGreen, pillRed, tbody } from "@/components/ui";
 import type { Offer } from "@/server/supplier/types";
 import { CancellationPolicy, PriceDetails } from "../_components/hotel-info";
@@ -146,6 +146,7 @@ export function RoomsTable({
   now,
   renderActions,
   serviceChargeOf,
+  renderBelow,
 }: {
   groups: RoomGroup[];
   stay: string;
@@ -153,6 +154,8 @@ export function RoomsTable({
   renderActions?: (offer: Offer, row: number) => ReactNode;
   // Apolles' service charge of a rate (plan 2026-12-25); none: 0.
   serviceChargeOf?: (offer: Offer) => number;
+  // A full-width row under a rate: the admin's own search only (2026-12-25); agents' pages pass none.
+  renderBelow?: (offer: Offer, row: number) => ReactNode;
 }) {
   const columns = 3 + (renderActions ? 1 : 0);
   // Each rate's place in the whole table, counted across the room types.
@@ -183,17 +186,29 @@ export function RoomsTable({
                 </span>
               </th>
             </tr>
-            {group.offers.map((offer, i) => (
-              <RateRow
-                key={(firstRow[g] ?? 0) + i}
-                offer={offer}
-                stay={stay}
-                now={now}
-                bed={group.beds.length > 1 && offer.bedGroups.length === 1 ? (offer.bedGroups[0]?.description ?? null) : null}
-                actions={renderActions ? renderActions(offer, (firstRow[g] ?? 0) + i) : null}
-                serviceChargeMinor={serviceChargeOf?.(offer) ?? 0}
-              />
-            ))}
+            {group.offers.map((offer, i) => {
+              const row = (firstRow[g] ?? 0) + i;
+              const below = renderBelow ? renderBelow(offer, row) : null;
+              return (
+                <Fragment key={row}>
+                  <RateRow
+                    offer={offer}
+                    stay={stay}
+                    now={now}
+                    bed={group.beds.length > 1 && offer.bedGroups.length === 1 ? (offer.bedGroups[0]?.description ?? null) : null}
+                    actions={renderActions ? renderActions(offer, row) : null}
+                    serviceChargeMinor={serviceChargeOf?.(offer) ?? 0}
+                  />
+                  {below ? (
+                    <tr className="max-md:block">
+                      <td data-label="" colSpan={columns} className="px-4 pb-4 max-md:block">
+                        {below}
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              );
+            })}
           </tbody>
         ))}
       </table>

@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { alertError, btnSecondary, cell, card, emptyState, link, pageTitle, sectionTitle, table, tableWrap, tbody, td, th, thead, tr } from "@/components/ui";
+import { stayText } from "@/app/(agent)/search/parts";
+import { ResultCard } from "@/app/(agent)/search/result-card";
+import { alertError, btnSecondary, card, emptyState, link, pageTitle, sectionTitle, table, tableWrap, tbody, td, th, thead, tr } from "@/components/ui";
+import { nightsBetween } from "@/components/date-picker/calendar";
 import { countryName } from "@/lib/countries";
-import { formatMinor } from "@/lib/supplier-money";
 import { OUTCOME_LABEL, getAdminSearch, listAdminSearchHotels } from "@/server/admin/own-search";
 import { requireAdmin } from "@/server/auth/guards";
+import { serviceChargeSettings } from "@/server/service-charge";
 import { supplierLabel } from "@/server/supplier/label";
-import { MAIN_FAILED, mainFailed, outcomePill } from "../parts";
+import { AdminHotelStrip, ChargePicker, adminHotelCard } from "../admin-strip";
+import { MAIN_FAILED, chargeChoices, mainFailed, outcomePill, pickCharge } from "../parts";
 
 export const metadata: Metadata = { title: "Search result · Admin · Apolles", robots: { index: false, follow: false } };
 
@@ -15,8 +19,8 @@ type Params = Promise<{ id: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 // One admin search (owner decision 2026-12-14): how each supplier answered (time, outcome, hotels
-// and rates, and a link to its calls in the supplier log), then the hotels with each supplier's
-// cheapest price and the price an agent would see.
+// and rates, and a link to its calls in the supplier log), then the hotels as the agents' cards
+// show them (2026-12-25), with each supplier's cheapest price and who wins under each card.
 export default async function AdminSearchResultPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   await requireAdmin();
   const { id } = await params;
@@ -26,8 +30,14 @@ export default async function AdminSearchResultPage({ params, searchParams }: { 
   const pageParam = Number(Array.isArray(q.page) ? q.page[0] : q.page);
   const list = await listAdminSearchHotels(search.id, Number.isInteger(pageParam) ? pageParam : 1);
   const suppliers = search.suppliers.map((s) => s.supplier);
+  const names = Object.fromEntries(suppliers.map((supplier) => [supplier, supplierLabel(supplier)]));
   const base = `/admin/search/${encodeURIComponent(search.id)}`;
   const s = search.query;
+  const choices = chargeChoices(await serviceChargeSettings());
+  const charge = pickCharge(choices, q.agency);
+  const agencyQuery = charge.id === "default" ? "" : `?agency=${encodeURIComponent(charge.id)}`;
+  const stay = stayText({ nights: nightsBetween(s.checkin, s.checkout) ?? 1, rooms: [{ adults: s.adults, childAges: s.childAges }] });
+  const now = new Date();
   return (
     <main className="mx-auto w-[min(1260px,calc(100%-40px))] flex-1 py-8">
       <Link href="/admin/search" className={link}>
@@ -76,55 +86,28 @@ export default async function AdminSearchResultPage({ params, searchParams }: { 
 
       {mainFailed(search.suppliers) ? <p className={`${alertError} mt-4`}>{MAIN_FAILED}</p> : null}
 
-      <h2 className={`${sectionTitle} mt-8`}>Hotels ({search.hotelCount})</h2>
+      <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
+        <h2 className={sectionTitle}>Hotels ({search.hotelCount})</h2>
+        <ChargePicker choices={choices} current={charge.id} />
+      </div>
+      <p className="mt-1 text-xs text-muted">Each hotel as agents see it, with what only an admin sees under it. Nothing here can be booked.</p>
       {list.hotels.length === 0 ? (
         <p className={`${emptyState} mt-3`}>No supplier had rooms for this search.</p>
       ) : (
-        <div className={`${tableWrap} mt-3`}>
-          <table className={table}>
-            <thead className={thead}>
-              <tr>
-                <th className={th}>Hotel</th>
-                {suppliers.map((supplier) => (
-                  <th key={supplier} className={`${th} text-right`}>
-                    {supplierLabel(supplier)} from
-                  </th>
-                ))}
-                <th className={`${th} text-right`}>Agents see from</th>
-              </tr>
-            </thead>
-            <tbody className={tbody}>
-              {list.hotels.map((h) => (
-                <tr key={h.propertyId} className={tr}>
-                  <td data-label="Hotel" className={`${cell} max-md:col-span-2`}>
-                    <Link href={`${base}/hotels/${encodeURIComponent(h.propertyId)}`} className={link}>
-                      {h.name}
-                    </Link>
-                    <span className="block text-xs text-muted">{h.city}</span>
-                  </td>
-                  {suppliers.map((supplier) => {
-                    const from = h.cheapest[supplier];
-                    return (
-                      <td key={supplier} data-label={`${supplierLabel(supplier)} from`} className={`${td} text-right tabular-nums`}>
-                        {from ? formatMinor(from.minor, from.currency) : <span className="text-muted">—</span>}
-                        {h.rates[supplier] ? <span className="block text-xs text-muted">{h.rates[supplier]} {h.rates[supplier] === 1 ? "rate" : "rates"}</span> : null}
-                      </td>
-                    );
-                  })}
-                  <td data-label="Agents see from" className={`${td} text-right tabular-nums`}>
-                    {h.agentSees ? (
-                      <>
-                        <strong>{formatMinor(h.agentSees.minor, h.agentSees.currency)}</strong>
-                        <span className="block text-xs text-muted">{supplierLabel(h.agentSees.supplier)}</span>
-                      </>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="mt-3 flex flex-col gap-4">
+          {list.hotels.map((h) => {
+            const href = `${base}/hotels/${encodeURIComponent(h.propertyId)}${agencyQuery}`;
+            return (
+              <div key={h.propertyId} className="flex flex-col gap-2">
+                <ResultCard hotel={adminHotelCard(h, charge.rule)} href={href} stay={stay} now={now}>
+                  <Link href={href} className={btnSecondary}>
+                    See rooms
+                  </Link>
+                </ResultCard>
+                <AdminHotelStrip hotel={h} suppliers={suppliers} names={names} />
+              </div>
+            );
+          })}
         </div>
       )}
       {list.pages > 1 ? (
@@ -135,7 +118,7 @@ export default async function AdminSearchResultPage({ params, searchParams }: { 
                 {n}
               </span>
             ) : (
-              <Link key={n} href={`${base}?page=${n}`} className={btnSecondary}>
+              <Link key={n} href={`${base}?page=${n}${charge.id === "default" ? "" : `&agency=${encodeURIComponent(charge.id)}`}`} className={btnSecondary}>
                 {n}
               </Link>
             ),

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/server/db";
 import { SearchInputInvalid, SearchRateLimited } from "@/server/search/errors";
 import { SupplierRequestRejected, SupplierTimeout } from "@/server/supplier/expedia/client";
@@ -97,7 +98,7 @@ describe("the admin's own search", () => {
   it("keeps every supplier's price for each room side by side, with the one the merge keeps", async () => {
     const { id } = await runAdminSearch(ADMIN, ASK, { suppliers: [{ id: "expedia", adapter: supplier(expediaOffers).adapter }, { id: "hotelbeds", adapter: supplier(hotelbedsOffers).adapter }], now: NOW });
     const one = await getAdminSearchHotel(id, "1");
-    expect(one?.hotel).toEqual({ propertyId: "1", name: "Hotel 1", city: "Paris" });
+    expect(one?.hotel).toEqual({ propertyId: "1", name: "Hotel 1", city: "Paris", starRating: null, heroImage: null, address: null });
     expect(one?.rooms.map((r) => [r.roomName, r.freeCancel, r.cells.expedia?.minor ?? null, r.cells.hotelbeds?.minor ?? null, r.winner, r.only])).toEqual([
       ["Deluxe Double Room", true, 20_000, 18_000, "hotelbeds", null],
       ["Deluxe Double Room", false, 15_000, null, null, "expedia"],
@@ -159,11 +160,91 @@ describe("the admin's own search", () => {
     ]);
   });
 
-  it("keeps nothing a booking could use: no price-check tokens", async () => {
+  it("keeps nothing a booking could use: no price-check tokens (the supplier's codes are kept as text)", async () => {
     const { id } = await runAdminSearch(ADMIN, ASK, { suppliers: [{ id: "expedia", adapter: supplier(expediaOffers).adapter }], now: NOW });
     const stored = JSON.stringify(await db.adminSearchHotel.findMany({ where: { searchId: id } }));
     expect(stored).not.toContain("secret-token");
-    expect(stored).not.toContain("rate-20000");
+    expect(stored).not.toContain("priceCheckToken");
+    expect(stored).toContain("rate-20000"); // shown to the admin, owner request 2026-12-25
+    const one = await getAdminSearchHotel(id, "1");
+    expect(one?.rates.every((r) => r.offer?.bedGroups.every((b) => b.priceCheckToken === ""))).toBe(true);
+  });
+
+  it("each rate is kept as agents see it: price lines, pay at hotel, cancellation terms, beds and the supplier's codes", async () => {
+    const withFees = (q: AvailabilityQuery): PropertyOffers[] =>
+      expediaOffers(q).map((p) =>
+        p.propertyId === "2"
+          ? {
+              propertyId: "2",
+              offers: [
+                offer("2", 30_000, {
+                  price: {
+                    total: { minor: 30_000, currency: "USD" },
+                    lines: [
+                      { kind: "room_rate", amount: { minor: 26_000, currency: "USD" } },
+                      { kind: "taxes_and_fees", amount: { minor: 4_000, currency: "USD" } },
+                    ],
+                    dueAtProperty: [{ kind: "resort_fee", amount: { minor: 2_000, currency: "USD" }, localAmount: { minor: 1_850, currency: "EUR" } }],
+                    dueAtPropertyTotal: { minor: 2_000, currency: "USD" },
+                    nights: 2,
+                  },
+                }),
+              ],
+            }
+          : p,
+      );
+    const { id } = await runAdminSearch(ADMIN, ASK, { suppliers: [{ id: "expedia", adapter: supplier(withFees).adapter }, { id: "hotelbeds", adapter: supplier(hotelbedsOffers).adapter }], now: NOW });
+    const two = await getAdminSearchHotel(id, "2");
+    expect(two?.rates.map((r) => [r.supplier, r.kept, r.totalMinor])).toEqual([
+      ["expedia", true, 30_000],
+      ["hotelbeds", false, 30_000],
+    ]);
+    const shown = two!.rates[0]!.offer!;
+    expect(shown).toMatchObject({ propertyId: "2", roomId: "r", rateId: "rate-30000", refundable: true, supplier: "expedia", amenities: ["Free breakfast"] });
+    expect(shown.price.lines.map((l) => [l.kind, l.amount.minor])).toEqual([
+      ["room_rate", 26_000],
+      ["taxes_and_fees", 4_000],
+    ]);
+    expect(shown.price.dueAtProperty).toEqual([{ kind: "resort_fee", amount: { minor: 2_000, currency: "USD" }, localAmount: { minor: 1_850, currency: "EUR" } }]);
+    expect(shown.cancelPenalties).toEqual([{ start: "2027-04-08T00:00:00Z", end: "2027-04-10T00:00:00Z", amount: { minor: 30_000, currency: "USD" }, nights: null, percent: null }]);
+    expect(shown.bedGroups).toEqual([{ id: "b", description: "1 King Bed", priceCheckToken: "" }]);
+    // The card of the results: the rate behind what agents see, without the supplier or a token.
+    const card = (await listAdminSearchHotels(id, 1)).hotels.find((h) => h.propertyId === "2")!;
+    expect(card).toMatchObject({ freeCancelAvailable: true, feesAtProperty: true, best: { otherRates: 0, offer: { rateId: "rate-30000", bedGroups: [{ id: "b", description: "1 King Bed" }] } } });
+    expect(card.best!.offer).not.toHaveProperty("supplier");
+  });
+
+  it("the cards take the hotel's stars from the catalogue and its photo from the content cache, never asking a supplier", async () => {
+    await db.property.update({ where: { id: "1" }, data: { starRating: "4.5" } });
+    await db.propertyContentCache.create({
+      data: { propertyId: "1", data: { heroImage: { url: "https://img.example/1.jpg", caption: "Front" }, address: { line1: "1 Rue A", city: "Paris", countryCode: "FR" } }, fetchedAt: NOW },
+    });
+    await db.propertyContentCache.create({ data: { propertyId: "2", data: { heroImage: { url: "http://insecure.example/2.jpg" } }, fetchedAt: NOW } });
+    const { id } = await runAdminSearch(ADMIN, ASK, { suppliers: [{ id: "expedia", adapter: supplier(expediaOffers).adapter }], now: NOW });
+    const hotels = (await listAdminSearchHotels(id, 1)).hotels;
+    expect(hotels.map((h) => [h.propertyId, h.starRating, h.heroImage?.url ?? null])).toEqual([
+      ["1", "4.5", "https://img.example/1.jpg"],
+      ["2", null, null], // only https photos
+    ]);
+    expect((await getAdminSearchHotel(id, "1"))?.hotel).toMatchObject({ starRating: "4.5", address: "1 Rue A, Paris, FR" });
+  });
+
+  it("a search stored before rates kept their detail still reads: its rates have no offer and its cards no rate", async () => {
+    const { id } = await runAdminSearch(ADMIN, ASK, { suppliers: [{ id: "expedia", adapter: supplier(expediaOffers).adapter }], now: NOW });
+    const row = await db.adminSearchHotel.findFirstOrThrow({ where: { searchId: id, propertyId: "1" } });
+    const old = (row.rates as Record<string, Prisma.InputJsonValue>[]).map((rate) => {
+      const copy = { ...rate };
+      delete copy.detail;
+      return copy;
+    });
+    await db.adminSearchHotel.update({ where: { id: row.id }, data: { rates: old } });
+    const one = await getAdminSearchHotel(id, "1");
+    expect(one?.rates.map((r) => [r.totalMinor, r.offer])).toEqual([
+      [15_000, null],
+      [20_000, null],
+    ]);
+    const card = (await listAdminSearchHotels(id, 1)).hotels.find((h) => h.propertyId === "1")!;
+    expect(card).toMatchObject({ agentSees: { minor: 15_000 }, best: null });
   });
 
   it("a supplier that times out or refuses is recorded; the search still saves the other's prices", async () => {
