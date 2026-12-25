@@ -37,7 +37,7 @@ export default async function AdminSearchResultPage({ params, searchParams }: { 
   const charge = pickCharge(choices, q.agency);
   const agencyQuery = charge.id === "default" ? "" : `?agency=${encodeURIComponent(charge.id)}`;
   const stay = stayText({ nights: nightsBetween(s.checkin, s.checkout) ?? 1, rooms: [{ adults: s.adults, childAges: s.childAges }] });
-  const now = new Date();
+  const now = search.createdAt; // cancellation terms as on the day of the search, as agents saw them
   return (
     <main className="mx-auto w-[min(1260px,calc(100%-40px))] flex-1 py-8">
       <Link href="/admin/search" className={link}>
@@ -88,7 +88,7 @@ export default async function AdminSearchResultPage({ params, searchParams }: { 
 
       <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
         <h2 className={sectionTitle}>Hotels ({search.hotelCount})</h2>
-        <ChargePicker choices={choices} current={charge.id} />
+        <ChargePicker choices={choices} current={charge.id} keep={list.page > 1 ? { page: String(list.page) } : {}} />
       </div>
       <p className="mt-1 text-xs text-muted">Each hotel as agents see it, with what only an admin sees under it. Nothing here can be booked.</p>
       {list.hotels.length === 0 ? (
@@ -97,13 +97,20 @@ export default async function AdminSearchResultPage({ params, searchParams }: { 
         <div className="mt-3 flex flex-col gap-4">
           {list.hotels.map((h) => {
             const href = `${base}/hotels/${encodeURIComponent(h.propertyId)}${agencyQuery}`;
+            const card = adminHotelCard(h, charge.rule);
             return (
               <div key={h.propertyId} className="flex flex-col gap-2">
-                <ResultCard hotel={adminHotelCard(h, charge.rule)} href={href} stay={stay} now={now}>
-                  <Link href={href} className={btnSecondary}>
-                    See rooms
-                  </Link>
-                </ResultCard>
+                {card ? (
+                  <ResultCard hotel={card} href={href} stay={stay} now={now}>
+                    <Link href={href} className={btnSecondary}>
+                      See rooms
+                    </Link>
+                  </ResultCard>
+                ) : (
+                  <p className={emptyState}>
+                    {h.name}: its stored rates could not be read.
+                  </p>
+                )}
                 <AdminHotelStrip hotel={h} suppliers={suppliers} names={names} />
               </div>
             );

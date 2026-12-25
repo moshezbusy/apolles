@@ -10,6 +10,7 @@ import { SearchInputInvalid, SearchRateLimited } from "@/server/search/errors";
 import { searchInputSchema } from "@/server/search/input";
 import { cancelPenaltySchema, dateRangeSchema, pricedForRooms, storedPriceSchema, type CardOffer } from "@/server/search/search";
 import { searchSuppliers } from "@/server/supplier";
+import { feesAtProperty } from "@/server/supplier/price";
 import { SupplierRequestRejected, SupplierTimeout } from "@/server/supplier/expedia/client";
 import { mergeKey, mergeOffers } from "@/server/supplier/multi";
 import { SUPPLIER_IDS, type AvailabilityQuery, type Image, type Offer, type SupplierAdapter, type SupplierContext, type SupplierId } from "@/server/supplier/types";
@@ -98,7 +99,7 @@ const rateSchema = z
     totalMinor: z.number().int(),
     currency: z.string(),
     kept: z.boolean(),
-    detail: detailSchema.optional(),
+    detail: detailSchema.optional().catch(undefined), // a damaged detail loses only itself, never the rate
   })
   .strict();
 type StoredRate = z.infer<typeof rateSchema>;
@@ -383,7 +384,7 @@ function hotelRow(row: { propertyId: string; name: string; city: string; rates: 
     ...extra,
     best: bestOffer ? { offer: cardOffer(bestOffer), otherRates: kept.length - 1 } : null,
     freeCancelAvailable: kept.some((r) => r.freeCancel),
-    feesAtProperty: (bestRate?.detail?.price.dueAtProperty.length ?? 0) > 0,
+    feesAtProperty: bestRate?.detail ? feesAtProperty(bestRate.detail.price).due : false,
   };
 }
 

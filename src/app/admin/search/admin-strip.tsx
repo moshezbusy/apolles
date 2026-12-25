@@ -40,6 +40,7 @@ function verdict(rate: AdminHotelRate, room: RoomComparison | undefined, names: 
   if (!room) return { pill: pillAmber, text: "Not compared" };
   if (room.only) return rate.kept ? { pill: pillAmber, text: `Only ${(names[rate.supplier] ?? rate.supplier)}` } : { pill: pillRed, text: "Not shown to agents" };
   if (room.winner === rate.supplier && rate.kept) return { pill: pillGreen, text: "Wins" };
+  if (room.winner === rate.supplier) return { pill: pillRed, text: `A cheaper ${names[rate.supplier] ?? rate.supplier} rate wins` };
   if (room.winner) return { pill: pillRed, text: `Loses to ${(names[room.winner] ?? room.winner)}` };
   return { pill: pillRed, text: "Not shown to agents" };
 }
@@ -111,9 +112,11 @@ export function ChargePicker({ choices, current, keep }: { choices: { id: string
 
 // An admin search's hotel as the agents' result card shows it: the price an agent would pay for
 // the rate agents see (or, when they see none, the cheapest of any supplier), with the chosen rule.
-export function adminHotelCard(hotel: AdminSearchHotelRow, rule: ServiceChargeRule): HotelCard {
+// null when no rate of the hotel could be read (a damaged row): no made-up price.
+export function adminHotelCard(hotel: AdminSearchHotelRow, rule: ServiceChargeRule): HotelCard | null {
   const all = Object.values(hotel.cheapest).filter((c): c is { minor: number; currency: string } => !!c);
-  const base = hotel.agentSees ?? all.sort((a, b) => a.minor - b.minor)[0] ?? { minor: 0, currency: "USD" };
+  const base = hotel.agentSees ?? all.sort((a, b) => a.minor - b.minor)[0];
+  if (!base) return null;
   const charge = serviceChargeMinor(rule, base.minor, 1);
   return {
     propertyId: hotel.propertyId,

@@ -229,6 +229,24 @@ describe("the admin's own search", () => {
     expect((await getAdminSearchHotel(id, "1"))?.hotel).toMatchObject({ starRating: "4.5", address: "1 Rue A, Paris, FR" });
   });
 
+  it("a rate whose detail is damaged keeps its price and loses only its detail; the card says pay at the hotel as agents' cards do", async () => {
+    const totalOnly = (q: AvailabilityQuery): PropertyOffers[] =>
+      expediaOffers(q).map((p) =>
+        p.propertyId === "2" ? { propertyId: "2", offers: [offer("2", 30_000, { price: { total: { minor: 30_000, currency: "USD" }, lines: [], dueAtProperty: [], dueAtPropertyTotal: { minor: 1_000, currency: "USD" }, nights: 2 } })] } : p,
+      );
+    const { id } = await runAdminSearch(ADMIN, ASK, { suppliers: [{ id: "expedia", adapter: supplier(totalOnly).adapter }], now: NOW });
+    expect((await listAdminSearchHotels(id, 1)).hotels.find((h) => h.propertyId === "2")?.feesAtProperty).toBe(true); // only a total due at the hotel
+    const row = await db.adminSearchHotel.findFirstOrThrow({ where: { searchId: id, propertyId: "1" } });
+    const rates = row.rates as Record<string, Prisma.InputJsonValue>[];
+    rates[0] = { ...rates[0]!, detail: { broken: true } };
+    await db.adminSearchHotel.update({ where: { id: row.id }, data: { rates } });
+    const one = await getAdminSearchHotel(id, "1");
+    expect(one?.rates.map((r) => [r.totalMinor, r.offer === null])).toEqual([
+      [15_000, false],
+      [20_000, true],
+    ]);
+  });
+
   it("a search stored before rates kept their detail still reads: its rates have no offer and its cards no rate", async () => {
     const { id } = await runAdminSearch(ADMIN, ASK, { suppliers: [{ id: "expedia", adapter: supplier(expediaOffers).adapter }], now: NOW });
     const row = await db.adminSearchHotel.findFirstOrThrow({ where: { searchId: id, propertyId: "1" } });

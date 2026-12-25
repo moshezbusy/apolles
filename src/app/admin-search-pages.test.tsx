@@ -168,6 +168,34 @@ describe("admin search pages", () => {
     expect(html).not.toMatch(/>Book</);
   });
 
+  it("a dearer rate of the winning supplier is not said to lose to its own supplier", async () => {
+    const { id: two } = await runAdminSearch({ userId: "admin", supplierContext: {} }, ASK, {
+      now: new Date(NOW.getTime() + 60_000),
+      suppliers: [
+        { id: "expedia", adapter: adapter([{ propertyId: "1", offers: [offer("1", 17_000), offer("1", 19_000)] }]) },
+        { id: "hotelbeds", adapter: adapter([{ propertyId: "1", offers: [offer("1", 18_000, { supplier: "hotelbeds" })] }]) },
+      ],
+    });
+    const { default: HotelPage } = await import("./admin/search/[id]/hotels/[propertyId]/page");
+    const html = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id: two, propertyId: "1" }), searchParams: Promise.resolve({}) }));
+    expect(html).not.toMatch(/Expedia<\/span><span[^>]*>Loses to Expedia/);
+    expect(html).toMatch(/Expedia<\/span><span[^>]*>A cheaper Expedia rate wins/);
+    expect(html).toMatch(/Hotelbeds<\/span><span[^>]*>Loses to Expedia/);
+  });
+
+  it("cancellation terms read as on the day of the search, not today", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-04-09T12:00:00Z")); // after the free cancellation ended (Apr 8)
+    try {
+      const { default: HotelPage } = await import("./admin/search/[id]/hotels/[propertyId]/page");
+      const html = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id, propertyId: "1" }), searchParams: Promise.resolve({}) }));
+      const seen = html.split("Not shown to agents <span")[0] ?? "";
+      expect(seen).toContain("Free cancellation");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a search saved before rates kept their detail still opens, with the side-by-side prices only", async () => {
     const rows = await db.adminSearchHotel.findMany({ where: { searchId: id } });
     for (const row of rows) {

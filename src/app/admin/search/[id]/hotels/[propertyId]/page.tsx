@@ -37,7 +37,7 @@ export default async function AdminSearchHotelPage({ params, searchParams }: { p
   const names = Object.fromEntries(suppliers.map((supplier) => [supplier, supplierLabel(supplier)]));
   const s = search.query;
   const stay = stayText({ nights: nightsBetween(s.checkin, s.checkout) ?? 1, rooms: [{ adults: s.adults, childAges: s.childAges }] });
-  const now = new Date();
+  const now = search.createdAt; // cancellation terms as on the day of the search, as agents saw them
   const rooms = new Map(found.rooms.map((r) => [r.key, r]));
 
   // The rates with their full detail, by the offer object the rooms table hands back.
