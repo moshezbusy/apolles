@@ -600,8 +600,8 @@ model Booking {
   agentIp                   String?
   agentUserAgent            String?
   // The supplier the booking is made with: every later step (price check, book, checks, cancel)
-  // goes to it. "expedia" is the main supplier (Expedia, or the fake in its place); "hotelbeds", "tbo"
-  // goes through the supplier layer. Never shown to agents or clients. "expedia" on older rows.
+  // goes to it. "expedia" is the main supplier (Expedia, or the fake in its place); "hotelbeds" and "tbo"
+  // go through the supplier layer. Never shown to agents or clients. "expedia" on older rows.
   supplier                  String?     @default("expedia")
 
   agency         Agency          @relation(fields: [agencyId], references: [id], onDelete: Restrict)

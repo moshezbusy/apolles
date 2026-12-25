@@ -4,7 +4,7 @@ import { lockQuoteOfBooking, syncQuoteOfBooking } from "@/server/quotes/quote-bo
 import { bookingSupplier } from "@/server/supplier";
 import { SupplierError } from "@/server/supplier/expedia/client";
 import type { BookingSupplier, RetrievedItinerary, SupplierAdapter, SupplierId } from "@/server/supplier/types";
-import { RESTORE_WATCH_MS, flagForAdmin, queueEmail, reconcile, roomsOf, scheduleReconcile, supplierIdOf, supplierRoomFor, supplierView } from "./service";
+import { RESTORE_WATCH_MS, flagForAdmin, flagSupplierNote, queueEmail, reconcile, roomsOf, scheduleReconcile, supplierIdOf, supplierRoomFor, supplierView, wholeStay } from "./service";
 import { BookingStateConflict, transition } from "./states";
 
 // The upkeep of bookings, run by scheduled jobs (src/server/jobs/schedule.ts). None of it
@@ -136,7 +136,10 @@ async function settleChecked(booking: Booking, itinerary: RetrievedItinerary | n
   const rooms = await roomsOf(booking);
   const active = rooms.filter((room) => room.status === "ACTIVE");
   const cancelledThere = active.filter((room) => supplierRoomFor(booking, rooms, room, itinerary)?.status === "cancelled");
-  if (cancelledThere.length === 0) return "ok";
+  if (cancelledThere.length === 0) {
+    // TBO: the layer may leave its note long after the confirmation (once per booking).
+    return wholeStay(booking) && itinerary.reviewNeeded && (await flagSupplierNote(booking, { once: true })) ? "flagged" : "ok";
+  }
   // The agent's own cancellation, put back less than a day ago: it went through late.
   if (booking.cancelRestoredAt && now.getTime() - booking.cancelRestoredAt.getTime() <= RESTORE_WATCH_MS) {
     await reconcile(booking.id, { supplier, now }); // the booking's own supplier

@@ -195,7 +195,7 @@ export function supplierIdOf(booking: Pick<Booking, "supplier">): SupplierId {
 
 // TBO books, charges and cancels all the rooms of a booking as one: its cancellation charges are
 // amounts for the whole stay, and one cancellation cancels every room.
-function wholeStay(booking: Pick<Booking, "supplier">): boolean {
+export function wholeStay(booking: Pick<Booking, "supplier">): boolean {
   return supplierIdOf(booking) === "tbo";
 }
 
@@ -674,10 +674,19 @@ async function settlePending(
   return "wait";
 }
 
-async function flagSupplierNote(booking: Booking): Promise<void> {
-  if (await db.$transaction((tx) => flagForAdmin(tx, booking.id, "The supplier confirmed the booking with a note that needs a review: check it at the supplier"))) {
-    console.error(`booking ${booking.reference}: confirmed with a supplier review note, needs an admin`);
-  }
+const SUPPLIER_NOTE = "The supplier confirmed the booking with a note that needs a review: check it at the supplier";
+// `once`: a later look. Nothing when an admin was already told (also if they have dealt with it
+// since), or when the booking is no longer confirmed (the agent cancelled it meanwhile).
+export async function flagSupplierNote(booking: Booking, { once = false } = {}): Promise<boolean> {
+  const flagged = await db.$transaction(async (tx) => {
+    if (once) {
+      const [current] = await tx.$queryRaw<{ status: BookingStatus }[]>`SELECT "status" FROM "Booking" WHERE "id" = ${booking.id} FOR UPDATE`;
+      if (current?.status !== "CONFIRMED" || (await tx.bookingEvent.findFirst({ where: { bookingId: booking.id, reason: SUPPLIER_NOTE }, select: { id: true } }))) return false;
+    }
+    return flagForAdmin(tx, booking.id, SUPPLIER_NOTE);
+  });
+  if (flagged) console.error(`booking ${booking.reference}: confirmed with a supplier review note, needs an admin`);
+  return flagged;
 }
 
 // A room's stored guests as names, in their order (adults first, then children).
@@ -948,11 +957,13 @@ export async function reconcile(bookingId: string, deps: Deps = {}): Promise<"co
     if (wholeStay(booking)) {
       try {
         const found = await supplierView(booking, supplier);
-        if (!found || found.reviewNeeded || found.rooms.some((room) => room.status !== "booked")) await flagSupplierNote(booking);
+        if (!found || found.reviewNeeded || found.rooms.some((room) => room.status !== "booked")) await flagSupplierNote(booking, { once: true });
       } catch (error) {
         if (!(error instanceof SupplierError)) throw error;
         // Not readable now: again in an hour, for two days after the confirmation.
-        if (booking.confirmedAt && now.getTime() - booking.confirmedAt.getTime() < LATE_NOT_FOUND_GIVE_UP_MS) await scheduleReconcile(booking.id, new Date(now.getTime() + HOUR_MS));
+        const next = new Date(now.getTime() + HOUR_MS);
+        const queued = await db.job.findFirst({ where: { kind: "booking.reconcile", status: "QUEUED", runAt: { lte: next }, payload: { path: ["bookingId"], equals: booking.id } }, select: { id: true } });
+        if (!queued && booking.confirmedAt && now.getTime() - booking.confirmedAt.getTime() < LATE_NOT_FOUND_GIVE_UP_MS) await scheduleReconcile(booking.id, next);
       }
     }
     return "nothing";

@@ -162,19 +162,17 @@ export async function approvedLinks(supplier: LayerSupplierId, propertyIds: stri
 }
 
 // The supplier's own name inside its texts is never shown to agents (owner decision 2026-11-23).
-// Word by word (never one pattern over the whole text: these texts can be very long). A web or
-// mail address with the name in it goes as a whole; "outbound" and the like stay.
-const OWN_NAME = /(?<![a-z])tbo[a-z0-9_-]*/gi;
-const OWN_ADDRESS = /tbo[a-z0-9-]{0,60}\.(?:com|net|org|in|co|ae|io)(?![a-z])/i;
+// Only the name goes, never the words next to it ("TBO-Non-Refundable" keeps its condition) and
+// never other words with those letters ("outbound"). Addresses go as a whole, word by word: no
+// pattern repeats over the whole text, because these texts can be very long.
+const OWN_NAME = /(?<![a-z])(?:my)?tbo(?:[\s_-]{0,5}holidays?|technology|h|s)?(?![a-z])/gi;
+const COMPANY = /(?<![a-z])(?:travel[\s_-]{0,5}boutique(?:[\s_-]{0,5}online)?|tek[\s_-]{0,5}travels?)(?![a-z])/gi;
+const OWN_ADDRESS = /(?:(?<![a-z])(?:my)?tbo|travel-?boutique|tek-?travel)[a-z0-9-]{0,60}\.(?:com|net|org|in|co|ae|io)(?![a-z])/i;
 function withoutOwnName(text: string): string {
   return text
-    .replace(/\bTravel\s{1,5}Boutique(?:\s{1,5}Online)?\b|\bTek\s{0,5}Travels?\b/gi, "the supplier")
-    .replace(/[^\s,;()"'<>]+/g, (word) => {
-      if (!/tbo/i.test(word)) return word;
-      if (word.length <= 300 && OWN_ADDRESS.test(word)) return `the supplier${/[.:!?]$/.exec(word)?.[0] ?? ""}`;
-      return word.replace(OWN_NAME, "the supplier");
-    })
-    .replace(/the supplier\s{1,5}holidays?\b/gi, "the supplier");
+    .replace(/[^\s,;()"'<>]+/g, (word) => (word.length <= 300 && OWN_ADDRESS.test(word) ? `the supplier${/[.:!?]$/.exec(word)?.[0] ?? ""}` : word))
+    .replace(COMPANY, "the supplier")
+    .replace(OWN_NAME, "the supplier");
 }
 
 function knownCurrency(currency: string): boolean {
@@ -334,7 +332,7 @@ export class SupplierLayer implements SupplierAdapter, BookingSupplier {
     const roomPrices: PriceBreakdown[] =
       rooms.length === 1 ? [price] : splitEvenly(total, rooms.length).map((share) => ({ total: share, lines: [{ kind: "room_rate", amount: share }], dueAtProperty: [], dueAtPropertyTotal: null, nights }));
     const board = raw.board ? BOARD_TEXT[raw.board.toUpperCase()] : undefined;
-    const roomName = this.ownText(this.supplier === "tbo" ? room.roomName.replace(/,(?=[^\s\d]|\d+ )/g, ", ") : room.roomName).trim().slice(0, 300) || "Room";
+    const roomName = this.ownText(this.supplier === "tbo" ? room.roomName.replace(/,(?=[^\s\d]|\d{1,2} )/g, ", ") : room.roomName).trim().slice(0, 300) || "Room";
     return {
       propertyId,
       roomId: SAFE_ROOM_ID.test(room.supplierRoomCode) ? room.supplierRoomCode : opaqueId("r", room.supplierRoomCode),

@@ -8,6 +8,7 @@ import type { BookInput, BookingSupplier, Offer, PriceBreakdown, PriceCheckRef, 
 import { credit, getBalance } from "@/server/wallet/ledger";
 import { resetTestDb } from "@/test/db";
 import { updateDraftGuests } from "./drafts";
+import { checkConfirmedAtSupplier } from "./upkeep";
 import { BookingInputInvalid, book, cancel, cancelQuote, conditionsKey, createDraft, prepareReview, reconcile, roomsOf } from "./service";
 
 // A TBO booking from the search to the cancellation (docs/decisions/2026-12-25-tbo-third-supplier.md).
@@ -248,5 +249,18 @@ describe("a TBO booking", () => {
     expect(await reconcile(bookingId, deps(new Date("2027-04-05T00:00:00Z")))).toBe("cancelled");
     expect(await getBalance("A")).toEqual({ balanceCents: 500_000 - 5_000, heldCents: 0 });
     expect(await read(bookingId)).toMatchObject({ cancelChargeMinor: 5_000 });
+  });
+
+  it("the daily check sees a note left hours later, tells an admin once, and never about a booking the agent cancelled", async () => {
+    const bookingId = await booked();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    tbo.note = true;
+    const day = (n: number) => deps(new Date(Date.parse("2027-04-05T06:00:00Z") + n * 86_400_000));
+    expect(await checkConfirmedAtSupplier("window", day(0))).toMatchObject({ flagged: 1 });
+    await db.booking.update({ where: { id: bookingId }, data: { needsAttention: false } }); // an admin dealt with it
+    expect(await checkConfirmedAtSupplier("window", day(1))).toMatchObject({ checked: 1, flagged: 0 });
+    await reconcile(bookingId, day(1));
+    expect((await read(bookingId)).needsAttention).toBe(false);
   });
 });

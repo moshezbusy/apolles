@@ -144,11 +144,11 @@ describe("supplier layer adapter (TBO)", () => {
   it("the supplier's name goes in all its forms, other words stay, and a very long text is quick", async () => {
     const quote = (remarks: string[]) => quoteAnswer({}, offerOf({ cancellation: { refundable: true, penalties: [{ from: "2027-04-08T00:00:00Z", amount: { minor: 24_680, currency: "USD" } }] }, remarks }));
     const hostile = "a-".repeat(24_000);
-    answers([200, quote(["TBOH policy, TBO_Holidays: see https://api.tbotechnology.in/x.", "Travel Boutique Online or TekTravels", "help@tboholidays.com", "Outbound footboard (TBO)", hostile])]);
+    answers([200, quote(["TBOH policy, TBO_Holidays: see https://api.tbotechnology.in/x.", "Travel Boutique Online or TekTravels", "help@tboholidays.com", "Outbound footboard (TBO)", "TBO-Non-Refundable, www.internetbooking.com, MyTBO", "www.travelboutiqueonline.com TravelBoutiqueOnline Travel-Boutique-Online", hostile])]);
     const started = Date.now();
     const result = await tbo().priceCheck({ propertyId: "900", roomId: "r", rateId: "t", token: OFFER_ID, occupancies: [ROOM], shownTerms: { refundable: true, totalMinor: 24_680, cancelPenalties: [{ start: "2027-04-08T00:00:00Z", end: "2027-04-10T00:00:00Z", amount: { minor: 24_680, currency: "USD" }, nights: null, percent: null }] } });
     if (result.status === "sold_out") throw new Error("unexpected");
-    expect(result.terms!.remarks).toEqual(["the supplier policy, the supplier: see the supplier.", "the supplier or the supplier", "the supplier", "Outbound footboard (the supplier)", hostile]);
+    expect(result.terms!.remarks).toEqual(["the supplier policy, the supplier: see the supplier.", "the supplier or the supplier", "the supplier", "Outbound footboard (the supplier)", "the supplier-Non-Refundable, www.internetbooking.com, the supplier", "the supplier the supplier the supplier", hostile]);
     expect(Date.now() - started).toBeLessThan(1_500);
   });
 
