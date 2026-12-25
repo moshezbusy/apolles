@@ -88,7 +88,7 @@ export async function sendBookingEmail(bookingId: string, event: BookingEmailEve
   const names = guestLines(b.guests as StoredGuest[], b.adults, b.childAges);
   const lead = severalRooms ? roomsText(b.rooms, event === "confirmed") : names.length ? `Guests:\n${names.map((g) => `  ${g}`).join("\n")}` : `Lead guest: ${b.leadGivenName} ${b.leadFamilyName}`;
   const requests = b.specialRequest ? `\nSpecial requests (sent to the hotel, not guaranteed): ${b.specialRequest}\n` : "";
-  const paid = formatUsd(b.chargedMinor ?? b.totalMinor);
+  const paid = formatUsd(b.chargedMinor ?? b.totalMinor + b.serviceChargeMinor);
 
   if (event === "needs_attention") {
     await sendEmail({
@@ -107,7 +107,7 @@ export async function sendBookingEmail(bookingId: string, event: BookingEmailEve
     await sendEmail({
       to: adminAlertAddress(),
       subject: `Apolles: booking ${b.reference} was cancelled by the supplier`,
-      text: `Booking ${b.reference} is cancelled at the supplier, and not by the agent. It is now marked as cancelled by the hotel.\nNo refund was made. Check with the supplier what is refunded, then record the refund on the agency's wallet by hand.\n${adminLink}\n`,
+      text: `Booking ${b.reference} is cancelled at the supplier, and not by the agent. It is now marked as cancelled by the hotel.\nNo refund was made. Check with the supplier what it refunds of its price, then record that on the booking's admin page (Apolles' service charge, if any, is added back in the same share).\n${adminLink}\n`,
     });
     return;
   }

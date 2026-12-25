@@ -161,7 +161,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
       {waiting ? <PendingRefresh /> : null}
       {b.status === "PENDING_CONFIRMATION" ? (
         <p role="status" className={`${alertInfo} mt-4`}>
-          Waiting for the hotel to confirm. {formatUsd(b.totalMinor)} is on hold from your balance until then. This page shows the result as soon as it arrives.
+          Waiting for the hotel to confirm. {formatUsd(b.chargedMinor ?? b.totalMinor + b.serviceChargeMinor)} is on hold from your balance until then. This page shows the result as soon as it arrives.
         </p>
       ) : null}
       {b.status === "CANCEL_PENDING" ? (
@@ -334,7 +334,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
               Cancellation policy
             </h2>
             <div className="mt-2">
-              <CancellationPolicy refundable={b.refundable} penalties={b.cancelPenalties as unknown as CancelPenalty[]} nonrefundableDateRanges={b.nonrefundableDateRanges as unknown as { start: string; end: string }[]} />
+              <CancellationPolicy refundable={b.refundable} penalties={b.cancelPenalties as unknown as CancelPenalty[]} nonrefundableDateRanges={b.nonrefundableDateRanges as unknown as { start: string; end: string }[]} serviceCharge={{ minor: b.serviceChargeMinor, currency: b.currency }} />
             </div>
           </section>
           {content ? <Policies content={content} /> : null}
@@ -346,7 +346,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
               Price
             </h2>
             <div className="mt-2">
-              <PriceDetails price={price} stay={stay} />
+              <PriceDetails price={price} stay={stay} serviceChargeMinor={b.serviceChargeMinor} />
             </div>
             {b.chargedMinor !== null && b.status !== "FAILED" ? (
               <p className="mt-3 border-t border-line pt-3 text-[13px] text-[#3a3e48]">
@@ -369,7 +369,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pa
                 <SellingPrice
                   action={sellingPriceAction}
                   bookingId={b.id}
-                  netMinor={b.chargedMinor ?? b.totalMinor}
+                  netMinor={b.chargedMinor ?? b.totalMinor + b.serviceChargeMinor}
                   saved={b.sellMarkupType && b.sellMarkupValue !== null ? { markupType: b.sellMarkupType, markupValue: b.sellMarkupValue } : null}
                   title="Your selling price"
                 />

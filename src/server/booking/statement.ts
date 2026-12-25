@@ -1,3 +1,4 @@
+import { SERVICE_CHARGE_LABEL } from "@/lib/service-charge-label";
 import PDFDocument from "pdfkit";
 import { oneRoomConfirmation, roomHeading } from "@/lib/guests";
 import { formatUsd } from "@/lib/money";
@@ -91,7 +92,12 @@ export async function renderStatement(agencyId: string, bookingId: string): Prom
   }
 
   heading("Payment");
-  const paid = b.chargedMinor ?? b.totalMinor;
+  const paid = b.chargedMinor ?? b.totalMinor + b.serviceChargeMinor;
+  // Apolles' service charge (plan 2026-12-25) on a line of its own, never inside the hotel's price.
+  if (b.serviceChargeMinor > 0) {
+    line(`Hotel price: ${formatUsd(b.totalMinor)}`);
+    line(`${SERVICE_CHARGE_LABEL}: ${formatUsd(b.serviceChargeMinor)}`);
+  }
   line(`Paid from your Apolles balance: ${formatUsd(paid)}${b.confirmedAt ? ` on ${day(b.confirmedAt)}` : ""}`, { bold: true });
   if (cancelled && b.refundMinor !== null) {
     // The charge is what was kept, so the lines always add up to what was paid.

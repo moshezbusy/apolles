@@ -14,6 +14,8 @@ export const LINE_LABEL: Record<PriceLineKind, string> = {
   service_fee: "Service fee",
 };
 
+export { SERVICE_CHARGE_LABEL } from "@/lib/service-charge-label";
+
 export const DUE_LABEL: Record<DueAtProperty["kind"], string> = {
   mandatory_fee: "Mandatory fee",
   resort_fee: "Resort fee",

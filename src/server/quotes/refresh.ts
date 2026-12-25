@@ -1,3 +1,4 @@
+import { serviceChargeMinor, serviceChargeRuleFor } from "@/server/service-charge";
 import type { Prisma } from "@/generated/prisma/client";
 import { audit } from "@/server/audit";
 import { db } from "@/server/db";
@@ -34,10 +35,12 @@ type QuotedRoom = {
 };
 
 // What a refresh writes for one room: the found rate's net and terms, or "no longer available".
-export function refreshedRoom(room: QuotedRoom, found: { offer: Offer; bedGroupId: string } | null, today: string, now: Date) {
+// The net is what the agency pays: the supplier's total plus Apolles' service charge, by
+// `chargeOf` (the agency's rule as it is now; plan 2026-12-25).
+export function refreshedRoom(room: QuotedRoom, found: { offer: Offer; bedGroupId: string } | null, today: string, now: Date, chargeOf: (supplierTotalMinor: number) => number = () => 0) {
   if (!found) return { kind: "gone" as const, data: { unavailable: true, needsRefresh: false, previousNetMinor: null, cancelWorse: false } };
   const { offer, bedGroupId } = found;
-  const netMinor = offer.price.total.minor;
+  const netMinor = offer.price.total.minor + chargeOf(offer.price.total.minor);
   const freeNow = lastFreeDay(offer);
   const freeThen = room.refundable ? room.freeCancelUntil : null;
   // Worse: there was a free-cancellation day and now there is none, or it comes earlier.
@@ -111,6 +114,8 @@ export async function refreshStayPrices(ctx: SearchContext, stayId: string, deps
   if (offersByHotel.size === 0) return { ok: false, error: "The prices could not be refreshed right now. Wait a minute and try again." };
 
   const today = todayIso(now);
+  const rule = await serviceChargeRuleFor(ctx.agencyId);
+  const chargeOf = (supplierTotalMinor: number) => serviceChargeMinor(rule, supplierTotalMinor, 1);
   const summary: RefreshSummary = { checked: 0, up: 0, down: 0, worse: 0, gone: 0, failedHotels };
   const result = await db.$transaction(async (tx) => {
     const [locked] = await tx.$queryRaw<{ id: string; status: string; closedAt: Date | null }[]>`
@@ -126,7 +131,7 @@ export async function refreshStayPrices(ctx: SearchContext, stayId: string, deps
       });
       const taken = new Set(rooms.map((r) => `${r.rateId}|${r.bedGroupId}`));
       for (const room of rooms) {
-        const next = refreshedRoom(room, matchRate(offers, room), today, now);
+        const next = refreshedRoom(room, matchRate(offers, room, chargeOf), today, now, chargeOf);
         summary.checked += 1;
         if (next.kind === "gone") {
           summary.gone += 1;

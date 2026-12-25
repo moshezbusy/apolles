@@ -269,7 +269,7 @@ export async function recordAdjustment(actor: string, raw: AdjustmentInput): Pro
 }
 
 export type AgencyWallet = {
-  agency: { id: string; name: string; bankReference: string };
+  agency: { id: string; name: string; bankReference: string; serviceChargeType: "PERCENT" | "FIXED" | null; serviceChargeValue: number | null };
   balance: Balance;
   entries: LedgerEntry[];
   nextCursor: string | null;
@@ -281,7 +281,7 @@ export type AgencyWallet = {
 export async function getAgencyWallet(id: string, cursor?: string): Promise<AgencyWallet | null> {
   const agency = await db.agency.findUnique({
     where: { id },
-    select: { id: true, name: true, bankReference: true },
+    select: { id: true, name: true, bankReference: true, serviceChargeType: true, serviceChargeValue: true },
   });
   if (!agency) return null;
   const [balance, page] = await Promise.all([getBalance(id), listEntries(id, cursor)]);

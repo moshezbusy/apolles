@@ -58,7 +58,7 @@ export const TOOLS = [
       "Search hotels in a destination for given dates and rooms, for the signed-in Apolles travel agent. " +
       "Returns hotels with the lowest price for the whole stay, star rating, whether free cancellation is available, " +
       "and a link to open the hotel in Apolles. Search only: this cannot book, hold, cancel or pay. " +
-      "Prices are the agency's net prices and are checked again when the agent books in Apolles.",
+      "Prices are the agency's net prices (Apolles' service charge included, if any) and are checked again when the agent books in Apolles.",
     inputSchema: {
       type: "object",
       properties: {
@@ -85,7 +85,7 @@ export const TOOLS = [
     title: "Get hotel rates",
     description:
       "List the room rates of one hotel from a search_hotels result: room, beds, what is included (e.g. breakfast), " +
-      "total and average nightly price, taxes and fees, fees paid at the hotel, and the cancellation rule. " +
+      "total and average nightly price, taxes and fees (and Apolles' service charge, if any), fees paid at the hotel, and the cancellation rule. " +
       "Search only: this cannot book. To book, the agent opens the link in Apolles.",
     inputSchema: {
       type: "object",

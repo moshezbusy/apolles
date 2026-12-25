@@ -483,7 +483,7 @@ describe("admin money actions", () => {
       await fund(5000);
       await placeHold({ agencyId, amountCents: 1000, bookingRef: "B-1", idempotencyKey: "h-1" });
       const wallet = await getAgencyWallet(agencyId);
-      expect(wallet?.agency).toEqual({ id: agencyId, name: "Sunrise Travel", bankReference: "APL-0001" });
+      expect(wallet?.agency).toEqual({ id: agencyId, name: "Sunrise Travel", bankReference: "APL-0001", serviceChargeType: null, serviceChargeValue: null });
       expect(wallet?.balance).toEqual({ balanceCents: 4000, heldCents: 1000 });
       expect(wallet?.entries.map((e) => e.type)).toEqual(["HOLD", "TOPUP_BANK"]);
       expect(wallet?.nextCursor).toBeNull();

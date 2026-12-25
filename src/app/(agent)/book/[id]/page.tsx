@@ -80,12 +80,15 @@ export default async function ReviewPage({ params }: { params: Params }) {
   }
   // From a quote: what the client was quoted, next to what was just checked (the quote never sets the price).
   const [{ balanceCents }, rooms, fromQuote, settings] = await Promise.all([getBalance(agencyId), getBookingRooms(agencyId, b.id), quoteReview(agencyId, b), getQuoteSettings(agencyId)]);
-  const shortfall = Math.max(0, b.totalMinor - balanceCents);
+  // What the agency pays: the supplier's total plus Apolles' service charge (plan 2026-12-25).
+  const pays = b.totalMinor + b.serviceChargeMinor;
+  const shortfall = Math.max(0, pays - balanceCents);
   // Several rooms (plan 10) list each room with its guests and price; one room looks as before.
   const severalRooms = rooms.length > 1;
   const stay = stayText({ nights: (b.price as unknown as PriceBreakdown).nights, rooms: severalRooms ? rooms : [{ adults: b.adults, childAges: b.childAges }] });
   const support = supportContact();
-  const changed = b.previousTotalMinor !== null && b.previousTotalMinor !== b.totalMinor;
+  const paidBefore = b.previousTotalMinor === null ? null : b.previousTotalMinor + (b.previousServiceChargeMinor ?? 0);
+  const changed = paidBefore !== null && paidBefore !== pays;
 
   return (
     <Shell>
@@ -94,7 +97,7 @@ export default async function ReviewPage({ params }: { params: Params }) {
       <p className="mt-1 text-sm text-muted">The price below was checked with the hotel just now.</p>
       {changed ? (
         <p role="alert" className={`${alertInfo} mt-4`}>
-          The price changed since your search: was {formatUsd(b.previousTotalMinor!)}, now {formatUsd(b.totalMinor)}. Book below to continue at {formatUsd(b.totalMinor)}, or{" "}
+          The price changed since your search: was {formatUsd(paidBefore!)}, now {formatUsd(pays)}. Book below to continue at {formatUsd(pays)}, or{" "}
           <Link href={b.snapshotId ? `/search/${b.snapshotId}/hotels/${b.propertyId}` : "/search"} className={link}>
             go back to the room options
           </Link>
@@ -187,7 +190,7 @@ export default async function ReviewPage({ params }: { params: Params }) {
               Cancellation policy
             </h2>
             <div className="mt-2">
-              <CancellationPolicy refundable={b.refundable} penalties={b.cancelPenalties as unknown as CancelPenalty[]} nonrefundableDateRanges={b.nonrefundableDateRanges as unknown as { start: string; end: string }[]} />
+              <CancellationPolicy refundable={b.refundable} penalties={b.cancelPenalties as unknown as CancelPenalty[]} nonrefundableDateRanges={b.nonrefundableDateRanges as unknown as { start: string; end: string }[]} serviceCharge={{ minor: b.serviceChargeMinor, currency: b.currency }} />
             </div>
           </section>
           {content ? <Policies content={content} folded /> : null}
@@ -201,7 +204,7 @@ export default async function ReviewPage({ params }: { params: Params }) {
               Price
             </h2>
             <div className="mt-2">
-              <PriceDetails price={b.price as unknown as PriceBreakdown} stay={stay} />
+              <PriceDetails price={b.price as unknown as PriceBreakdown} stay={stay} serviceChargeMinor={b.serviceChargeMinor} />
             </div>
             <div className="mt-4 border-t border-line pt-3 text-[13px]">
               <p className="flex justify-between">
@@ -209,7 +212,7 @@ export default async function ReviewPage({ params }: { params: Params }) {
               </p>
               {shortfall === 0 ? (
                 <p className="mt-1 flex justify-between">
-                  <span>After this booking</span> <strong className="tabular-nums">{formatUsd(balanceCents - b.totalMinor)}</strong>
+                  <span>After this booking</span> <strong className="tabular-nums">{formatUsd(balanceCents - pays)}</strong>
                 </p>
               ) : null}
               {shortfall > 0 ? (
@@ -232,7 +235,7 @@ export default async function ReviewPage({ params }: { params: Params }) {
             <SellingPrice
               action={sellingPriceAction}
               bookingId={b.id}
-              netMinor={b.totalMinor}
+              netMinor={pays}
               saved={b.sellMarkupType && b.sellMarkupValue !== null ? { markupType: b.sellMarkupType, markupValue: b.sellMarkupValue } : null}
               suggested={settings ? { markupType: settings.defaultMarkupType, markupValue: settings.defaultMarkupValue } : null}
               title="Add your selling price (optional)"
@@ -243,7 +246,7 @@ export default async function ReviewPage({ params }: { params: Params }) {
               key={b.priceCheckedAt?.toISOString() ?? "unchecked"}
               action={bookAction}
               bookingId={b.id}
-              expectedTotal={b.totalMinor}
+              expectedTotal={pays}
               terms={termsLinks()}
               canPay={shortfall === 0}
               quoteCheck={fromQuote?.needsCheck === true}

@@ -57,7 +57,7 @@ function BookingsTable({ rows, caption }: { rows: Row[]; caption: string }) {
                 {r.checkin} to {r.checkout}
               </td>
               <td data-label="Booked (UTC)" className={`${td} text-xs`}>{r.createdAt.toISOString().slice(0, 16).replace("T", " ")}</td>
-              <td data-label="Total" className={`${td} tabular-nums`}>{formatUsd(r.totalMinor)}</td>
+              <td data-label="Total" className={`${td} tabular-nums`}>{formatUsd(r.chargedMinor ?? r.totalMinor + r.serviceChargeMinor)}</td>
               <td data-label="Status" className={td}>
                 {STATUS_LABEL[r.status]}
                 {r.needsAttention ? <span className="ml-2 rounded-full bg-alert-soft px-2 py-0.5 text-[11px] font-bold text-alert">Needs attention</span> : null}

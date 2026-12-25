@@ -76,9 +76,10 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
         <UploadForm month={month} supplier={supplier} suppliers={suppliers} />
       </section>
 
-      <dl className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {[
           ["Agency paid this month (net)", t.agencyPaidMinor],
+          ["Apolles service charge this month", t.serviceChargeMinor],
           ["Supplier billed this month", t.supplierBilledMinor],
           ["Difference to date", t.differenceMinor],
           ["Apolles expense this month", t.expenseMinor],
@@ -104,6 +105,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
                 <th className={th}>Agency</th>
                 <th className={th}>Status</th>
                 <th className={`${th} text-right`}>Agency paid this month</th>
+                <th className={`${th} text-right`}>Apolles service charge</th>
                 <th className={`${th} text-right`}>Supplier billed this month</th>
                 <th className={`${th} text-right`}>Difference to date</th>
                 <th className={`${th} text-right`}>Change this month</th>
@@ -122,6 +124,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
                   <td data-label="Agency" className={td}>{r.agencyName}</td>
                   <td data-label="Status" className={td}>{r.status}</td>
                   <td data-label="Agency paid this month" className={`${td} text-right tabular-nums`}>{formatUsd(r.agencyPaidMinor)}</td>
+                  <td data-label="Apolles service charge" className={`${td} text-right tabular-nums`}>{formatUsd(r.serviceChargeMinor)}</td>
                   <td data-label="Supplier billed this month" className={`${td} text-right tabular-nums`}>{formatUsd(r.supplierBilledMinor)}</td>
                   <td data-label="Difference to date" className={`${td} text-right font-semibold tabular-nums`}>{formatUsd(r.differenceMinor)}</td>
                   <td data-label="Change this month" className={`${td} text-right tabular-nums`}>{formatUsd(r.changeMinor)}</td>

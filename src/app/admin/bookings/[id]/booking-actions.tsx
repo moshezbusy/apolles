@@ -188,21 +188,29 @@ function centsOf(text: string): number | null {
   return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
 }
 
-export function RefundForm({ bookingId, paidMinor }: { bookingId: string; paidMinor: number }) {
+// With Apolles' service charge (plan 2026-12-25) the admin enters the supplier's refund of its own
+// price (`maxMinor`); the server adds the charge's share. Without one, `maxMinor` is what was paid.
+export function RefundForm({ bookingId, paidMinor, maxMinor, serviceChargeMinor }: { bookingId: string; paidMinor: number; maxMinor: number; serviceChargeMinor: number }) {
   const [problem, setProblem] = useState<string | null>(null);
   return (
     <TwoStep
       title="Record refund"
-      intro={`The hotel or the supplier cancelled this booking. Record what the supplier gives back: the full ${formatUsd(paidMinor)} by default, or less. It is added to the agency's balance once, and the agent is emailed.`}
+      intro={
+        maxMinor === paidMinor
+          ? `The hotel or the supplier cancelled this booking. Record what the supplier gives back: the full ${formatUsd(paidMinor)} by default, or less. It is added to the agency's balance once, and the agent is emailed.`
+          : `The hotel or the supplier cancelled this booking. Record what the supplier gives back of its price of ${formatUsd(maxMinor)}: all of it by default, or less. Apolles' service charge of ${formatUsd(serviceChargeMinor)} is given back in the same share and added to it. It is added to the agency's balance once, and the agent is emailed.`
+      }
       startLabel="Review refund"
       confirmText={(values) => {
         const cents = centsOf(String(values.get("amount") ?? ""));
-        if (cents === null || cents > paidMinor) {
-          setProblem(`Enter an amount from USD 0.01 to ${formatUsd(paidMinor)}, at most 2 decimals.`);
+        if (cents === null || cents > maxMinor) {
+          setProblem(`Enter an amount from USD 0.01 to ${formatUsd(maxMinor)}, at most 2 decimals.`);
           return null;
         }
         setProblem(null);
-        return `Record a refund of ${formatUsd(cents)} of the ${formatUsd(paidMinor)} charged? It is added to the agency's balance and cannot be recorded twice.`;
+        return maxMinor === paidMinor
+          ? `Record a refund of ${formatUsd(cents)} of the ${formatUsd(paidMinor)} charged? It is added to the agency's balance and cannot be recorded twice.`
+          : `Record the supplier's refund of ${formatUsd(cents)} of ${formatUsd(maxMinor)}, plus Apolles' service charge in the same share? It is added to the agency's balance and cannot be recorded twice.`;
       }}
       confirmLabel="Record refund"
       pendingLabel="Recording…"

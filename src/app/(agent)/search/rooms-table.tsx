@@ -51,7 +51,7 @@ const TONE_PILL: Record<CancellationTone, string> = { green: pillGreen, red: pil
 // red "Non-refundable", or amber charges with how much if cancelled now or when they start, on a
 // line of its own under the tag, so rates of one room that differ only here read apart at a
 // glance. The full policy stays behind "Cancellation policy".
-function CancellationCell({ offer, now }: { offer: Offer; now: Date }) {
+function CancellationCell({ offer, now, serviceChargeMinor }: { offer: Offer; now: Date; serviceChargeMinor: number }) {
   const tag = cancellationTag(offer, now);
   return (
     <>
@@ -71,6 +71,7 @@ function CancellationCell({ offer, now }: { offer: Offer; now: Date }) {
             nonrefundableDateRanges={offer.nonrefundableDateRanges}
             total={offer.price.total}
             nights={offer.price.nights}
+            serviceCharge={{ minor: serviceChargeMinor, currency: offer.price.total.currency }}
           />
         </div>
       </details>
@@ -94,12 +95,14 @@ function RateRow({
   now,
   bed,
   actions,
+  serviceChargeMinor,
 }: {
   offer: Offer;
   stay: string;
   now: Date;
   bed: string | null;
   actions: ReactNode;
+  serviceChargeMinor: number;
 }) {
   const board = boardLabel(offer.amenities);
   const named = offer.amenities.join(", ");
@@ -116,10 +119,10 @@ function RateRow({
         ) : null}
       </td>
       <td data-label="Cancellation" className={`${rateCell} max-md:col-span-2 max-md:row-start-2`}>
-        <CancellationCell offer={offer} now={now} />
+        <CancellationCell offer={offer} now={now} serviceChargeMinor={serviceChargeMinor} />
       </td>
       <td data-label="Price" className={`${rateCell} max-md:col-start-2 max-md:row-start-1 max-md:text-right`}>
-        <PriceDetails price={offer.price} stay={stay} compact />
+        <PriceDetails price={offer.price} stay={stay} compact serviceChargeMinor={serviceChargeMinor} />
       </td>
       {actions ? (
         <td data-label="" className={`${rateCell} max-md:col-span-2 max-md:border-t max-md:border-[#eceff5] max-md:pt-3`}>
@@ -142,11 +145,14 @@ export function RoomsTable({
   stay,
   now,
   renderActions,
+  serviceChargeOf,
 }: {
   groups: RoomGroup[];
   stay: string;
   now: Date;
   renderActions?: (offer: Offer, row: number) => ReactNode;
+  // Apolles' service charge of a rate (plan 2026-12-25); none: 0.
+  serviceChargeOf?: (offer: Offer) => number;
 }) {
   const columns = 3 + (renderActions ? 1 : 0);
   // Each rate's place in the whole table, counted across the room types.
@@ -185,6 +191,7 @@ export function RoomsTable({
                 now={now}
                 bed={group.beds.length > 1 && offer.bedGroups.length === 1 ? (offer.bedGroups[0]?.description ?? null) : null}
                 actions={renderActions ? renderActions(offer, (firstRow[g] ?? 0) + i) : null}
+                serviceChargeMinor={serviceChargeOf?.(offer) ?? 0}
               />
             ))}
           </tbody>

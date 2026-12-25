@@ -14,6 +14,7 @@ import { bookingSupplier, multiRoomAllowed } from "@/server/supplier";
 import { SupplierAuthError, SupplierError, SupplierNotSent, SupplierRateLimited, SupplierRequestRejected } from "@/server/supplier/expedia/client";
 import type { BookingSupplier, CancelPenalty, PriceBreakdown, RetrievedItinerary, SupplierAdapter, SupplierContext, SupplierId, SupplierLinks } from "@/server/supplier/types";
 import { audit } from "@/server/audit";
+import { agencyPaysMinor, keptServiceCharge, serviceChargeMinor, serviceChargeRuleFor, supplierRefundToAgency } from "@/server/service-charge";
 import { captureHold, credit, creditInTx, getBalance, placeHoldInTx, releaseHold, withLedgerTransaction } from "@/server/wallet/ledger";
 import { HoldNotOpen, InsufficientFunds } from "@/server/wallet/errors";
 import { CANCEL_MARGIN_MS, cancelChargeAt, cancelChargeForRooms } from "./cancel-charge";
@@ -30,6 +31,10 @@ import { BookingStateConflict, transition } from "./states";
 //      FAILED. No clear answer → stay PENDING_CONFIRMATION with the hold, and reconcile later
 //      by affiliate reference. Never book again.
 //   4. Cancellation refunds (total − today's charge) only after the supplier confirms it.
+//   Apolles' service charge (plan 2026-12-25) is its own column, never part of the supplier's
+//   prices: the agency pays totalMinor + serviceChargeMinor (held, charged, refunded from), the
+//   charge worked out on the server from the agency's rule, at the draft and at each price check.
+//   On cancellation Apolles keeps the share of it that the supplier keeps of its price.
 //   5. A booking is confirmed (and charged) only when the supplier shows every room "booked".
 //      A room pending there: look again later. Anything else: an admin looks, the money stays
 //      held, and the checks go on. A check never stops for good: after the first hour and a half
@@ -272,6 +277,7 @@ export async function createDraft(ctx: BookingContext, rawInput: unknown, deps: 
   }
   const guests = input.rooms.flatMap((room) => room.guests);
   const lead = guests[0]!;
+  const serviceCharge = serviceChargeMinor(await serviceChargeRuleFor(ctx.agencyId), offer.price.total.minor, rooms.length);
   let fromQuote: { quoteId: string; quoteStayId: string; sellMinor: number | null } | null = null;
   if (input.quoteStayId) {
     // Quotes are for one room (plan 10).
@@ -287,7 +293,7 @@ export async function createDraft(ctx: BookingContext, rawInput: unknown, deps: 
     quoteStayId: fromQuote?.quoteStayId ?? null,
     // From a quote: the price the client was quoted, with the markup that shows it on this net.
     sellMinor: fromQuote?.sellMinor ?? null,
-    ...(fromQuote && fromQuote.sellMinor !== null ? quotedMarkup(fromQuote.sellMinor, offer.price.total.minor) : { sellMarkupType: null, sellMarkupValue: null }),
+    ...(fromQuote && fromQuote.sellMinor !== null ? quotedMarkup(fromQuote.sellMinor, offer.price.total.minor + serviceCharge) : { sellMarkupType: null, sellMarkupValue: null }),
     userId: ctx.userId,
     snapshotId: input.snapshotId,
     propertyId: offer.propertyId,
@@ -311,6 +317,7 @@ export async function createDraft(ctx: BookingContext, rawInput: unknown, deps: 
     guests,
     refundable: offer.refundable,
     totalMinor: offer.price.total.minor,
+    serviceChargeMinor: serviceCharge,
     currency: offer.price.total.currency,
     price: offer.price as unknown as Prisma.InputJsonValue,
     cancelPenalties: offer.cancelPenalties as unknown as Prisma.InputJsonValue,
@@ -401,19 +408,24 @@ export async function prepareReview(ctx: BookingContext, bookingId: string, deps
     console.error(`price check rooms do not add up: booking ${booking.reference}`);
     throw new BookingUnavailable("The price could not be checked right now. Try again in a few minutes.");
   }
-  const changed = result.price.total.minor !== booking.totalMinor;
+  // Apolles' charge by the agency's rule as it is now: a changed rule is a changed price too.
+  const serviceCharge = serviceChargeMinor(await serviceChargeRuleFor(booking.agencyId), result.price.total.minor, rooms.length);
+  const changed = result.price.total.minor + serviceCharge !== agencyPaysMinor(booking);
   // The booking and its rooms get the new price together, or not at all.
   const written = await db.$transaction(async (tx) => {
     const draft = await tx.booking.updateMany({
       where: { id: booking.id, status: "DRAFT" },
       data: {
         totalMinor: result.price.total.minor,
+        serviceChargeMinor: serviceCharge,
         price: result.price as unknown as Prisma.InputJsonValue,
         bookToken: result.bookToken,
         priceCheckedAt: now,
         previousTotalMinor: changed ? booking.totalMinor : booking.previousTotalMinor,
-        // A quoted client price stays as it is: its markup follows the checked net.
-        ...(booking.sellMinor !== null ? quotedMarkup(booking.sellMinor, result.price.total.minor) : {}),
+        previousServiceChargeMinor: changed ? booking.serviceChargeMinor : booking.previousServiceChargeMinor,
+        // A quoted client price stays as it is: its markup follows the checked net (what the
+        // agency pays).
+        ...(booking.sellMinor !== null ? quotedMarkup(booking.sellMinor, result.price.total.minor + serviceCharge) : {}),
       },
     });
     if (draft.count === 0) return 0;
@@ -452,10 +464,10 @@ export async function scheduleReconcile(bookingId: string, at: Date, client?: Pr
 // that committed in between would otherwise be booked with the old token and held at the old
 // total; it now holds nothing and sends nothing, and the agent reviews the new price.
 async function lockBookingAsRead(tx: Prisma.TransactionClient, read: Booking, readRooms: BookingRoom[]): Promise<void> {
-  const [current] = await tx.$queryRaw<{ status: BookingStatus; bookToken: string | null; totalMinor: number }[]>`
-    SELECT "status", "bookToken", "totalMinor" FROM "Booking" WHERE "id" = ${read.id} AND "agencyId" = ${read.agencyId} FOR UPDATE`;
+  const [current] = await tx.$queryRaw<{ status: BookingStatus; bookToken: string | null; totalMinor: number; serviceChargeMinor: number }[]>`
+    SELECT "status", "bookToken", "totalMinor", "serviceChargeMinor" FROM "Booking" WHERE "id" = ${read.id} AND "agencyId" = ${read.agencyId} FOR UPDATE`;
   if (!current || current.status !== "DRAFT") throw new BookingStateConflict();
-  if (current.bookToken !== read.bookToken || current.totalMinor !== read.totalMinor) throw new BookingChangedSinceRead();
+  if (current.bookToken !== read.bookToken || current.totalMinor !== read.totalMinor || current.serviceChargeMinor !== read.serviceChargeMinor) throw new BookingChangedSinceRead();
   const rooms = await tx.bookingRoom.findMany({ where: { bookingId: read.id }, select: { totalMinor: true }, orderBy: { index: "asc" } });
   const sum = rooms.reduce((n, room) => n + room.totalMinor, 0);
   if (rooms.length !== readRooms.length || rooms.some((room, i) => room.totalMinor !== readRooms[i]!.totalMinor) || sum !== read.totalMinor) {
@@ -480,8 +492,10 @@ export async function book(
   if (!booking.bookToken || !booking.priceCheckedAt || now.getTime() - booking.priceCheckedAt.getTime() > PRICE_CHECK_VALID_MS) {
     return { kind: "review_again", message: "The price check is too old. Review the price again before booking.", stale: true };
   }
-  // The total the agent saw must still be the checked total (the browser's number is only compared).
-  if (confirm.expectedTotalMinor !== booking.totalMinor) {
+  // The total the agent saw must still be the checked total, Apolles' service charge included
+  // (the browser's number is only compared).
+  const pays = agencyPaysMinor(booking);
+  if (confirm.expectedTotalMinor !== pays) {
     return { kind: "review_again", message: "The price changed. Review the new price before booking." };
   }
   // The rooms sent are the rooms price-checked (the same rows): every one of them, adding up to
@@ -498,14 +512,14 @@ export async function book(
     holdId = await withLedgerTransaction(async (tx) => {
       await lockBookingAsRead(tx, booking, rooms);
       await claimQuoteStay(tx, booking.id);
-      const hold = await placeHoldInTx(tx, { agencyId: booking.agencyId, amountCents: booking.totalMinor, bookingRef: booking.reference, idempotencyKey: holdKey(booking.id, "hold") });
+      const hold = await placeHoldInTx(tx, { agencyId: booking.agencyId, amountCents: pays, bookingRef: booking.reference, idempotencyKey: holdKey(booking.id, "hold") });
       await transition(tx, {
         bookingId: booking.id,
         from: "DRAFT",
         to: "PENDING_CONFIRMATION",
         actorUserId: ctx.userId,
         reason: "Agent booked",
-        data: { holdId: hold.holdId, chargedMinor: booking.totalMinor, ...agentOf(ctx.supplierContext) },
+        data: { holdId: hold.holdId, chargedMinor: pays, ...agentOf(ctx.supplierContext) },
       });
       await scheduleReconcile(booking.id, new Date(now.getTime() + SAFETY_NET_MS), tx);
       return hold.holdId;
@@ -517,7 +531,7 @@ export async function book(
     if (error instanceof QuoteStayAlreadyBooked || error instanceof QuoteStayChanged) return { kind: "review_again", message: error.message };
     if (error instanceof InsufficientFunds) {
       const { balanceCents } = await getBalance(booking.agencyId);
-      return { kind: "insufficient", shortfallMinor: Math.max(0, booking.totalMinor - balanceCents) };
+      return { kind: "insufficient", shortfallMinor: Math.max(0, pays - balanceCents) };
     }
     throw error;
   }
@@ -984,19 +998,20 @@ export type CancelMessageCode = keyof typeof CANCEL_MESSAGES;
 export type CancelQuote = { allowed: true; chargeMinor: number; refundMinor: number } | { allowed: false; reason: string; code: CancelMessageCode };
 
 function paidMinor(booking: Booking): number {
-  return booking.chargedMinor ?? booking.totalMinor;
+  return booking.chargedMinor ?? agencyPaysMinor(booking);
 }
 
 // What cancelling now would cost (shown before the agent confirms). Each room is charged on its
 // own total from the rate's penalties (plan 10), and the charges are added; the refund is the
 // rest of the amount actually charged. The rooms must be exactly what was paid for, all still
-// booked: anything else is worked out by Apolles support, never guessed.
+// booked: anything else is worked out by Apolles support, never guessed. Apolles' service charge
+// is kept in the share the supplier keeps of its price (keptServiceCharge), and refunded otherwise.
 export function cancelQuote(booking: Booking, rooms: Pick<BookingRoom, "totalMinor" | "status">[], now: Date): CancelQuote {
   const no = (code: CancelMessageCode) => ({ allowed: false, reason: CANCEL_MESSAGES[code], code }) as const;
   if (booking.status !== "CONFIRMED") return no("not_confirmed");
   const paid = paidMinor(booking);
   const roomsTotal = rooms.reduce((n, room) => n + room.totalMinor, 0);
-  const consistent = rooms.length > 0 && rooms.every((room) => room.status === "ACTIVE") && roomsTotal === paid;
+  const consistent = rooms.length > 0 && rooms.every((room) => room.status === "ACTIVE") && roomsTotal + booking.serviceChargeMinor === paid;
   const charge = consistent
     ? cancelChargeForRooms(
         {
@@ -1012,7 +1027,7 @@ export function cancelQuote(booking: Booking, rooms: Pick<BookingRoom, "totalMin
     : ({ kind: "unknown" } as const);
   if (charge.kind === "stay_started") return no("stay_started");
   if (charge.kind === "unknown") return no("needs_support");
-  const chargeMinor = Math.min(charge.minor, paid);
+  const chargeMinor = Math.min(charge.minor + keptServiceCharge(booking.serviceChargeMinor, charge.minor, roomsTotal), paid);
   return { allowed: true, chargeMinor, refundMinor: paid - chargeMinor };
 }
 
@@ -1044,9 +1059,10 @@ async function raiseCancelCharge(booking: Booking, rooms: BookingRoom[], now: Da
     }
     sum += charge.minor;
   }
-  const consistent = rooms.reduce((n, room) => n + room.totalMinor, 0) === paid;
+  const roomsTotal = rooms.reduce((n, room) => n + room.totalMinor, 0);
+  const consistent = roomsTotal + booking.serviceChargeMinor === paid;
   const known = sum !== null && consistent && Number.isSafeInteger(sum);
-  const charge = known ? Math.min(sum!, paid) : paid;
+  const charge = known ? Math.min(sum! + keptServiceCharge(booking.serviceChargeMinor, sum!, roomsTotal), paid) : paid;
   const before = booking.cancelChargeMinor ?? 0;
   if (charge <= before) return;
   await db.$transaction(async (tx) => {
@@ -1124,8 +1140,8 @@ export async function flagForAdmin(tx: Prisma.TransactionClient, bookingId: stri
 // told, and the supplier is looked at again for 24 hours in case the cancellation goes through
 // late after all (reconcile then finishes it properly).
 async function restoreConfirmed(tx: Prisma.TransactionClient, bookingId: string, actorUserId: string | null, reason: string, now: Date): Promise<void> {
-  const before = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { cancelChargeMinor: true, chargedMinor: true, totalMinor: true } });
-  const paid = before.chargedMinor ?? before.totalMinor;
+  const before = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { cancelChargeMinor: true, chargedMinor: true, totalMinor: true, serviceChargeMinor: true } });
+  const paid = before.chargedMinor ?? agencyPaysMinor(before);
   const quoted = before.cancelChargeMinor === null ? "" : `. Quoted to the agent: charge ${formatUsd(before.cancelChargeMinor)}, refund ${formatUsd(Math.max(0, paid - before.cancelChargeMinor))}; nothing was charged or refunded`;
   await transition(tx, {
     bookingId,
@@ -1401,19 +1417,23 @@ export async function adminCancelForAgent(adminId: string, bookingId: string, co
 export type AdminRefundOutcome = { kind: "recorded"; refundMinor: number } | { kind: "already"; refundMinor: number } | { kind: "not_allowed"; message: string };
 
 // "Record refund" for a booking cancelled by the hotel or the supplier: the amount the supplier
-// gives back, at most what the agency was charged, credited once through the ledger (the same
+// gives back of its price, at most that price, plus Apolles' service charge in the same share
+// (supplierRefundToAgency); at most what the agency was charged, credited once through the ledger (the same
 // refund key as any cancellation of this booking, so it can never be refunded twice). The
 // booking keeps the refund and the charge kept, the trail and the audit say who and how much,
 // and the agent is emailed. All in one transaction (booking row, then the agency's wallet).
-export async function adminRecordSupplierRefund(adminId: string, bookingId: string, amountMinor: number): Promise<AdminRefundOutcome> {
+export async function adminRecordSupplierRefund(adminId: string, bookingId: string, supplierRefundMinor: number): Promise<AdminRefundOutcome> {
   return withLedgerTransaction(async (tx) => {
     const booking = await lockBooking(tx, bookingId);
     if (booking.status !== "CANCELLED_BY_SUPPLIER") return { kind: "not_allowed", message: "Only a booking cancelled by the hotel can get a refund here." } as const;
     if (booking.refundMinor !== null) return { kind: "already", refundMinor: booking.refundMinor } as const;
     const paid = paidMinor(booking);
-    if (!Number.isSafeInteger(amountMinor) || amountMinor < 1 || amountMinor > paid) {
-      return { kind: "not_allowed", message: `Enter an amount from USD 0.01 to ${formatUsd(paid)}, the amount charged.` } as const;
+    const worked = supplierRefundToAgency(booking.serviceChargeMinor, booking.totalMinor, paid, supplierRefundMinor);
+    if (!worked) {
+      const max = supplierRefundToAgency(booking.serviceChargeMinor, booking.totalMinor, paid, 1)?.maxMinor ?? paid;
+      return { kind: "not_allowed", message: `Enter an amount from USD 0.01 to ${formatUsd(max)}, ${max === paid ? "the amount charged" : "the supplier's price"}.` } as const;
     }
+    const amountMinor = worked.refundMinor;
     const written = await creditInTx(tx, {
       agencyId: booking.agencyId,
       type: "REFUND",
@@ -1428,7 +1448,7 @@ export async function adminRecordSupplierRefund(adminId: string, bookingId: stri
     await tx.bookingEvent.create({
       data: { bookingId: booking.id, fromStatus: booking.status, toStatus: booking.status, actorUserId: adminId, reason: `Refund recorded by an admin: ${formatUsd(amountMinor)} of ${formatUsd(paid)} charged` },
     });
-    await audit(adminId, "booking.refund", "Booking", booking.id, { refundMinor: null }, { refundMinor: amountMinor, chargedMinor: paid }, tx);
+    await audit(adminId, "booking.refund", "Booking", booking.id, { refundMinor: null }, { refundMinor: amountMinor, supplierRefundMinor, chargedMinor: paid }, tx);
     await queueEmail(tx, booking.id, "refund_recorded");
     return { kind: "recorded", refundMinor: amountMinor } as const;
   });
@@ -1464,7 +1484,7 @@ export async function adminReleaseHold(adminId: string, bookingId: string, note:
         reason: `An admin released the hold: ${text}`,
         data: { failureReason: reason, bookToken: null, needsAttention: false },
       });
-      await audit(adminId, "booking.release-hold", "Booking", booking.id, { status: "PENDING_CONFIRMATION" }, { status: "FAILED", releasedMinor: booking.chargedMinor ?? booking.totalMinor }, tx);
+      await audit(adminId, "booking.release-hold", "Booking", booking.id, { status: "PENDING_CONFIRMATION" }, { status: "FAILED", releasedMinor: booking.chargedMinor ?? agencyPaysMinor(booking) }, tx);
       await queueEmail(tx, booking.id, "failed");
     });
   } catch (error) {
