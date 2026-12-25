@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import type { Money } from "@/lib/supplier-money";
 import type { PriceBreakdown } from "@/server/supplier/types";
 import { CancellationPolicy, PriceDetails } from "./hotel-info";
 
@@ -32,9 +33,16 @@ describe("PriceDetails", () => {
   });
 
   it("the cancellation policy says the charge is kept in the same share as the hotel's price; nothing without one", () => {
-    const terms = { refundable: true, penalties: [], nonrefundableDateRanges: [] };
-    expect(renderToStaticMarkup(<CancellationPolicy {...terms} serviceCharge={{ minor: 4_600, currency: "USD" }} />)).toMatch(/affiliate service charge \(by Apolles\) of USD 46\.00 is refunded in the same share/);
-    expect(renderToStaticMarkup(<CancellationPolicy {...terms} serviceCharge={{ minor: 0, currency: "USD" }} />)).not.toContain("Apolles");
-    expect(renderToStaticMarkup(<CancellationPolicy {...terms} />)).not.toContain("Apolles");
+    const policy = (serviceCharge?: Money) =>
+      renderToStaticMarkup(
+        serviceCharge ? (
+          <CancellationPolicy refundable penalties={[]} nonrefundableDateRanges={[]} serviceCharge={serviceCharge} />
+        ) : (
+          <CancellationPolicy refundable penalties={[]} nonrefundableDateRanges={[]} />
+        ),
+      );
+    expect(policy({ minor: 4_600, currency: "USD" })).toMatch(/affiliate service charge \(by Apolles\) of USD 46\.00 is refunded in the same share/);
+    expect(policy({ minor: 0, currency: "USD" })).not.toContain("Apolles");
+    expect(policy()).not.toContain("Apolles");
   });
 });
