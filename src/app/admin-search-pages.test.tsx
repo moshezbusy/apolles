@@ -87,7 +87,7 @@ describe("admin search pages", () => {
     const { GET } = await import("./admin/search/destinations/route");
     await expect(SearchPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_REDIRECT:/login");
     await expect(ResultPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_REDIRECT:/login");
-    await expect(HotelPage({ params: Promise.resolve({ id, propertyId: "1" }) })).rejects.toThrow("NEXT_REDIRECT:/login");
+    await expect(HotelPage({ params: Promise.resolve({ id, propertyId: "1" }), searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_REDIRECT:/login");
     await expect(adminSearchAction(null, new FormData())).rejects.toThrow("NEXT_REDIRECT:/login");
     await expect(GET(new Request("http://x/admin/search/destinations?q=par"))).rejects.toThrow("NEXT_REDIRECT:/login");
     expect(await db.adminSearch.count()).toBe(1);
@@ -112,14 +112,107 @@ describe("admin search pages", () => {
     expect(html).toContain(`href="/admin/supplier-log?search=${id}&amp;supplier=hotelbeds"`);
     expect(html).toContain(`href="/admin/search/${id}/hotels/1"`);
     expect(html).toContain("Hotel Lumiere");
-    expect(html).toContain("Agents see from");
     expect(html).toContain("USD 120.00");
     expect(html).toContain("USD 200.00");
   });
 
+  it("the result page shows each hotel as the agents' card, with the admin's strip under it", async () => {
+    const { default: ResultPage } = await import("./admin/search/[id]/page");
+    const html = renderToStaticMarkup(await ResultPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }));
+    // The agents' card: the price agents see (Hotelbeds' twin, 120) as the big price, for the stay.
+    expect(html).toMatch(/text-\[26px\][^>]*>USD 120\.00</);
+    expect(html).toContain("Total for 2 nights, 2 adults, taxes included");
+    expect(html).toContain("See rooms");
+    // Under it: each supplier's cheapest and who agents see.
+    expect(html).toContain("data-admin-strip");
+    expect(html).toMatch(/Expedia<\/span> from USD 200\.00 · 1 rate/);
+    expect(html).toMatch(/Hotelbeds<\/span> from USD 120\.00 · 2 rates/);
+    expect(html).toContain("Agents see Hotelbeds");
+    expect(html).not.toContain("Book");
+  });
+
+  it("the agent price includes the Apolles service charge of the agency the admin picks", async () => {
+    await db.platformSetting.create({ data: { id: "default", serviceChargeType: "PERCENT", serviceChargeValue: 1_000 } });
+    await db.agency.create({ data: { id: "ag1", name: "Sun Travel", country: "IL", bankReference: "APL-9001", serviceChargeType: "FIXED", serviceChargeValue: 500 } });
+    const { default: ResultPage } = await import("./admin/search/[id]/page");
+    const { default: HotelPage } = await import("./admin/search/[id]/hotels/[propertyId]/page");
+    const byDefault = renderToStaticMarkup(await ResultPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }));
+    expect(byDefault).toMatch(/text-\[26px\][^>]*>USD 132\.00</); // 120 + 10%
+    expect(byDefault).toContain("Default rule (10%)");
+    expect(byDefault).toContain("Sun Travel (USD 5.00 per room)");
+    const sun = renderToStaticMarkup(await ResultPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({ agency: "ag1" }) }));
+    expect(sun).toMatch(/text-\[26px\][^>]*>USD 125\.00</); // 120 + 5 per room
+    expect(sun).toContain(`href="/admin/search/${id}/hotels/1?agency=ag1"`);
+    const hotel = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id, propertyId: "1" }), searchParams: Promise.resolve({ agency: "ag1" }) }));
+    expect(hotel).toContain("Net USD 180.00 + Apolles USD 5.00 = <strong");
+    expect(hotel).toContain("agent pays USD 185.00");
+    // An unknown agency is the default rule, never an error.
+    const unknown = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id, propertyId: "1" }), searchParams: Promise.resolve({ agency: "x' OR 1=1" }) }));
+    expect(unknown).toContain("agent pays USD 198.00"); // 180 + 10%
+  });
+
+  it("the hotel page is the agents' rooms table with the rates agents see, each with the admin's strip; the dropped ones apart", async () => {
+    const { default: HotelPage } = await import("./admin/search/[id]/hotels/[propertyId]/page");
+    const html = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id, propertyId: "1" }), searchParams: Promise.resolve({}) }));
+    const [seen = "", rest = ""] = html.split("Not shown to agents <span");
+    // Agents see Hotelbeds' 180 and its twin (120); Expedia's 200 for the same room is dropped.
+    expect(seen).toContain("Room options agents see");
+    expect(seen).toContain("Free cancellation");
+    expect(seen).toMatch(/Hotelbeds<\/span><span[^>]*>Wins/);
+    expect(seen).toMatch(/Hotelbeds<\/span><span[^>]*>Only Hotelbeds/);
+    expect(seen).toContain("room r · rate rate-18000 · beds b");
+    expect(rest).toMatch(/Expedia<\/span><span[^>]*>Loses to Hotelbeds/);
+    expect(rest).toContain("rate rate-20000");
+    expect(html).toContain("Every supplier side by side");
+    expect(html).not.toContain("secret-token");
+    expect(html).not.toMatch(/>Book</);
+  });
+
+  it("a dearer rate of the winning supplier is not said to lose to its own supplier", async () => {
+    const { id: two } = await runAdminSearch({ userId: "admin", supplierContext: {} }, ASK, {
+      now: new Date(NOW.getTime() + 60_000),
+      suppliers: [
+        { id: "expedia", adapter: adapter([{ propertyId: "1", offers: [offer("1", 17_000), offer("1", 19_000)] }]) },
+        { id: "hotelbeds", adapter: adapter([{ propertyId: "1", offers: [offer("1", 18_000, { supplier: "hotelbeds" })] }]) },
+      ],
+    });
+    const { default: HotelPage } = await import("./admin/search/[id]/hotels/[propertyId]/page");
+    const html = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id: two, propertyId: "1" }), searchParams: Promise.resolve({}) }));
+    expect(html).not.toMatch(/Expedia<\/span><span[^>]*>Loses to Expedia/);
+    expect(html).toMatch(/Expedia<\/span><span[^>]*>A cheaper Expedia rate wins/);
+    expect(html).toMatch(/Hotelbeds<\/span><span[^>]*>Loses to Expedia/);
+  });
+
+  it("cancellation terms read as on the day of the search, not today", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-04-09T12:00:00Z")); // after the free cancellation ended (Apr 8)
+    try {
+      const { default: HotelPage } = await import("./admin/search/[id]/hotels/[propertyId]/page");
+      const html = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id, propertyId: "1" }), searchParams: Promise.resolve({}) }));
+      const seen = html.split("Not shown to agents <span")[0] ?? "";
+      expect(seen).toContain("Free cancellation");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a search saved before rates kept their detail still opens, with the side-by-side prices only", async () => {
+    const rows = await db.adminSearchHotel.findMany({ where: { searchId: id } });
+    for (const row of rows) {
+      const old = (row.rates as Record<string, unknown>[]).map((rate) => Object.fromEntries(Object.entries(rate).filter(([k]) => k !== "detail")));
+      await db.adminSearchHotel.update({ where: { id: row.id }, data: { rates: old as never } });
+    }
+    const { default: HotelPage } = await import("./admin/search/[id]/hotels/[propertyId]/page");
+    const html = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id, propertyId: "1" }), searchParams: Promise.resolve({}) }));
+    expect(html).toContain("saved before full rate details were kept");
+    expect(html).toContain("Hotelbeds wins");
+    const { default: ResultPage } = await import("./admin/search/[id]/page");
+    expect(renderToStaticMarkup(await ResultPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }))).toContain("Hotel Lumiere");
+  });
+
   it("the hotel page puts every supplier's price side by side, the loser's too, and says who wins", async () => {
     const { default: HotelPage } = await import("./admin/search/[id]/hotels/[propertyId]/page");
-    const html = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id, propertyId: "1" }) }));
+    const html = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id, propertyId: "1" }), searchParams: Promise.resolve({}) }));
     expect(html).toContain("USD 200.00");
     expect(html).toContain("USD 180.00");
     expect(html).toMatch(/line-through[^>]*>USD 200\.00/);
@@ -142,7 +235,7 @@ describe("admin search pages", () => {
     const result = renderToStaticMarkup(await ResultPage({ params: Promise.resolve({ id: failed }), searchParams: Promise.resolve({}) }));
     expect(result).toContain("an agent searching at that moment would have got an error");
     expect(result).toContain("Timed out");
-    const hotel = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id: failed, propertyId: "1" }) }));
+    const hotel = renderToStaticMarkup(await HotelPage({ params: Promise.resolve({ id: failed, propertyId: "1" }), searchParams: Promise.resolve({}) }));
     expect(hotel).toContain("an agent searching at that moment would have got an error");
     expect(hotel).toContain("Not shown");
     expect(hotel).not.toContain("Only Hotelbeds");
@@ -156,7 +249,7 @@ describe("admin search pages", () => {
     const { default: ResultPage } = await import("./admin/search/[id]/page");
     const { default: HotelPage } = await import("./admin/search/[id]/hotels/[propertyId]/page");
     await expect(ResultPage({ params: Promise.resolve({ id: "nope" }), searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND");
-    await expect(HotelPage({ params: Promise.resolve({ id, propertyId: "2" }) })).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(HotelPage({ params: Promise.resolve({ id, propertyId: "2" }), searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
   it("the form action refuses a search with no place and keeps what was typed", async () => {

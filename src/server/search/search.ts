@@ -148,6 +148,12 @@ const priceSchema = z
     nights: z.number().int().positive(),
   })
   .strict();
+// Also read back by the admin's own search (src/server/admin/own-search.ts).
+export const storedPriceSchema = priceSchema;
+export const cancelPenaltySchema = z
+  .object({ start: z.string(), end: z.string(), amount: money.nullable(), nights: z.number().int().nullable(), percent: z.string().nullable() })
+  .strict();
+export const dateRangeSchema = z.object({ start: z.string(), end: z.string() }).strict();
 const offerSchema: z.ZodType<Offer> = z
   .object({
     propertyId: z.string(),
@@ -156,12 +162,8 @@ const offerSchema: z.ZodType<Offer> = z
     rateId: z.string(),
     refundable: z.boolean(),
     bedGroups: z.array(z.object({ id: z.string(), description: z.string(), priceCheckToken: z.string() }).strict()),
-    cancelPenalties: z.array(
-      z
-        .object({ start: z.string(), end: z.string(), amount: money.nullable(), nights: z.number().int().nullable(), percent: z.string().nullable() })
-        .strict(),
-    ),
-    nonrefundableDateRanges: z.array(z.object({ start: z.string(), end: z.string() }).strict()),
+    cancelPenalties: z.array(cancelPenaltySchema),
+    nonrefundableDateRanges: z.array(dateRangeSchema),
     // Plan 8f: a search stored before this field reads as "nothing listed".
     amenities: z.array(z.string().max(100)).max(10).default([]),
     price: priceSchema,
