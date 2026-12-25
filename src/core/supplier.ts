@@ -128,6 +128,8 @@ export interface SupplierBookingResult {
   supplierBookingRef?: string;
   hotelConfirmationNumber?: string;
   total?: Money;
+  /** False: confirmed, but the supplier has not vouchered it, so it may drop it at its deadline. */
+  vouchered?: boolean;
   message?: string;
 }
 

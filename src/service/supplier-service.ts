@@ -518,6 +518,11 @@ export class SupplierService {
     if (found?.status === 'CONFIRMED') {
       this.note(record, 'checked with the supplier after booking: confirmed');
       this.applySupplierAnswer(record, found);
+      if (found.vouchered === false) {
+        record.reviewReason = 'The supplier confirmed the booking but shows it as not vouchered; it may drop it at its deadline. Check with the supplier.';
+        this.note(record, record.reviewReason);
+        this.opts.alerts.send({ event: 'BOOKING_NEEDS_REVIEW', clientReference: ref, supplierId: record.supplierId, status: record.status, reason: record.reviewReason });
+      }
       record.verifyFrom = undefined;
     } else if (found?.status === 'CANCELLED' || found?.status === 'FAILED' || (record.verifyAttempts ?? 0) >= this.opts.maxReconcileAttempts) {
       record.reviewReason = `The booking was confirmed, but the supplier now shows it as ${found ? found.status.toLowerCase() : 'not found'}. Check with the supplier.`;

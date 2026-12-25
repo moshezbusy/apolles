@@ -82,4 +82,14 @@ describe('a check with the supplier after every booking', () => {
     await t.after(600_000);
     expect(t.lookups).toHaveLength(0);
   });
+
+  it('confirmed but not vouchered is flagged: the supplier may drop such a booking at its deadline', async () => {
+    const t = await booked(() => ({ status: 'CONFIRMED', supplierBookingRef: 'X1', vouchered: false }));
+    const b = await t.after(121_000);
+    expect(b.status).toBe('CONFIRMED');
+    expect(b.reviewReason).toMatch(/voucher/i);
+    expect(t.alerts).toContain('BOOKING_NEEDS_REVIEW');
+    const ok = await booked(() => ({ status: 'CONFIRMED', supplierBookingRef: 'X1', vouchered: true }));
+    expect((await ok.after(121_000)).reviewReason).toBeUndefined();
+  });
 });

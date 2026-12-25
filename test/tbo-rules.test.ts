@@ -98,6 +98,13 @@ describe('TBO booking lookup', () => {
     await adapter.getBooking({ clientReference: 'APL-ABC12345', supplierBookingRef: 'FNPUGV' }, ctx);
     expect(sent[0]!.body).toEqual({ BookingReferenceId: 'APL-ABC12345', PaymentMode: 'Limit' });
   });
+
+  it('reads VoucherStatus, and says nothing when TBO sends none', async () => {
+    for (const [VoucherStatus, vouchered] of [[true, true], [false, false], [undefined, undefined]] as const) {
+      const { adapter } = make([{ Status: { Code: 200 }, BookingDetail: { BookingStatus: 'Confirmed', ConfirmationNumber: 'X', VoucherStatus } }]);
+      expect((await adapter.getBooking({ clientReference: 'APL-ABC12345' }, ctx))?.vouchered).toBe(vouchered);
+    }
+  });
   it('asks for a check 120 s after every booking', () => {
     expect(make([NONE]).adapter.capabilities.verifyBookingAfterMs).toBe(120_000);
   });

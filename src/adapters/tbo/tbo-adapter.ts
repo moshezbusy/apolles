@@ -249,6 +249,7 @@ export class TboAdapter implements SupplierAdapter {
       supplierBookingRef: str(d['ConfirmationNumber']),
       hotelConfirmationNumber: str(d['HotelConfirmationNumber']),
       total,
+      ...(typeof d['VoucherStatus'] === 'boolean' ? { vouchered: d['VoucherStatus'] } : {}),
       message: str(d['BookingStatus']),
     };
   }
