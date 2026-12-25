@@ -3,7 +3,7 @@ import { db } from "@/server/db";
 import { SupplierAuthError, SupplierNotSent, SupplierOutcomeUnknown, SupplierRequestRejected, SupplierTimeout, SupplierUnavailable } from "@/server/supplier/expedia/client";
 import type { BookInput } from "@/server/supplier/types";
 import { resetTestDb } from "@/test/db";
-import { HotelbedsLayer } from "./adapter";
+import { SupplierLayer } from "./adapter";
 import { convertToUsdMinor, fxProblems, readFxRule, readSupplierList } from "./config";
 import { LAYER_HOTEL, OFFER_ID, QUOTE_ID, REFERENCE, bookingAnswer, quoteAnswer, rateOffer, searchAnswer } from "./fixtures";
 
@@ -40,7 +40,7 @@ function failWith(name: string) {
   );
 }
 
-const layer = (env: Record<string, string> = STAGING) => new HotelbedsLayer({ links, env });
+const layer = (env: Record<string, string> = STAGING) => new SupplierLayer("hotelbeds", { links, env });
 
 const bookInput = (over: Partial<BookInput> = {}): BookInput => ({
   bookToken: Buffer.from(JSON.stringify({ q: QUOTE_ID, m: 24_680, c: "USD" })).toString("base64url"),
@@ -401,11 +401,19 @@ describe("supplier layer adapter (Hotelbeds)", () => {
 });
 
 describe("SUPPLIERS", () => {
-  it("unset is the main supplier only; one main supplier, optionally with hotelbeds; anything else is refused", () => {
-    expect(readSupplierList({})).toEqual({ main: null, hotelbeds: false });
-    expect(readSupplierList({ SUPPLIERS: "expedia,hotelbeds" })).toEqual({ main: "expedia", hotelbeds: true });
-    expect(readSupplierList({ SUPPLIERS: " Fake , hotelbeds " })).toEqual({ main: "fake", hotelbeds: true });
-    expect(readSupplierList({ SUPPLIERS: "expedia" })).toEqual({ main: "expedia", hotelbeds: false });
-    for (const bad of ["hotelbeds", "expedia,fake", "expedia,tbo", "expedia,expedia,hotelbeds"]) expect(() => readSupplierList({ SUPPLIERS: bad }), bad).toThrow(/SUPPLIERS/);
+  it("unset is the main supplier only; one main supplier, optionally with hotelbeds and tbo; anything else is refused", () => {
+    expect(readSupplierList({})).toEqual({ main: null, extras: [] });
+    expect(readSupplierList({ SUPPLIERS: "expedia,hotelbeds" })).toEqual({ main: "expedia", extras: ["hotelbeds"] });
+    expect(readSupplierList({ SUPPLIERS: " Fake , hotelbeds " })).toEqual({ main: "fake", extras: ["hotelbeds"] });
+    expect(readSupplierList({ SUPPLIERS: "expedia" })).toEqual({ main: "expedia", extras: [] });
+    // Always in the same order, whatever the setting's: a tie in price is settled the same way.
+    expect(readSupplierList({ SUPPLIERS: "fake,tbo,hotelbeds" })).toEqual({ main: "fake", extras: ["hotelbeds", "tbo"] });
+    expect(readSupplierList({ SUPPLIERS: "expedia,tbo" })).toEqual({ main: "expedia", extras: ["tbo"] });
+    for (const bad of ["hotelbeds", "tbo", "expedia,fake", "expedia,other", "fake,tbo,tbo", "expedia,expedia,hotelbeds"]) expect(() => readSupplierList({ SUPPLIERS: bad }), bad).toThrow(/SUPPLIERS/);
+  });
+
+  it("tbo is for staging only: refused in production and in a production build that is not staging", () => {
+    for (const env of [{ APP_ENV: "production" }, { NODE_ENV: "production" }]) expect(() => readSupplierList({ ...env, SUPPLIERS: "expedia,tbo" })).toThrow(/tbo.*staging only/);
+    expect(readSupplierList({ APP_ENV: "staging", NODE_ENV: "production", SUPPLIERS: "fake,tbo" }).extras).toEqual(["tbo"]);
   });
 });

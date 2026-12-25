@@ -12,6 +12,7 @@ import { ACTIVE_BOOKING, syncQuoteBooked } from "@/server/quotes/quote-booking";
 import { senderNameAllowed } from "@/server/quote-settings";
 import { hitRateLimit } from "@/server/rate-limit";
 import { normalizeEmail } from "@/server/users";
+import { feeTotals } from "@/server/supplier/price";
 import type { PriceBreakdown } from "@/server/supplier/types";
 
 // Sharing a quote with the client (screens 15, 16, 17; plan 5c). The client link holds an
@@ -313,7 +314,7 @@ export type ClientRoom = {
   // Free cancellation as the client is told it today: still open until a day, over since a day
   // (never shown as available again), or none. null when the quote shows no cancellation terms.
   cancel: CancelView | null;
-  dueAtHotel: { minor: number; currency: string; localMinor: number | null; localCurrency: string | null } | null;
+  dueAtHotel: { minor: number; currency: string; localMinor: number | null; localCurrency: string | null; others?: { minor: number; currency: string }[] } | null;
 };
 
 // What the client can do: choose ("open"), or only read: the offer ran out ("expired"), the agent
@@ -355,8 +356,10 @@ export type ClientQuote = {
 
 function dueAtHotel(price: unknown): ClientRoom["dueAtHotel"] {
   const p = price as PriceBreakdown | null;
-  const total = p?.dueAtPropertyTotal;
+  // Fees in several currencies have no one total: the first is `minor`, the rest are `others`.
+  const [total, ...others] = feeTotals(p);
   if (!total || !Number.isSafeInteger(total.minor)) return null;
+  if (others.length > 0) return { minor: total.minor, currency: total.currency, localMinor: null, localCurrency: null, others };
   const local = p?.dueAtProperty?.find((d) => d.localAmount)?.localAmount ?? null;
   const localSum = local ? (p?.dueAtProperty ?? []).reduce((n, d) => n + (d.localAmount?.minor ?? 0), 0) : null;
   return { minor: total.minor, currency: total.currency, localMinor: localSum, localCurrency: local?.currency ?? null };

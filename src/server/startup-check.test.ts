@@ -94,6 +94,10 @@ describe("startupProblems", () => {
     expect(startupProblems({ ...STAGING, ...layer, SUPPLIER_LAYER_URL: "ftp://x" })[0]).toContain("SUPPLIER_LAYER_URL");
     expect(startupProblems({ ...STAGING, SUPPLIERS: "tbo" })[0]).toContain("SUPPLIERS");
     expect(startupProblems({ ...PRODUCTION, ...layer, SUPPLIERS: "expedia,hotelbeds" })).toEqual([]);
+    // TBO (2026-12-25): staging only, and it needs the same layer settings.
+    expect(startupProblems({ ...STAGING, ...layer, SUPPLIERS: "fake,hotelbeds,tbo" })).toEqual([]);
+    expect(startupProblems({ ...STAGING, SUPPLIERS: "fake,tbo" }).join(" ")).toMatch(/SUPPLIER_LAYER_URL.*SUPPLIER_LAYER_API_KEY/);
+    expect(startupProblems({ ...PRODUCTION, ...layer, SUPPLIERS: "expedia,tbo" }).join(" ")).toContain("staging only");
     expect(startupProblems({ ...PRODUCTION, ...layer })[0]).toContain('SUPPLIERS must not name "fake"');
   });
 

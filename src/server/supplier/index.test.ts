@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ExpediaAdapter } from "./expedia/adapter";
 import { ExpediaContentSource } from "./expedia/content";
 import { FakeContentSource, FakeSupplierAdapter } from "./fake";
-import { HotelbedsLayer } from "./hotelbeds-layer/adapter";
-import { bookingSupplier, contentSource, isDemoSupplier, supplierAdapter } from "./index";
+import { SupplierLayer } from "./hotelbeds-layer/adapter";
+import { bookingSupplier, contentSource, isDemoSupplier, searchSuppliers, supplierAdapter } from "./index";
 import { MultiSupplierAdapter } from "./multi";
 import type { SupplierAdapter } from "./types";
 
@@ -57,11 +57,11 @@ describe("supplier factory", () => {
     vi.stubEnv("SUPPLIER_MODE", "");
     vi.stubEnv("SUPPLIERS", "");
     expect(supplierAdapter()).toBeInstanceOf(ExpediaAdapter);
-    expect(bookingSupplier("hotelbeds")).toBeInstanceOf(HotelbedsLayer); // a booking made before still finishes
+    expect(bookingSupplier("hotelbeds")).toBeInstanceOf(SupplierLayer); // a booking made before still finishes
     vi.stubEnv("SUPPLIERS", "expedia,hotelbeds");
     expect(supplierAdapter()).toBeInstanceOf(MultiSupplierAdapter);
-    expect(bookingSupplier()).not.toBeInstanceOf(HotelbedsLayer);
-    expect(bookingSupplier("expedia")).not.toBeInstanceOf(HotelbedsLayer);
+    expect(bookingSupplier()).not.toBeInstanceOf(SupplierLayer);
+    expect(bookingSupplier("expedia")).not.toBeInstanceOf(SupplierLayer);
     vi.stubEnv("SUPPLIERS", "fake,hotelbeds");
     vi.stubEnv("APP_ENV", "staging");
     vi.stubEnv("NODE_ENV", "production");
@@ -70,6 +70,22 @@ describe("supplier factory", () => {
     expect(isDemoSupplier()).toBe(true);
     vi.stubEnv("APP_ENV", "production");
     expect(() => supplierAdapter()).toThrow(/fake supplier/);
+  });
+
+  it("SUPPLIERS adds TBO next to Hotelbeds; a TBO booking always goes to TBO at the supplier layer, never to the main supplier", () => {
+    vi.stubEnv("SUPPLIER_MODE", "");
+    vi.stubEnv("SUPPLIERS", "");
+    vi.stubEnv("APP_ENV", "staging");
+    for (const id of ["hotelbeds", "tbo"] as const) {
+      const supplier = bookingSupplier(id);
+      expect(supplier).toBeInstanceOf(SupplierLayer);
+      expect((supplier as SupplierLayer).supplier).toBe(id);
+    }
+    expect(searchSuppliers().map((s) => s.id)).toEqual(["expedia"]);
+    vi.stubEnv("SUPPLIERS", "fake,hotelbeds,tbo");
+    expect(searchSuppliers().map((s) => s.id)).toEqual(["expedia", "hotelbeds", "tbo"]);
+    expect(searchSuppliers().slice(1).map((s) => (s.adapter as SupplierLayer).supplier)).toEqual(["hotelbeds", "tbo"]);
+    expect(supplierAdapter()).toBeInstanceOf(MultiSupplierAdapter);
   });
 
   it("SUPPLIERS and SUPPLIER_MODE must agree on the main supplier, and SUPPLIERS must read", () => {

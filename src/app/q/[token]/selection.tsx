@@ -214,7 +214,8 @@ export function Selection({ token, quote, photos, details, lang }: { token: stri
                                         formatMinor(room.dueAtHotel.minor, room.dueAtHotel.currency) +
                                           (room.dueAtHotel.localMinor !== null && room.dueAtHotel.localCurrency && room.dueAtHotel.localCurrency !== room.dueAtHotel.currency
                                             ? ` (${formatMinor(room.dueAtHotel.localMinor, room.dueAtHotel.localCurrency)})`
-                                            : ""),
+                                            : "") +
+                                          (room.dueAtHotel.others ?? []).map((fee) => ` + ${formatMinor(fee.minor, fee.currency)}`).join(""),
                                       )}
                                     </span>
                                   ) : null}

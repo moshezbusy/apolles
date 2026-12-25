@@ -80,3 +80,16 @@ export function feesAtProperty(price: Pick<PriceBreakdown, "dueAtProperty" | "du
   const listed = price.dueAtProperty.reduce((sum, fee) => sum + fee.amount.minor, 0);
   return { due, total: price.dueAtProperty.length > 0 && sameCurrency && listed === total.minor ? null : total };
 }
+
+// What is paid at the property, for the places that show one line (statement, client quote): the
+// supplier's total or, when the fees are in several currencies and so have no one total, a sum
+// per currency. Empty: no total is known (or nothing is due).
+export function feeTotals(price: Pick<PriceBreakdown, "dueAtProperty" | "dueAtPropertyTotal"> | null | undefined): Money[] {
+  if (price?.dueAtPropertyTotal) return [price.dueAtPropertyTotal];
+  const sums = new Map<string, Money>();
+  for (const { amount } of price?.dueAtProperty ?? []) {
+    const sum = sums.get(amount.currency);
+    sums.set(amount.currency, sum ? plus(sum, amount) : amount);
+  }
+  return sums.size > 1 ? [...sums.values()] : [];
+}

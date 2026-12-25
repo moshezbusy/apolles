@@ -3,7 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { card, pageTitle } from "@/components/ui";
 import { requireAgent } from "@/server/auth/guards";
 import { draftGuestValues } from "@/server/booking/drafts";
-import { getBooking, getBookingRooms } from "@/server/booking/service";
+import { guestRules } from "@/server/booking/guest-rules";
+import { getBooking, getBookingRooms, supplierIdOf } from "@/server/booking/service";
 import { roomTitle } from "../../../_components/guests";
 import { shortDate } from "../../../search/parts";
 import { Steps } from "../../../_components/steps";
@@ -41,6 +42,7 @@ export default async function EditGuestsPage({ params }: { params: Params }) {
           action={updateDraftAction}
           hidden={{ bookingId: booking.id }}
           rooms={rooms}
+          rules={guestRules(supplierIdOf(booking))}
           prefill={null}
           initial={values}
           back={{ href: `/book/${booking.id}`, label: "Back to review" }}

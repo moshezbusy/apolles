@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Booking, BookingRoom, BookingStatus, Prisma } from "@/generated/prisma/client";
 import { GUEST_NAME_PATTERN } from "@/lib/guest-name";
@@ -12,11 +12,12 @@ import { MAX_ROOMS } from "@/server/search/input";
 import { findOffer } from "@/server/search/search";
 import { bookingSupplier, multiRoomAllowed } from "@/server/supplier";
 import { SupplierAuthError, SupplierError, SupplierNotSent, SupplierRateLimited, SupplierRequestRejected } from "@/server/supplier/expedia/client";
-import type { BookingSupplier, CancelPenalty, PriceBreakdown, RetrievedItinerary, SupplierAdapter, SupplierContext, SupplierId, SupplierLinks } from "@/server/supplier/types";
+import { type BookInput, type BookingSupplier, type CancelPenalty, type PriceBreakdown, type RetrievedItinerary, SUPPLIER_IDS, type SupplierAdapter, type SupplierContext, type SupplierId, type SupplierLinks } from "@/server/supplier/types";
 import { audit } from "@/server/audit";
 import { captureHold, credit, creditInTx, getBalance, placeHoldInTx, releaseHold, withLedgerTransaction } from "@/server/wallet/ledger";
 import { HoldNotOpen, InsufficientFunds } from "@/server/wallet/errors";
 import { CANCEL_MARGIN_MS, cancelChargeAt, cancelChargeForRooms } from "./cancel-charge";
+import { NO_SPECIAL_REQUESTS, guestRuleProblems, guestRules } from "./guest-rules";
 import type { BookingEmailEvent } from "./emails";
 import { quotedMarkup } from "./selling";
 import { BookingStateConflict, transition } from "./states";
@@ -48,9 +49,11 @@ type Deps = { supplier?: Supplier; supplierFor?: (supplier: SupplierId) => Suppl
 // form can mark those fields; empty when the message is about the whole form.
 export class BookingInputInvalid extends Error {
   readonly fields: string[];
-  constructor(message?: string, fields: string[] = []) {
+  readonly fieldMessages: Record<string, string>; // what to say at a field, when it is known
+  constructor(message?: string, fields: string[] | Record<string, string> = []) {
     super(message);
-    this.fields = fields;
+    this.fields = Array.isArray(fields) ? fields : Object.keys(fields);
+    this.fieldMessages = Array.isArray(fields) ? {} : fields;
   }
 }
 export class BookingNotFound extends Error {}
@@ -66,6 +69,9 @@ const PRICE_CHECK_LIMIT = { limit: 12, windowMs: 10 * 60_000 };
 const RECONCILE_DELAY_MS = 2 * 60_000;
 const QUICK_RECHECK_MS = 30_000; // the supplier accepted the booking but its status could not be read yet
 const QUICK_RECHECKS = 4;
+// A supplier that can still drop a booking minutes after it said yes (TBO: the layer looks again
+// 2 minutes later and only leaves a note): our own looks at the note, after the confirmation.
+const NOTE_CHECKS_MS = [6 * 60_000, 60 * 60_000];
 const SAFETY_NET_MS = 5 * 60_000; // queued with every pending change, before the supplier call
 const CANCEL_RESTORE_AFTER_MS = 30 * 60_000; // a cancellation still "booked" this long after the request did not go through
 // After a cancellation was put back, the supplier is looked at again at these times: a
@@ -178,9 +184,28 @@ export const draftInputSchema = z
 export type DraftInput = z.infer<typeof draftInputSchema>;
 
 // Every step of a booking goes to the booking's own supplier (owner decision 2026-11-23: a
-// second supplier). Anything but "hotelbeds" is the main supplier, as on rows made before.
+// second supplier; 2026-12-25: TBO). No supplier on the row (made before) is the main supplier.
+// A name this code does not know is never sent to another supplier: it throws.
 export function supplierIdOf(booking: Pick<Booking, "supplier">): SupplierId {
-  return booking.supplier === "hotelbeds" ? "hotelbeds" : "expedia";
+  if (booking.supplier == null) return "expedia";
+  const id = SUPPLIER_IDS.find((known) => known === booking.supplier);
+  if (!id) throw new Error("booking with an unknown supplier");
+  return id;
+}
+
+// TBO books, charges and cancels all the rooms of a booking as one: its cancellation charges are
+// amounts for the whole stay, and one cancellation cancels every room.
+export function wholeStay(booking: Pick<Booking, "supplier">): boolean {
+  return supplierIdOf(booking) === "tbo";
+}
+
+// The guest details this rate's supplier asks for (guest-rules.ts), checked on the server.
+export function checkGuestRules(supplier: SupplierId, rooms: Parameters<typeof guestRuleProblems>[1], specialRequest: string): void {
+  const rules = guestRules(supplier);
+  const problems = guestRuleProblems(rules, rooms);
+  const count = Object.keys(problems).length;
+  if (count > 0) throw new BookingInputInvalid(count === 1 ? "1 field is missing or wrong. Check the field marked in red." : `${count} fields are missing or wrong. Check the fields marked in red.`, problems);
+  if (!rules.specialRequests && specialRequest) throw new BookingInputInvalid(NO_SPECIAL_REQUESTS);
 }
 
 function supplierOf(deps: Deps, booking: Pick<Booking, "supplier">): Supplier {
@@ -266,6 +291,7 @@ export async function createDraft(ctx: BookingContext, rawInput: unknown, deps: 
   if (input.rooms.length !== rooms.length || input.rooms.some((room, i) => room.guests.length !== rooms[i]!.adults + rooms[i]!.childAges.length)) {
     throw new BookingInputInvalid("Enter a name for every guest.");
   }
+  checkGuestRules(offer.supplier ?? "expedia", input.rooms, specialRequest);
   // One stored price per room, adding up to the offer's price (the search read checks it too).
   if (offer.roomPrices.length !== rooms.length || !pricesAddUp(offer.roomPrices, offer.price.total)) {
     throw new BookingRateExpired("These prices expired. Search again for current prices.");
@@ -387,6 +413,7 @@ export async function prepareReview(ctx: BookingContext, bookingId: string, deps
         rateId: booking.rateId,
         token: booking.priceCheckToken,
         occupancies: rooms.map((room) => ({ adults: room.adults, childAges: room.childAges })),
+        shownTerms: { refundable: booking.refundable, totalMinor: booking.totalMinor, cancelPenalties: booking.cancelPenalties as unknown as CancelPenalty[] },
       },
       ctx.supplierContext,
     );
@@ -402,6 +429,7 @@ export async function prepareReview(ctx: BookingContext, bookingId: string, deps
     throw new BookingUnavailable("The price could not be checked right now. Try again in a few minutes.");
   }
   const changed = result.price.total.minor !== booking.totalMinor;
+  const terms = result.terms; // the final policy and rate conditions, when the supplier gives them here
   // The booking and its rooms get the new price together, or not at all.
   const written = await db.$transaction(async (tx) => {
     const draft = await tx.booking.updateMany({
@@ -412,6 +440,14 @@ export async function prepareReview(ctx: BookingContext, bookingId: string, deps
         bookToken: result.bookToken,
         priceCheckedAt: now,
         previousTotalMinor: changed ? booking.totalMinor : booking.previousTotalMinor,
+        ...(terms
+          ? {
+              refundable: terms.refundable,
+              cancelPenalties: terms.cancelPenalties as unknown as Prisma.InputJsonValue,
+              freeCancelEndsAt: freeCancelEnds({ ...terms, nonrefundableDateRanges: booking.nonrefundableDateRanges as unknown[] }),
+              rateRemarks: terms.remarks,
+            }
+          : {}),
         // A quoted client price stays as it is: its markup follows the checked net.
         ...(booking.sellMinor !== null ? quotedMarkup(booking.sellMinor, result.price.total.minor) : {}),
       },
@@ -463,11 +499,16 @@ async function lockBookingAsRead(tx: Prisma.TransactionClient, read: Booking, re
   }
 }
 
+// A short name for a set of rate conditions: the review page sends it back with the booking.
+export function conditionsKey(remarks: string[]): string {
+  return createHash("sha256").update(JSON.stringify(remarks)).digest("hex").slice(0, 32);
+}
+
 // Screen 11's one button: "Book and pay USD … from balance".
 export async function book(
   ctx: BookingContext,
   bookingId: string,
-  confirm: { acceptedTerms: boolean; expectedTotalMinor: number },
+  confirm: { acceptedTerms: boolean; expectedTotalMinor: number; conditionsKey?: string | undefined },
   deps: Deps = {},
 ): Promise<BookOutcome> {
   const now = deps.now ?? new Date();
@@ -483,6 +524,10 @@ export async function book(
   // The total the agent saw must still be the checked total (the browser's number is only compared).
   if (confirm.expectedTotalMinor !== booking.totalMinor) {
     return { kind: "review_again", message: "The price changed. Review the new price before booking." };
+  }
+  // And the rate conditions on their page must be the ones of the last price check.
+  if ((confirm.conditionsKey ?? conditionsKey([])) !== conditionsKey(booking.rateRemarks)) {
+    return { kind: "review_again", message: "The rate conditions changed. Reload this page and read them before booking." };
   }
   // The rooms sent are the rooms price-checked (the same rows): every one of them, adding up to
   // the total about to be held. Anything else holds nothing and sends nothing.
@@ -535,7 +580,7 @@ export async function book(
         rooms: rooms.map((room) => ({
           givenName: room.givenName,
           familyName: room.familyName,
-          ...(supplierIdOf(booking) === "hotelbeds" ? { guests: guestNames(room.guests), adults: room.adults, childAges: room.childAges } : {}),
+          ...(supplierIdOf(booking) !== "expedia" ? { guests: guestNames(room.guests, guestRules(supplierIdOf(booking)).titleRequired), adults: room.adults, childAges: room.childAges } : {}),
         })),
         ...(booking.specialRequest ? { specialRequest: booking.specialRequest } : {}),
       },
@@ -584,7 +629,8 @@ export async function book(
 
 // A booking waiting for confirmation, with the supplier's own view of it in hand. Confirmed (the
 // hold captured) only when the supplier has exactly our rooms and every one is "booked". One
-// room that the supplier shows cancelled is no booking: failed, the hold released (as before).
+// room that the supplier shows cancelled is no booking: failed, the hold released (as before);
+// so are several rooms that are one booking at the supplier (TBO), all shown cancelled.
 // A room still pending: wait. Anything else (a room missing, cancelled among several, a status
 // we do not know, no rooms at all): an admin is told, the money stays held, the checks go on.
 // The hold is never captured in those cases.
@@ -608,16 +654,15 @@ async function settlePending(
       { itineraryId: found.itineraryId, links: { ...links, ...(theirs?.cancelLink ? { cancel: theirs.cancelLink } : {}) }, roomId: theirs?.id ?? null, hotelConfirmationId: theirs?.hotelConfirmationId ?? null },
       actorUserId,
       confirmedReason,
+      wholeStay(booking) ? NOTE_CHECKS_MS.map((ms) => new Date((deps.now ?? new Date()).getTime() + ms)) : [],
     );
     await fillRoomsFromSupplier(booking.id, deps, found);
     // Booked, and the supplier asks for a person to look (the supplier layer's review reason:
     // e.g. its final price is not the approved one). The booking stays confirmed.
-    if (found.reviewNeeded && (await db.$transaction((tx) => flagForAdmin(tx, booking.id, "The supplier confirmed the booking with a note that needs a review: check it at the supplier")))) {
-      console.error(`booking ${booking.reference}: confirmed with a supplier review note, needs an admin`);
-    }
+    if (found.reviewNeeded) await flagSupplierNote(booking);
     return "confirmed";
   }
-  if (oneRoom && sameRooms && found.rooms[0]?.status === "cancelled") {
+  if ((oneRoom || wholeStay(booking)) && sameRooms && found.rooms.every((room) => room.status === "cancelled")) {
     await failBooking(booking.id, holdId, actorUserId, "Supplier shows the booking as cancelled");
     return "failed";
   }
@@ -629,11 +674,27 @@ async function settlePending(
   return "wait";
 }
 
+const SUPPLIER_NOTE = "The supplier confirmed the booking with a note that needs a review: check it at the supplier";
+// `once`: a later look. Nothing when an admin was already told (also if they have dealt with it
+// since), or when the booking is no longer confirmed (the agent cancelled it meanwhile).
+export async function flagSupplierNote(booking: Booking, { once = false } = {}): Promise<boolean> {
+  const flagged = await db.$transaction(async (tx) => {
+    if (once) {
+      const [current] = await tx.$queryRaw<{ status: BookingStatus }[]>`SELECT "status" FROM "Booking" WHERE "id" = ${booking.id} FOR UPDATE`;
+      if (current?.status !== "CONFIRMED" || (await tx.bookingEvent.findFirst({ where: { bookingId: booking.id, reason: SUPPLIER_NOTE }, select: { id: true } }))) return false;
+    }
+    return flagForAdmin(tx, booking.id, SUPPLIER_NOTE);
+  });
+  if (flagged) console.error(`booking ${booking.reference}: confirmed with a supplier review note, needs an admin`);
+  return flagged;
+}
+
 // A room's stored guests as names, in their order (adults first, then children).
-const storedGuests = z.array(z.object({ givenName: z.string(), familyName: z.string() }));
-function guestNames(guests: unknown): { givenName: string; familyName: string }[] {
+// The title goes along only to a supplier that asks for it.
+const storedGuests = z.array(z.object({ givenName: z.string(), familyName: z.string(), title: z.enum(["MR", "MRS", "MS"]).optional() }));
+function guestNames(guests: unknown, withTitle: boolean): NonNullable<BookInput["rooms"][number]["guests"]> {
   const parsed = storedGuests.safeParse(guests);
-  return parsed.success ? parsed.data.map((guest) => ({ givenName: guest.givenName, familyName: guest.familyName })) : [];
+  return parsed.success ? parsed.data.map(({ givenName, familyName, title }) => ({ givenName, familyName, ...(withTitle && title ? { title } : {}) })) : [];
 }
 
 function sameName(a: string | null, b: string): boolean {
@@ -688,6 +749,7 @@ async function confirmBooking(
   supplier: { itineraryId: string; links: SupplierLinks; roomId?: string | null; hotelConfirmationId?: string | null },
   actorUserId: string | null,
   reason: string,
+  lookAgainAt: Date[] = [],
 ): Promise<void> {
   // Capture first (idempotent): if anything fails after it, reconcile captures again (a no-op)
   // and finishes the move.
@@ -712,6 +774,7 @@ async function confirmBooking(
     // Plan 5d: from a quote, the quote is booked once all its picked destinations are.
     await syncQuoteOfBooking(tx, bookingId);
     await queueEmail(tx, bookingId, "confirmed");
+    for (const at of lookAgainAt) await scheduleReconcile(bookingId, at, tx);
     // Email #19, its own job (a failure there never repeats the confirmation email).
     const charged = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { agencyId: true } });
     await enqueue("email.low-balance", { agencyId: charged.agencyId }, { dedupeKey: `email.low-balance:${bookingId}` }, tx);
@@ -890,6 +953,19 @@ export async function reconcile(bookingId: string, deps: Deps = {}): Promise<"co
     }
     // Confirmed, but the retrieve after booking failed: the safety-net job fills the rooms now.
     if (!booking.needsAttention) await fillRoomsFromSupplier(booking.id, deps);
+    // The later looks at a note the supplier layer may have left since (NOTE_CHECKS_MS).
+    if (wholeStay(booking)) {
+      try {
+        const found = await supplierView(booking, supplier);
+        if (!found || found.reviewNeeded || found.rooms.some((room) => room.status !== "booked")) await flagSupplierNote(booking, { once: true });
+      } catch (error) {
+        if (!(error instanceof SupplierError)) throw error;
+        // Not readable now: again in an hour, for two days after the confirmation.
+        const next = new Date(now.getTime() + HOUR_MS);
+        const queued = await db.job.findFirst({ where: { kind: "booking.reconcile", status: "QUEUED", runAt: { lte: next }, payload: { path: ["bookingId"], equals: booking.id } }, select: { id: true } });
+        if (!queued && booking.confirmedAt && now.getTime() - booking.confirmedAt.getTime() < LATE_NOT_FOUND_GIVE_UP_MS) await scheduleReconcile(booking.id, next);
+      }
+    }
     return "nothing";
   }
 
@@ -988,7 +1064,8 @@ function paidMinor(booking: Booking): number {
 }
 
 // What cancelling now would cost (shown before the agent confirms). Each room is charged on its
-// own total from the rate's penalties (plan 10), and the charges are added; the refund is the
+// own total from the rate's penalties (plan 10), and the charges are added; a booking that is one
+// whole at the supplier (TBO) is charged once, on the whole price. The refund is the
 // rest of the amount actually charged. The rooms must be exactly what was paid for, all still
 // booked: anything else is worked out by Apolles support, never guessed.
 export function cancelQuote(booking: Booking, rooms: Pick<BookingRoom, "totalMinor" | "status">[], now: Date): CancelQuote {
@@ -1001,7 +1078,7 @@ export function cancelQuote(booking: Booking, rooms: Pick<BookingRoom, "totalMin
     ? cancelChargeForRooms(
         {
           refundable: booking.refundable,
-          roomTotalsMinor: rooms.map((room) => room.totalMinor),
+          roomTotalsMinor: wholeStay(booking) ? [roomsTotal] : rooms.map((room) => room.totalMinor),
           currency: booking.currency,
           checkin: booking.checkin,
           penalties: booking.cancelPenalties as unknown as CancelPenalty[],
@@ -1026,7 +1103,9 @@ export function cancelQuote(booking: Booking, rooms: Pick<BookingRoom, "totalMin
 async function raiseCancelCharge(booking: Booking, rooms: BookingRoom[], now: Date): Promise<void> {
   const paid = paidMinor(booking);
   let sum: number | null = 0;
-  for (const room of rooms) {
+  // A whole-stay booking (TBO) is still booked there, so it is cancelled, and charged, now.
+  const charged = wholeStay(booking) ? [{ totalMinor: rooms.reduce((n, room) => n + room.totalMinor, 0), cancelRequestedAt: null }] : rooms;
+  for (const room of charged) {
     const charge = cancelChargeAt(
       {
         refundable: booking.refundable,

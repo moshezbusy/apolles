@@ -487,7 +487,7 @@ model SearchRate {
   totalMinor      Int
   currency        String
   feesAtProperty  Boolean // something is paid at the hotel on top of the total (BP4)
-  // Which supplier the rate is from ("expedia": the main supplier, also the fake; "hotelbeds").
+  // Which supplier the rate is from ("expedia": the main supplier, also the fake; "hotelbeds", "tbo").
   // Never shown to agents. "expedia" on rows from before the second supplier.
   supplier        String?        @default("expedia")
   snapshot        SearchSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
@@ -544,6 +544,9 @@ model Booking {
   cancelPenalties         Json // CancelPenalty[]
   nonrefundableDateRanges Json
   amenities               String[]      @default([]) // what the rate includes, as the supplier named it (plan 8f)
+  // The final rate conditions of the price check, as plain text lines (TBO): what is included,
+  // promotions, supplements, conditions. Shown on the review page before booking.
+  rateRemarks             String[]      @default([])
   priceCheckToken         String // from the search snapshot; server-only
   bookToken               String? // from the last price check; server-only
   priceCheckedAt          DateTime?
@@ -597,8 +600,8 @@ model Booking {
   agentIp                   String?
   agentUserAgent            String?
   // The supplier the booking is made with: every later step (price check, book, checks, cancel)
-  // goes to it. "expedia" is the main supplier (Expedia, or the fake in its place); "hotelbeds"
-  // goes through the supplier layer. Never shown to agents or clients. "expedia" on older rows.
+  // goes to it. "expedia" is the main supplier (Expedia, or the fake in its place); "hotelbeds" and "tbo"
+  // go through the supplier layer. Never shown to agents or clients. "expedia" on older rows.
   supplier                  String?     @default("expedia")
 
   agency         Agency          @relation(fields: [agencyId], references: [id], onDelete: Restrict)
@@ -959,11 +962,11 @@ enum SupplierHotelMapStatus {
   REJECTED
 }
 
-// "This property is this supplier-layer hotel" (owner decision 2026-11-23: Hotelbeds through the
+// "This property is this supplier-layer hotel" (owner decision 2026-11-23: Hotelbeds; 2026-12-25: TBO, through the
 // supplier layer, hotel mapping only from a list an admin approved). Only APPROVED links are
 // searched with the second supplier; a proposed or rejected one never is. Changed only on
 // /admin/hotel-mapping (src/server/admin/hotel-mapping.ts), each change with an audit row.
-// layerHotelId is the layer's own hotel id (a key of its config/mappings/hotelbeds.json).
+// layerHotelId is the layer's own hotel id (a key of its config/mappings, by supplier).
 model SupplierHotelMap {
   id           String                 @id @default(cuid())
   propertyId   String
@@ -1070,7 +1073,7 @@ model AssistantConnection {
 model SupplierStatement {
   id           String                  @id @default(cuid())
   month        String // "YYYY-MM"
-  supplier     String // "expedia" | "hotelbeds"
+  supplier     String // "expedia" | "hotelbeds" | "tbo"
   fileName     String
   uploadedById String
   uploadedAt   DateTime                @default(now())

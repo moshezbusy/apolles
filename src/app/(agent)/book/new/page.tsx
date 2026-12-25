@@ -3,6 +3,7 @@ import { RateIncludes } from "@/components/RateIncludes";
 import Link from "next/link";
 import { alertInfo, card, link, pageTitle } from "@/components/ui";
 import { requireAgent } from "@/server/auth/guards";
+import { guestRules } from "@/server/booking/guest-rules";
 import { clientOptions } from "@/server/clients";
 import { bookingPrefill } from "@/server/quotes/quote-booking";
 import { findOffer } from "@/server/search/search";
@@ -66,6 +67,7 @@ export default async function GuestDetailsPage({ searchParams }: { searchParams:
           action={createDraftAction}
           hidden={{ ...rate, ...(stayId ? { stay: stayId } : {}) }}
           rooms={rooms}
+          rules={guestRules(offer.supplier)}
           prefill={prefill}
           back={{ href: `/search/${encodeURIComponent(rate.s)}/hotels/${encodeURIComponent(rate.p)}`, label: "Back to room options" }}
         />

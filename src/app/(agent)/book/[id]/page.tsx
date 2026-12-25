@@ -7,7 +7,7 @@ import { alertError, alertInfo, card, link, pageTitle, sectionTitle } from "@/co
 import { formatUsd } from "@/lib/money";
 import { supportContact, termsLinks } from "@/server/app-info";
 import { requireAgent } from "@/server/auth/guards";
-import { BookingUnavailable, getBooking, getBookingRooms, prepareReview } from "@/server/booking/service";
+import { BookingUnavailable, conditionsKey, getBooking, getBookingRooms, prepareReview } from "@/server/booking/service";
 import { getContent } from "@/server/content/content-cache";
 import { supplierContextFrom } from "@/server/supplier-context";
 import type { CancelPenalty, PriceBreakdown, PropertyContent } from "@/server/supplier/types";
@@ -190,6 +190,21 @@ export default async function ReviewPage({ params }: { params: Params }) {
               <CancellationPolicy refundable={b.refundable} penalties={b.cancelPenalties as unknown as CancelPenalty[]} nonrefundableDateRanges={b.nonrefundableDateRanges as unknown as { start: string; end: string }[]} />
             </div>
           </section>
+          {/* The rate's own conditions from the price check, all of them and unfolded: they must be seen before booking. */}
+          {b.rateRemarks.length > 0 ? (
+            <section aria-labelledby="conditions-title" className={`${card} bg-white p-5`}>
+              <h2 id="conditions-title" className={sectionTitle}>
+                Rate conditions
+              </h2>
+              <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-[13.5px] leading-relaxed text-[#3a3e48]">
+                {b.rateRemarks.map((remark, i) => (
+                  <li key={i} className="whitespace-pre-line break-words">
+                    {remark}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           {content ? <Policies content={content} folded /> : null}
         </div>
 
@@ -244,6 +259,7 @@ export default async function ReviewPage({ params }: { params: Params }) {
               action={bookAction}
               bookingId={b.id}
               expectedTotal={b.totalMinor}
+              conditionsKey={conditionsKey(b.rateRemarks)}
               terms={termsLinks()}
               canPay={shortfall === 0}
               quoteCheck={fromQuote?.needsCheck === true}
