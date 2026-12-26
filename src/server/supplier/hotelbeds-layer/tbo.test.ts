@@ -65,7 +65,7 @@ describe("supplier layer adapter (TBO)", () => {
       expect(calls[0]!.body).toMatchObject({ suppliers: ["tbo"], hotelIds: [HOTEL], nationality: "IL", currency: "USD" });
       expect(hotel!.offers).toHaveLength(1);
       expect(hotel!.offers[0]).toMatchObject({ supplier: "tbo", roomName: "Deluxe Room, 1 King Bed, NonSmoking", price: { total: { minor: 24_680, currency: "USD" } } });
-      expect(JSON.stringify([hotel!.offers[0]!.rateId, hotel!.offers[0]!.roomId])).not.toMatch(/tbo/i);
+      expect(`${hotel!.offers[0]!.rateId} ${hotel!.offers[0]!.roomId}`).not.toMatch(/tbo/i);
       expect(await db.supplierCallLog.findMany({ select: { supplier: true } })).toEqual([{ supplier: "tbo" }]);
     });
 

@@ -38,7 +38,7 @@ export default async function OtherRoomsPage({ params, searchParams }: { params:
         has now for {shortDate(found.checkin)} to {shortDate(found.checkout)}. Agree the change with the client before you book.
       </p>
       <ul className="flex flex-col gap-3">
-        {found.offers.flatMap((offer) =>
+        {found.offers.flatMap((offer, i) =>
           offer.bedGroups.map((bed) => {
             const cancel = cancellationLabel(offer);
             const query = new URLSearchParams({ s: snapshotId, p: found.propertyId, r: offer.rateId, b: bed.id, stay: found.stayId });
@@ -51,7 +51,7 @@ export default async function OtherRoomsPage({ params, searchParams }: { params:
                   <p className={`text-[13px] font-bold ${cancel.refundable ? "text-[#2f7d4a]" : "text-[#9b3b2e]"}`}>{cancel.text}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[15px] font-bold text-ink">{formatMinor(offer.price.total.minor, offer.price.total.currency)}</p>
+                  <p className="text-[15px] font-bold text-ink">{formatMinor(found.netMinor[i] ?? offer.price.total.minor, offer.price.total.currency)}</p>
                   <p className="text-xs text-muted">net, checked again before booking</p>
                 </div>
                 <Link href={`/book/new?${query.toString()}`} className={btnPrimary}>

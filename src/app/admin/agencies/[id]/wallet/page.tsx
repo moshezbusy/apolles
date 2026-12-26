@@ -8,6 +8,10 @@ import { formatUsd } from "@/lib/money";
 import { getAgencyInvitation } from "@/server/admin/agencies";
 import { getAgencyWallet } from "@/server/admin/money";
 import { requireAdmin } from "@/server/auth/guards";
+import { ruleLabel, serviceChargeRuleFor } from "@/server/service-charge";
+import { setAgencyServiceChargeAction } from "../../../service-charge/actions";
+import { APPROVAL_WARNING, ruleFormValue } from "../../../service-charge/parts";
+import { ServiceChargeForm } from "../../../service-charge/service-charge-form";
 import { resendSetupEmailAction } from "../../actions";
 import { SetupEmailForm } from "../../setup-email-form";
 import { confirmTopupAction, recordAdjustmentAction, recordPayoutAction } from "./actions";
@@ -51,7 +55,8 @@ export default async function AgencyWalletPage({ params, searchParams }: Props) 
   const { agency, balance } = wallet;
   // The agent who was invited and has not set a password yet (after "New agency" or an approved
   // application). ?email=failed comes from the approval when the set-up email could not be sent.
-  const invitation = await getAgencyInvitation(agency.id);
+  const [invitation, charge] = await Promise.all([getAgencyInvitation(agency.id), serviceChargeRuleFor(agency.id)]);
+  const ownCharge = agency.serviceChargeType !== null && agency.serviceChargeValue !== null;
 
   // A fresh key for each render of the payout / adjustment forms: posting the same form twice
   // (double click, retry) records the entry once. After each post the page renders again with
@@ -115,6 +120,23 @@ export default async function AgencyWalletPage({ params, searchParams }: Props) 
             action={recordAdjustmentAction}
           />
         </div>
+
+        <section aria-label="Apolles service charge" className={`${card} flex flex-col gap-3 p-6`}>
+          <h2 className={sectionTitle}>
+            Apolles service charge: {ruleLabel(charge)} {ownCharge ? "(this agency's own)" : "(the default)"}
+          </h2>
+          <ServiceChargeForm
+            action={setAgencyServiceChargeAction}
+            agencyId={agency.id}
+            type={ownCharge ? agency.serviceChargeType! : ""}
+            value={ownCharge ? ruleFormValue({ type: agency.serviceChargeType!, value: agency.serviceChargeValue! }) : ""}
+            canClear
+            warning={APPROVAL_WARNING}
+          />
+          <Link href="/admin/service-charge" className={link}>
+            The default for every agency →
+          </Link>
+        </section>
 
         <section>
           <h2 className="mb-3 text-lg font-bold text-ink">Ledger history</h2>

@@ -65,6 +65,8 @@ const LIST_SELECT = {
   checkin: true,
   checkout: true,
   totalMinor: true,
+  serviceChargeMinor: true,
+  chargedMinor: true,
   supplierItineraryId: true,
   supplier: true, // shown by name on the admin list only (owner decision 2026-12-01)
   needsAttention: true,

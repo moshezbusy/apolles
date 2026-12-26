@@ -50,12 +50,14 @@ beforeEach(async () => {
 
 describe("selling price of a booking (screens 11, 12)", () => {
   it("is the charged total plus the markup, rounded once; without one, the net and no profit", () => {
-    const base = { status: "CONFIRMED" as const, totalMinor: 100_001, chargedMinor: 99_999, sellMarkupType: null, sellMarkupValue: null };
+    const base = { status: "CONFIRMED" as const, totalMinor: 100_001, serviceChargeMinor: 0, chargedMinor: 99_999, sellMarkupType: null, sellMarkupValue: null };
     expect(bookingSale(base)).toEqual({ netMinor: 99_999, saleMinor: 99_999, profitMinor: 0, priced: false });
     expect(bookingSale({ ...base, sellMarkupType: "PERCENT", sellMarkupValue: 1250 })).toEqual({ netMinor: 99_999, saleMinor: 112_499, profitMinor: 12_500, priced: true });
     expect(bookingSale({ ...base, sellMarkupType: "FIXED", sellMarkupValue: 4_000 })).toMatchObject({ saleMinor: 103_999, profitMinor: 4_000 });
     // A draft has no charge yet: the checked total is the net.
     expect(bookingSale({ ...base, status: "DRAFT", chargedMinor: null, sellMarkupType: "FIXED", sellMarkupValue: 100 })).toMatchObject({ netMinor: 100_001, saleMinor: 100_101 });
+    // A draft with Apolles' service charge: the agency's net is the checked total plus it.
+    expect(bookingSale({ ...base, status: "DRAFT", chargedMinor: null, serviceChargeMinor: 9_999, sellMarkupType: "FIXED", sellMarkupValue: 100 })).toMatchObject({ netMinor: 110_000, saleMinor: 110_100, profitMinor: 100 });
     // Cancelled: no sale and no profit.
     expect(bookingSale({ ...base, status: "CANCELLED", sellMarkupType: "FIXED", sellMarkupValue: 100 })).toEqual({ netMinor: 0, saleMinor: 0, profitMinor: 0, priced: true });
     // Failed: nothing was booked or paid.
@@ -66,7 +68,7 @@ describe("selling price of a booking (screens 11, 12)", () => {
 
   it("a booking from a quote: the sale is the price quoted to the client, the profit what is left after the charge", () => {
     // Quoted 1,000.00 at a net of 900.00; the charge was 960.00.
-    const quoted = { status: "CONFIRMED" as const, totalMinor: 96_000, chargedMinor: 96_000, sellMarkupType: "FIXED" as const, sellMarkupValue: 10_000, sellMinor: 100_000 };
+    const quoted = { status: "CONFIRMED" as const, totalMinor: 96_000, serviceChargeMinor: 0, chargedMinor: 96_000, sellMarkupType: "FIXED" as const, sellMarkupValue: 10_000, sellMinor: 100_000 };
     expect(bookingSale(quoted)).toEqual({ netMinor: 96_000, saleMinor: 100_000, profitMinor: 4_000, priced: true });
     // The net rose above the client's price: a loss, not hidden.
     expect(bookingSale({ ...quoted, chargedMinor: 104_000 })).toMatchObject({ saleMinor: 100_000, profitMinor: -4_000 });

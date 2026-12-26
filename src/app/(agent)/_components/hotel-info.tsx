@@ -4,7 +4,7 @@ import type { Money } from "@/lib/supplier-money";
 import { toBlocks } from "@/lib/supplier-text";
 import { feesAtProperty } from "@/server/supplier/price";
 import type { CancelPenalty, PriceBreakdown, PropertyContent } from "@/server/supplier/types";
-import { DUE_LABEL, LINE_LABEL, money, penaltyText } from "./rate-text";
+import { DUE_LABEL, LINE_LABEL, SERVICE_CHARGE_LABEL, money, penaltyText } from "./rate-text";
 
 // Hotel and rate details shared by the hotel page (09), review & book (11) and the booking
 // summary (12), so each shows the policies and prices the same way. Supplier text is always
@@ -115,11 +115,16 @@ function PolicyList({ content }: { content: PropertyContent }) {
 // not add up to it. `compact` is the form for a rate row of the rooms table (screen 09): a
 // smaller total, and the "Total for ..." line only below md, where the column's header (which
 // says it) is hidden.
-export function PriceDetails({ price, stay, compact = false }: { price: PriceBreakdown; stay: string; compact?: boolean }) {
+// `serviceChargeMinor`: Apolles' own service charge on this price (plan 2026-12-25). Above 0, the
+// big number is what the agency pays, and under the supplier's own lines (unchanged, BP5) the
+// supplier's total and the charge each have a line of their own, the charge said to be Apolles'.
+export function PriceDetails({ price, stay, compact = false, serviceChargeMinor = 0 }: { price: PriceBreakdown; stay: string; compact?: boolean; serviceChargeMinor?: number }) {
   const atProperty = feesAtProperty(price);
+  const charged = serviceChargeMinor > 0;
+  const pays: Money = { minor: price.total.minor + serviceChargeMinor, currency: price.total.currency };
   return (
     <div>
-      <p className={`${compact ? "text-[17px] leading-tight" : "text-[20px]"} font-extrabold tabular-nums text-ink`}>{money(price.total)}</p>
+      <p className={`${compact ? "text-[17px] leading-tight" : "text-[20px]"} font-extrabold tabular-nums text-ink`}>{money(pays)}</p>
       <p className={`text-xs text-muted ${compact ? "md:hidden" : ""}`}>Total for {stay}</p>
       <dl className={`${compact ? "mt-1 max-w-[230px]" : "mt-2"} flex flex-col gap-0.5 text-xs text-[#3a3e48]`}>
         {price.lines.map((line) => (
@@ -128,6 +133,18 @@ export function PriceDetails({ price, stay, compact = false }: { price: PriceBre
             <dd className="whitespace-nowrap tabular-nums">{money(line.amount)}</dd>
           </div>
         ))}
+        {charged ? (
+          <>
+            <div data-supplier-total className="mt-0.5 flex justify-between gap-3 border-t border-line pt-0.5">
+              <dt>Hotel price</dt>
+              <dd className="whitespace-nowrap tabular-nums">{money(price.total)}</dd>
+            </div>
+            <div data-service-charge className="flex justify-between gap-3">
+              <dt>{SERVICE_CHARGE_LABEL}</dt>
+              <dd className="whitespace-nowrap tabular-nums">{money({ minor: serviceChargeMinor, currency: price.total.currency })}</dd>
+            </div>
+          </>
+        ) : null}
       </dl>
       {atProperty.due ? (
         <div className={`${compact ? "mt-1.5 max-w-[280px]" : "mt-2.5"} rounded-[9px] border border-[#eadfbe] bg-[#fff9e9] p-2 text-xs text-[#6f5a20]`}>
@@ -161,12 +178,15 @@ export function CancellationPolicy({
   nonrefundableDateRanges,
   total,
   nights,
+  serviceCharge,
 }: {
   refundable: boolean;
   penalties: CancelPenalty[];
   nonrefundableDateRanges: { start: string; end: string }[];
   total?: Money;
   nights?: number;
+  // Apolles' service charge on this rate (plan 2026-12-25): kept in the same share as the hotel's.
+  serviceCharge?: Money;
 }) {
   const terms = { refundable, cancelPenalties: penalties, nonrefundableDateRanges, ...(total && nights ? { price: { total, nights } } : {}) };
   return (
@@ -185,6 +205,11 @@ export function CancellationPolicy({
         <li>This rate is not fully refundable: the charges above apply.</li>
       ) : null}
       {hasNoCancelDeadline(terms) ? <li>No free cancellation deadline was given for this rate. Cancellation charges may apply.</li> : null}
+      {serviceCharge && serviceCharge.minor > 0 ? (
+        <li data-service-charge-terms>
+          The charges above are the hotel&apos;s. The affiliate service charge (by Apolles) of {money(serviceCharge)} is refunded in the same share as the hotel&apos;s price: if the hotel keeps part of its price, the same part of this charge is kept.
+        </li>
+      ) : null}
     </ul>
   );
 }

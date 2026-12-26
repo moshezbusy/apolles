@@ -1,3 +1,4 @@
+import { SERVICE_CHARGE_LABEL } from "@/lib/service-charge-label";
 import { z } from "zod";
 import { cancellationSummary, freeCancellation } from "@/lib/cancellation";
 import { formatMinor, type Money } from "@/lib/supplier-money";
@@ -103,7 +104,7 @@ export type AssistantSearch = {
 };
 
 const NOTE =
-  "Prices are the agency's net price for the whole stay in the shown currency, before the agency's markup. " +
+  "Prices are the agency's net price for the whole stay in the shown currency (Apolles' service charge included, if any), before the agency's markup. " +
   "They are checked again before the agent books. To book, open the hotel in Apolles. Results stay open for 30 minutes.";
 
 export async function assistantSearchHotels(who: Who, raw: unknown, deps: Deps = {}): Promise<ToolResult<AssistantSearch>> {
@@ -202,16 +203,21 @@ export async function assistantHotelRates(who: Who, raw: unknown, deps: Deps = {
       searchSummary(who.agencyId, searchId, now),
     ]);
     if (!found || !summary || summary.expired) return { ok: false, code: "not_found", message: EXPIRED };
-    const rates = [...found.offers]
-      .sort((a, b) => a.price.total.minor - b.price.total.minor)
+    // What the agency pays: the supplier's total plus Apolles' service charge, on a line of its own.
+    const rates = found.offers
+      .map((offer, i) => ({ offer, charge: found.serviceCharge[i] ?? 0 }))
+      .sort((a, b) => a.offer.price.total.minor - b.offer.price.total.minor)
       .slice(0, MAX_RATES)
-      .map((offer) => ({
+      .map(({ offer, charge }) => ({
         room: offer.roomName,
         beds: offer.bedGroups.map((b) => b.description),
         includes: offer.amenities,
-        total: money(offer.price.total),
-        averagePerNight: perNight(offer.price.total, offer.price.nights),
-        priceLines: offer.price.lines.map((line) => ({ label: LINE_LABEL[line.kind], amount: money(line.amount) })),
+        total: money({ minor: offer.price.total.minor + charge, currency: offer.price.total.currency }),
+        averagePerNight: perNight({ minor: offer.price.total.minor + charge, currency: offer.price.total.currency }, offer.price.nights),
+        priceLines: [
+          ...offer.price.lines.map((line) => ({ label: LINE_LABEL[line.kind], amount: money(line.amount) })),
+          ...(charge > 0 ? [{ label: SERVICE_CHARGE_LABEL, amount: money({ minor: charge, currency: offer.price.total.currency }) }] : []),
+        ],
         payAtHotel: offer.price.dueAtProperty.map((due) => ({ label: DUE_LABEL[due.kind], amount: money(due.amount), localAmount: due.localAmount ? money(due.localAmount) : null })),
         freeCancellation: freeCancellation(offer, now) !== null,
         cancellation: cancellationSummary({ refundable: offer.refundable, cancelPenalties: offer.cancelPenalties, nonrefundableDateRanges: offer.nonrefundableDateRanges, price: { total: offer.price.total, nights: offer.price.nights } }, now).text,

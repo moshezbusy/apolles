@@ -236,7 +236,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Sea
                       </span>
                     </td>
                     <td data-label="Total" className={`${td} tabular-nums`}>
-                      {formatUsd(r.totalMinor)}
+                      {formatUsd(r.chargedMinor ?? r.totalMinor + r.serviceChargeMinor)}
                       {sale.priced && sale.saleMinor > 0 ? <span className={`block text-xs text-muted ${second}`}>Paid · profit {formatUsd(sale.profitMinor)}</span> : null}
                     </td>
                     <td data-label="Status" className={td}>

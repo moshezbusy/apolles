@@ -50,6 +50,11 @@ export function ResultCard({
       <div className="flex flex-col justify-center gap-1 border-t border-line pt-3 sm:border-t-0 sm:pr-2 sm:pt-0 sm:text-right">
         <strong className="text-[26px] font-bold tabular-nums leading-tight tracking-[-0.5px] text-ink">{formatMinor(hotel.minTotal.minor, hotel.minTotal.currency)}</strong>
         <span className="text-xs text-muted">Total for {stay}, taxes included</span>
+        {hotel.serviceChargeMinor > 0 ? (
+          <span data-service-charge className="text-xs text-muted">
+            Includes the affiliate service charge by Apolles: {formatMinor(hotel.serviceChargeMinor, hotel.minTotal.currency)}
+          </span>
+        ) : null}
         {hotel.feesAtProperty ? <span className="text-xs font-semibold text-[#6f5a20]">More to pay at the property</span> : null}
         {children ? <div className="mt-1.5 flex w-full flex-col">{children}</div> : null}
       </div>

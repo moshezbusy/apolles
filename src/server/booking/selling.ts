@@ -18,6 +18,7 @@ export type Sale = { netMinor: number; saleMinor: number; profitMinor: number; p
 export function bookingSale(b: {
   status: BookingStatus;
   totalMinor: number;
+  serviceChargeMinor: number; // Apolles' charge on top of the supplier's total (plan 2026-12-25)
   chargedMinor: number | null;
   sellMarkupType: "PERCENT" | "FIXED" | null;
   sellMarkupValue: number | null;
@@ -26,7 +27,7 @@ export function bookingSale(b: {
   const quoted = b.sellMinor ?? null;
   const priced = quoted !== null || (b.sellMarkupType !== null && b.sellMarkupValue !== null);
   if (NO_SALE.includes(b.status)) return { netMinor: 0, saleMinor: 0, profitMinor: 0, priced };
-  const netMinor = b.chargedMinor ?? b.totalMinor;
+  const netMinor = b.chargedMinor ?? b.totalMinor + b.serviceChargeMinor;
   if (!priced) return { netMinor, saleMinor: netMinor, profitMinor: 0, priced };
   const saleMinor = quoted ?? sellingMinor({ netMinor, sellMinor: null }, { markupType: b.sellMarkupType!, markupValue: b.sellMarkupValue! });
   return { netMinor, saleMinor, profitMinor: saleMinor - netMinor, priced };

@@ -1,3 +1,4 @@
+import { serviceChargeMinor, serviceChargeRuleFor } from "@/server/service-charge";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { audit } from "@/server/audit";
@@ -1104,6 +1105,9 @@ export async function addFromSearch(
   const destination = await db.destination.findUnique({ where: { id: query.destinationId }, select: { id: true, nameFull: true } });
   if (!destination) return fail("Search again and choose the room.");
   const property = await db.property.findUnique({ where: { id: offer.propertyId }, select: { starRating: true } });
+  // The net is what the agency pays: the supplier's total plus Apolles' service charge (plan
+  // 2026-12-25), so the agency's profit and the "below your net" warning stay true.
+  const serviceCharge = serviceChargeMinor(await serviceChargeRuleFor(agencyId), offer.price.total.minor, 1);
 
   let quoteId = input.quoteId;
   try {
@@ -1190,7 +1194,7 @@ export async function addFromSearch(
             // One day before the supplier's, if that day is still ahead; else the client is
             // shown no free cancellation at all.
             clientCancelUntil: clientDefault && dayAhead(clientDefault, today) ? clientDefault : null,
-            netMinor: offer.price.total.minor,
+            netMinor: offer.price.total.minor + serviceCharge,
             currency: offer.price.total.currency,
             price: offer.price as unknown as Prisma.InputJsonValue,
             position: (last?.position ?? -1) + 1,

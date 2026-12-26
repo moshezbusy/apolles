@@ -263,4 +263,25 @@ describe("a TBO booking", () => {
     await reconcile(bookingId, day(1));
     expect((await read(bookingId)).needsAttention).toBe(false);
   });
+
+  it("with Apolles' service charge: held and charged once on top, and a cancellation keeps the same share of it, once for the stay", async () => {
+    await db.agency.update({ where: { id: "A" }, data: { serviceChargeType: "FIXED", serviceChargeValue: 1_000 } }); // USD 10 a room
+    tbo.half = 5_000;
+    tbo.check = () => final(20_001, 5_000);
+    const { bookingId } = await draft();
+    const review = await prepareReview(ctx(), bookingId, deps(later(1)));
+    if (review.kind !== "ready") throw new Error("not ready");
+    expect(review.booking).toMatchObject({ totalMinor: 20_001, serviceChargeMinor: 2_000, rateRemarks: ["Free breakfast", "Pay at hotel: Tourism fee 20 AED"] });
+    expect(tbo.refs[0]!.shownTerms).toMatchObject({ totalMinor: 20_001 }); // the supplier's terms, without our charge
+    const confirm = { acceptedTerms: true, conditionsKey: conditionsKey(review.booking.rateRemarks) };
+    expect(await book(ctx(), bookingId, { ...confirm, expectedTotalMinor: 20_001 }, deps(later(2)))).toMatchObject({ kind: "review_again" });
+    expect(await book(ctx(), bookingId, { ...confirm, expectedTotalMinor: 22_001 }, deps(later(2)))).toMatchObject({ kind: "confirmed" });
+    expect(await getBalance("A")).toEqual({ balanceCents: 500_000 - 22_001, heldCents: 0 });
+    // 5,000 of 20,001 kept by the supplier: 499 of our 2,000 (rounded down).
+    const at = new Date("2027-04-05T00:00:00Z");
+    const booking = await read(bookingId);
+    expect(cancelQuote(booking, await roomsOf(booking), at)).toEqual({ allowed: true, chargeMinor: 5_499, refundMinor: 16_502 });
+    expect(await cancel(ctx(), bookingId, { expectedChargeMinor: 5_499 }, deps(at))).toEqual({ kind: "cancelled" });
+    expect(await getBalance("A")).toEqual({ balanceCents: 500_000 - 5_499, heldCents: 0 });
+  });
 });

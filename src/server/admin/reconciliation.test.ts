@@ -171,7 +171,7 @@ describe("saving a statement and the report", () => {
       [4, "UNKNOWN-9", 500],
       [5, "APL-HBEDS001", 10_000],
     ]);
-    expect(report.totals).toEqual({ agencyPaidMinor: 32_000, supplierBilledMinor: 13_000, differenceMinor: -19_000, changeMinor: -19_000, expenseMinor: 1_000, unmatchedMinor: 10_500 });
+    expect(report.totals).toEqual({ agencyPaidMinor: 32_000, serviceChargeMinor: 0, supplierBilledMinor: 13_000, differenceMinor: -19_000, changeMinor: -19_000, expenseMinor: 1_000, unmatchedMinor: 10_500 });
   });
 
   it("a charge the supplier bills a month later is a difference in the first month and matches in the next", async () => {
@@ -228,15 +228,31 @@ describe("saving a statement and the report", () => {
     expect(hb.rows.map((r) => [r.reference, r.result])).toEqual([["APL-HBEDS001", "not_on_file"]]);
   });
 
+  it("Apolles' service charge is its revenue: not counted as money the supplier should bill (plan 2026-12-25)", async () => {
+    // APL-MATCH001: supplier 100 + charge 10 paid in full; APL-EXPENSE1: charge 10, cancelled with
+    // the supplier keeping 30 of 100, so the agency paid 30 + 3 (the same share of the charge).
+    await db.booking.update({ where: { reference: "APL-MATCH001" }, data: { serviceChargeMinor: 1_000 } });
+    await db.booking.update({ where: { reference: "APL-EXPENSE1" }, data: { serviceChargeMinor: 1_000 } });
+    await db.ledgerEntry.updateMany({ where: { bookingRef: "APL-MATCH001", amountCents: -10_000 }, data: { amountCents: -11_000 } });
+    await db.ledgerEntry.updateMany({ where: { bookingRef: "APL-EXPENSE1", type: "CHARGE" }, data: { amountCents: -11_000 } });
+    await db.ledgerEntry.updateMany({ where: { bookingRef: "APL-EXPENSE1", type: "REFUND" }, data: { amountCents: 7_700 } });
+    await uploadNovember();
+    const report = await reconciliationReport(NOV, "expedia");
+    const row = (ref: string) => report.rows.find((r) => r.reference === ref)!;
+    expect(row("APL-MATCH001")).toMatchObject({ agencyPaidMinor: 11_000, serviceChargeMinor: 1_000, supplierBilledMinor: 10_000, differenceMinor: 0, result: "match" });
+    expect(row("APL-EXPENSE1")).toMatchObject({ agencyPaidMinor: 3_300, serviceChargeMinor: 300, supplierBilledMinor: 3_000, differenceMinor: 0, result: "match" });
+    expect(report.totals.serviceChargeMinor).toBe(1_300);
+  });
+
   it("the CSV has every row and the totals; text cannot become a spreadsheet formula", async () => {
     await uploadNovember();
     await db.agency.update({ where: { id: "A" }, data: { name: "=HYPERLINK(\"x\")" } });
     const csv = await reconciliationCsv(NOV, "expedia");
     const lines = csv.replace(/^﻿/, "").trim().split("\n");
-    expect(lines[0]).toBe('"Booking","Itinerary","Agency","Hotel","Status","Agency paid this month (net)","Supplier billed this month","Difference to date","Change this month","Result"');
-    expect(lines).toContain('"APL-EXPENSE1","IT-2","\'=HYPERLINK(""x"")","Hotel APL-EXPENSE1","Cancelled",20.00,30.00,10.00,10.00,"Apolles expense"');
-    expect(lines).toContain('"UNKNOWN-9","","","","Line 4",,5.00,,,"Not found in Apolles"');
-    expect(lines.at(-1)).toBe('"Total","","","","",320.00,130.00,-190.00,-190.00,"Apolles expense this month 10.00"');
+    expect(lines[0]).toBe('"Booking","Itinerary","Agency","Hotel","Status","Agency paid this month (net)","Apolles service charge this month","Supplier billed this month","Difference to date","Change this month","Result"');
+    expect(lines).toContain('"APL-EXPENSE1","IT-2","\'=HYPERLINK(""x"")","Hotel APL-EXPENSE1","Cancelled",20.00,0.00,30.00,10.00,10.00,"Apolles expense"');
+    expect(lines).toContain('"UNKNOWN-9","","","","Line 4",,,5.00,,,"Not found in Apolles"');
+    expect(lines.at(-1)).toBe('"Total","","","","",320.00,0.00,130.00,-190.00,-190.00,"Apolles expense this month 10.00"');
   });
 
   it("refuses a bad month or supplier when reading", async () => {

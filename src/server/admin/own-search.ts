@@ -8,19 +8,23 @@ import { deleteInBatches } from "@/server/jobs/batches";
 import { hitRateLimit } from "@/server/rate-limit";
 import { SearchInputInvalid, SearchRateLimited } from "@/server/search/errors";
 import { searchInputSchema } from "@/server/search/input";
-import { pricedForRooms } from "@/server/search/search";
+import { cancelPenaltySchema, dateRangeSchema, pricedForRooms, storedPriceSchema, type CardOffer } from "@/server/search/search";
 import { searchSuppliers } from "@/server/supplier";
+import { feesAtProperty } from "@/server/supplier/price";
 import { SupplierRequestRejected, SupplierTimeout } from "@/server/supplier/expedia/client";
 import { mergeKey, mergeOffers } from "@/server/supplier/multi";
-import { SUPPLIER_IDS, type AvailabilityQuery, type Offer, type SupplierAdapter, type SupplierContext, type SupplierId } from "@/server/supplier/types";
+import { SUPPLIER_IDS, type AvailabilityQuery, type Image, type Offer, type SupplierAdapter, type SupplierContext, type SupplierId } from "@/server/supplier/types";
 
 // The admin's own search (owner decision 2026-12-14, docs/plans/2026-12-14-admin-own-search.md,
 // replacing the read-only view of agents' searches of 2026-12-01). Every supplier is asked on its
 // own, at the same time, with the same question; each one's time, outcome and counts are kept,
 // and every rate it offered (also those the merge would drop), marked with whether the merge
 // keeps it: the merge rule itself (mergeOffers) decides, so "won" is what an agent would see.
-// Nothing here can be booked: no price-check token or rate id is kept. Agents' searches do not
-// use this file. Callers check requireAdmin(). Kept 90 days (the daily cleanup).
+// Nothing here can be booked: no price-check token is kept (the supplier's room and rate ids are
+// kept as text, to show the admin; booking needs an agency's own search and its tokens). Since
+// 2026-12-25 each rate also keeps its full price, cancellation terms and beds, so the admin's pages
+// show it the way agents see it (docs/plans/2026-12-25-admin-search-agent-look.md). Agents'
+// searches do not use this file. Callers check requireAdmin(). Kept 90 days (the daily cleanup).
 
 export const ADMIN_SEARCH_DAYS = 90;
 export const ADMIN_SEARCH_RATE_LIMIT = { limit: 10, windowMs: 60_000 }; // per admin: each asks every supplier for up to 250 hotels
@@ -73,6 +77,18 @@ const querySchema = z
     nationality: z.string(),
   })
   .strict();
+// What an agent would be shown of the rate (2026-12-25); absent on searches stored before.
+const detailSchema = z
+  .object({
+    roomId: z.string().max(100),
+    rateId: z.string().max(200),
+    refundable: z.boolean(),
+    beds: z.array(z.object({ id: z.string().max(100), description: z.string().max(300) }).strict()).max(10),
+    cancelPenalties: z.array(cancelPenaltySchema).max(20),
+    nonrefundableDateRanges: z.array(dateRangeSchema).max(20),
+    price: storedPriceSchema,
+  })
+  .strict();
 const rateSchema = z
   .object({
     supplier: supplierId,
@@ -83,6 +99,7 @@ const rateSchema = z
     totalMinor: z.number().int(),
     currency: z.string(),
     kept: z.boolean(),
+    detail: detailSchema.optional().catch(undefined), // a damaged detail loses only itself, never the rate
   })
   .strict();
 type StoredRate = z.infer<typeof rateSchema>;
@@ -155,6 +172,37 @@ function storedRate(offer: Offer, kept: boolean): StoredRate {
     totalMinor: offer.price.total.minor,
     currency: offer.price.total.currency,
     kept,
+    detail: {
+      roomId: offer.roomId.slice(0, 100),
+      rateId: offer.rateId.slice(0, 200),
+      refundable: offer.refundable,
+      // Never the price-check token: nothing here can be booked.
+      beds: offer.bedGroups.slice(0, 10).map((b) => ({ id: b.id.slice(0, 100), description: b.description.slice(0, 300) })),
+      cancelPenalties: offer.cancelPenalties.slice(0, 20),
+      nonrefundableDateRanges: offer.nonrefundableDateRanges.slice(0, 20),
+      price: offer.price,
+    },
+  };
+}
+
+// A stored rate as an offer for the agents' rooms table and card, without any token. null for a
+// rate stored before 2026-12-25 (no detail).
+function offerOf(propertyId: string, rate: StoredRate): Offer | null {
+  const d = rate.detail;
+  if (!d) return null;
+  return {
+    propertyId,
+    roomId: d.roomId,
+    roomName: rate.roomName,
+    rateId: d.rateId,
+    refundable: d.refundable,
+    bedGroups: d.beds.map((b) => ({ ...b, priceCheckToken: "" })),
+    cancelPenalties: d.cancelPenalties,
+    nonrefundableDateRanges: d.nonrefundableDateRanges,
+    amenities: rate.amenities,
+    price: d.price,
+    roomPrices: [d.price],
+    supplier: rate.supplier,
   };
 }
 
@@ -294,20 +342,71 @@ export type AdminSearchHotelRow = {
   cheapest: Partial<Record<SupplierId, { minor: number; currency: string }>>; // each supplier's cheapest total
   rates: Partial<Record<SupplierId, number>>; // how many rates each supplier offered
   agentSees: { supplier: SupplierId; minor: number; currency: string } | null; // the cheapest rate an agent would be shown
+  // For the agents' card (2026-12-25): stars and photo from our own tables (never a supplier
+  // call), and the rate behind agentSees, without any token (null for an older search).
+  starRating: string | null;
+  heroImage: Image | null;
+  best: { offer: CardOffer; otherRates: number } | null;
+  freeCancelAvailable: boolean;
+  feesAtProperty: boolean;
 };
 
-function hotelRow(row: { propertyId: string; name: string; city: string; rates: unknown }): AdminSearchHotelRow {
+function cardOffer(offer: Offer): CardOffer {
+  const shown: Partial<Offer> = { ...offer };
+  delete shown.supplier;
+  return { ...(shown as Omit<Offer, "supplier">), bedGroups: offer.bedGroups.map((b) => ({ id: b.id, description: b.description })) };
+}
+
+function hotelRow(row: { propertyId: string; name: string; city: string; rates: unknown }, extra: { starRating: string | null; heroImage: Image | null }): AdminSearchHotelRow {
   const rates = read(ratesSchema, row.rates, []);
   const cheapest: AdminSearchHotelRow["cheapest"] = {};
   const counts: Partial<Record<SupplierId, number>> = {};
   let agentSees: AdminSearchHotelRow["agentSees"] = null;
+  let bestRate: StoredRate | null = null;
   for (const rate of rates) {
     const own = cheapest[rate.supplier];
     if (!own || rate.totalMinor < own.minor) cheapest[rate.supplier] = { minor: rate.totalMinor, currency: rate.currency };
     counts[rate.supplier] = (counts[rate.supplier] ?? 0) + 1;
-    if (rate.kept && (!agentSees || rate.totalMinor < agentSees.minor)) agentSees = { supplier: rate.supplier, minor: rate.totalMinor, currency: rate.currency };
+    if (rate.kept && (!agentSees || rate.totalMinor < agentSees.minor)) {
+      agentSees = { supplier: rate.supplier, minor: rate.totalMinor, currency: rate.currency };
+      bestRate = rate;
+    }
   }
-  return { propertyId: row.propertyId, name: row.name, city: row.city, cheapest, rates: counts, agentSees };
+  const kept = rates.filter((r) => r.kept);
+  const bestOffer = bestRate ? offerOf(row.propertyId, bestRate) : null;
+  return {
+    propertyId: row.propertyId,
+    name: row.name,
+    city: row.city,
+    cheapest,
+    rates: counts,
+    agentSees,
+    ...extra,
+    best: bestOffer ? { offer: cardOffer(bestOffer), otherRates: kept.length - 1 } : null,
+    freeCancelAvailable: kept.some((r) => r.freeCancel),
+    feesAtProperty: bestRate?.detail ? feesAtProperty(bestRate.detail.price).due : false,
+  };
+}
+
+// Stars from the hotel catalogue and the photo from the content cache, for a page of hotels: two
+// queries, never a supplier call.
+async function cardExtras(propertyIds: string[]): Promise<Map<string, { starRating: string | null; heroImage: Image | null; address: string | null }>> {
+  if (propertyIds.length === 0) return new Map();
+  const [properties, cached] = await Promise.all([
+    db.property.findMany({ where: { id: { in: propertyIds } }, select: { id: true, starRating: true } }),
+    db.propertyContentCache.findMany({ where: { propertyId: { in: propertyIds } }, select: { propertyId: true, data: true } }),
+  ]);
+  const content = new Map(cached.map((c) => [c.propertyId, c.data as { heroImage?: unknown; address?: unknown } | null]));
+  return new Map(
+    properties.map((p) => {
+      const data = content.get(p.id);
+      const hero = data?.heroImage as Image | undefined;
+      const heroOk = !!hero && typeof hero === "object" && typeof hero.url === "string" && hero.url.startsWith("https://");
+      const a = data?.address as { line1?: unknown; city?: unknown; countryCode?: unknown } | undefined;
+      const address = a && typeof a === "object" ? [a.line1, a.city, a.countryCode].filter((v): v is string => typeof v === "string" && v !== "").join(", ") || null : null;
+      return [p.id, { starRating: p.starRating?.toString() ?? null, heroImage: heroOk ? hero : null, address }];
+    }),
+  );
 }
 
 // A search's hotels in the order the agents' search asks for them (index searchId, position), 50
@@ -324,7 +423,8 @@ export async function listAdminSearchHotels(id: string, page: number): Promise<{
     take: PAGE,
     select: { propertyId: true, name: true, city: true, rates: true },
   });
-  return { hotels: rows.map(hotelRow), page: current, pages };
+  const extras = await cardExtras(rows.map((r) => r.propertyId));
+  return { hotels: rows.map((r) => hotelRow(r, { starRating: extras.get(r.propertyId)?.starRating ?? null, heroImage: extras.get(r.propertyId)?.heroImage ?? null })), page: current, pages };
 }
 
 export type RoomComparison = {
@@ -338,14 +438,24 @@ export type RoomComparison = {
   only: SupplierId | null; // when only one supplier has it
 };
 
+// A rate of the hotel as agents would see it (2026-12-25): offer is null for a rate stored before
+// rates kept their detail.
+export type AdminHotelRate = { supplier: SupplierId; key: string; kept: boolean; roomName: string; totalMinor: number; currency: string; offer: Offer | null };
+export type AdminSearchHotelView = {
+  hotel: { propertyId: string; name: string; city: string; starRating: string | null; heroImage: Image | null; address: string | null };
+  rooms: RoomComparison[];
+  rates: AdminHotelRate[]; // cheapest first
+};
+
 // One hotel of a search: one row per room (room type, board and free cancellation: the merge's
-// own grouping), one cell per supplier.
-export async function getAdminSearchHotel(id: string, propertyId: string): Promise<{ hotel: { propertyId: string; name: string; city: string }; rooms: RoomComparison[] } | null> {
+// own grouping), one cell per supplier; and every rate, as agents would see it.
+export async function getAdminSearchHotel(id: string, propertyId: string): Promise<AdminSearchHotelView | null> {
   if (!SAFE_ID.test(id) || !SAFE_ID.test(propertyId)) return null;
   const row = await db.adminSearchHotel.findUnique({ where: { searchId_propertyId: { searchId: id, propertyId } }, select: { propertyId: true, name: true, city: true, rates: true } });
   if (!row) return null;
   const rooms = new Map<string, RoomComparison>();
-  for (const rate of read(ratesSchema, row.rates, [])) {
+  const stored = read(ratesSchema, row.rates, []);
+  for (const rate of stored) {
     const room = rooms.get(rate.key) ?? { key: rate.key, roomName: rate.roomName, amenities: rate.amenities, freeCancel: rate.freeCancel, cells: {}, winner: null, only: null };
     const cell = room.cells[rate.supplier];
     room.cells[rate.supplier] = {
@@ -361,7 +471,15 @@ export async function getAdminSearchHotel(id: string, propertyId: string): Promi
     if (suppliers.length === 1) room.only = suppliers[0]!;
     else room.winner = suppliers.find((s) => room.cells[s]?.kept) ?? null;
   }
-  return { hotel: { propertyId: row.propertyId, name: row.name, city: row.city }, rooms: [...rooms.values()] };
+  const extra = (await cardExtras([row.propertyId])).get(row.propertyId);
+  const rates = stored
+    .map((rate) => ({ supplier: rate.supplier, key: rate.key, kept: rate.kept, roomName: rate.roomName, totalMinor: rate.totalMinor, currency: rate.currency, offer: offerOf(row.propertyId, rate) }))
+    .sort((a, b) => a.totalMinor - b.totalMinor);
+  return {
+    hotel: { propertyId: row.propertyId, name: row.name, city: row.city, starRating: extra?.starRating ?? null, heroImage: extra?.heroImage ?? null, address: extra?.address ?? null },
+    rooms: [...rooms.values()],
+    rates,
+  };
 }
 
 // ---------- 90 days ----------

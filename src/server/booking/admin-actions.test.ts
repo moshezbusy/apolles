@@ -202,6 +202,19 @@ describe("admin actions on a booking", () => {
       expect(await db.bookingEvent.count({ where: { bookingId, reason: { startsWith: "Refund recorded by an admin" } } })).toBe(1);
     });
 
+    it("with Apolles' service charge: the supplier's refund is entered, the charge comes back in the same share", async () => {
+      const { bookingId } = await cancelledByHotel();
+      const b = await db.booking.findUniqueOrThrow({ where: { id: bookingId } });
+      // As if booked with a 10% charge: paid = the supplier's total + the charge.
+      const S = Math.floor((b.totalMinor * 1000 + 5000) / 10000);
+      await db.booking.update({ where: { id: bookingId }, data: { serviceChargeMinor: S, chargedMinor: b.totalMinor + S } });
+      const balance = (await getBalance("A")).balanceCents;
+      expect(await adminRecordSupplierRefund(ADMIN, bookingId, b.totalMinor + 1)).toMatchObject({ kind: "not_allowed" });
+      expect(await adminRecordSupplierRefund(ADMIN, bookingId, b.totalMinor)).toEqual({ kind: "recorded", refundMinor: b.totalMinor + S });
+      expect((await getBalance("A")).balanceCents).toBe(balance + b.totalMinor + S);
+      expect(await db.booking.findUniqueOrThrow({ where: { id: bookingId } })).toMatchObject({ refundMinor: b.totalMinor + S, cancelChargeMinor: 0 });
+    });
+
     it("only for a booking cancelled by the hotel", async () => {
       const { bookingId, total } = await confirmed();
       expect(await adminRecordSupplierRefund(ADMIN, bookingId, total)).toMatchObject({ kind: "not_allowed" });

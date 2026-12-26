@@ -278,6 +278,21 @@ describe("search service", () => {
     expect(searchAvailability).toHaveBeenCalledTimes(1);
   });
 
+  it("Apolles' service charge: the card's price and the price filter are what the agency pays; another agency is not charged it (plan 2026-12-25)", async () => {
+    await hotels(4);
+    await db.agency.update({ where: { id: "A" }, data: { serviceChargeType: "PERCENT", serviceChargeValue: 1000 } }); // 10%
+    const { adapter } = fakeAdapter((q) => q.propertyIds.map((id) => ({ propertyId: id, offers: [offer(id, 50_000 - Number(id) * 1_000, id !== "3")] })));
+    const { snapshotId } = await startSearch(ctx(), input, { adapter, now: NOW });
+    const asc = await listResults("A", snapshotId, { sort: "price_asc" }, NOW);
+    expect(asc?.hotels.map((h) => h.propertyId)).toEqual(["4", "3", "2", "1"]);
+    expect(asc?.hotels[0]).toMatchObject({ minTotal: { minor: 50_600, currency: "USD" }, serviceChargeMinor: 4_600 });
+    // 47,000 and 48,000 supplier totals are 51,700 and 52,800 for the agency.
+    const priced = await listResults("A", snapshotId, { sort: "price_asc", minPriceMinor: 51_700, maxPriceMinor: 52_800 }, NOW);
+    expect(priced?.hotels.map((h) => h.propertyId)).toEqual(["3", "2"]);
+    const hotel = await getHotelOffers({ agencyId: "A", userId: "u1" }, snapshotId, "2", NOW, { content: async () => new Map() });
+    expect(hotel?.serviceCharge).toEqual([4_800]);
+  });
+
   it("filters by room name and by free cancellation", async () => {
     await hotels(3);
     const { adapter } = fakeAdapter((q) =>

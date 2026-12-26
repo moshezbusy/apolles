@@ -1,3 +1,4 @@
+import { serviceChargeKeptOfPaid } from "@/server/service-charge";
 import { z } from "zod";
 import { parseUsdToCents } from "@/lib/money";
 import { audit } from "@/server/audit";
@@ -223,6 +224,9 @@ export type ReconciliationRow = {
   hotelName: string;
   status: string;
   agencyPaidMinor: number;
+  // Apolles' service charge kept this month (plan 2026-12-25): Apolles' revenue, part of what the
+  // agency paid, never billed by the supplier.
+  serviceChargeMinor: number;
   supplierBilledMinor: number;
   differenceMinor: number;
   changeMinor: number;
@@ -236,7 +240,7 @@ export type ReconciliationReport = {
   rows: ReconciliationRow[];
   truncated: boolean;
   unmatched: { lineNo: number; reference: string; amountMinor: number }[];
-  totals: { agencyPaidMinor: number; supplierBilledMinor: number; differenceMinor: number; changeMinor: number; expenseMinor: number; unmatchedMinor: number };
+  totals: { agencyPaidMinor: number; serviceChargeMinor: number; supplierBilledMinor: number; differenceMinor: number; changeMinor: number; expenseMinor: number; unmatchedMinor: number };
 };
 
 // Lines not matched when their file was uploaded, read again with each report (a booking can get
@@ -289,7 +293,7 @@ export async function reconciliationReport(month: string, supplier: string): Pro
     where: { AND: [supplierWhere(s), { OR: [{ reference: { in: ledgerRefs.flatMap((r) => (r.bookingRef ? [r.bookingRef] : [])) } }, { id: { in: lineBookingIds } }] }] },
     orderBy: { reference: "asc" },
     take: MAX_ROWS + 1,
-    select: { id: true, reference: true, supplierItineraryId: true, hotelName: true, status: true, agency: { select: { name: true } } },
+    select: { id: true, reference: true, supplierItineraryId: true, hotelName: true, status: true, totalMinor: true, serviceChargeMinor: true, agency: { select: { name: true } } },
   });
   const truncated = bookings.length > MAX_ROWS || ledgerRefs.length > MAX_ROWS;
   const listed = bookings.slice(0, MAX_ROWS);
@@ -323,8 +327,11 @@ export async function reconciliationReport(month: string, supplier: string): Pro
     const bill = billedNow.get(b.id);
     const billedTotal = bill?.sum ?? 0;
     const billedEarlier = billedThen.get(b.id)?.sum ?? 0;
-    const differenceMinor = billedTotal - paidTotal;
-    const changeMinor = differenceMinor - (billedEarlier - paidEarlier);
+    // What the agency paid for the supplier's part: its payment less Apolles' kept charge.
+    const keptTotal = serviceChargeKeptOfPaid(b.serviceChargeMinor, b.totalMinor, paidTotal);
+    const keptEarlier = serviceChargeKeptOfPaid(b.serviceChargeMinor, b.totalMinor, paidEarlier);
+    const differenceMinor = billedTotal - (paidTotal - keptTotal);
+    const changeMinor = differenceMinor - (billedEarlier - (paidEarlier - keptEarlier));
     const result: ReconciliationResult = !bill && paidTotal !== 0 ? "not_on_file" : differenceMinor === 0 ? "match" : differenceMinor > 0 ? "expense" : "billed_less";
     return {
       bookingId: b.id,
@@ -334,6 +341,7 @@ export async function reconciliationReport(month: string, supplier: string): Pro
       hotelName: b.hotelName,
       status: STATUS_LABEL[b.status] ?? b.status,
       agencyPaidMinor: paidTotal - paidEarlier,
+      serviceChargeMinor: keptTotal - keptEarlier,
       supplierBilledMinor: billedTotal - billedEarlier,
       differenceMinor,
       changeMinor,
@@ -351,6 +359,7 @@ export async function reconciliationReport(month: string, supplier: string): Pro
     unmatched,
     totals: {
       agencyPaidMinor: sum(rows.map((r) => r.agencyPaidMinor)),
+      serviceChargeMinor: sum(rows.map((r) => r.serviceChargeMinor)),
       supplierBilledMinor: sum(rows.map((r) => r.supplierBilledMinor)),
       differenceMinor: sum(rows.map((r) => r.differenceMinor)),
       changeMinor: sum(rows.map((r) => r.changeMinor)),
@@ -366,15 +375,15 @@ export async function reconciliationReport(month: string, supplier: string): Pro
 export async function reconciliationCsv(month: string, supplier: string): Promise<string> {
   const report = await reconciliationReport(month, supplier);
   const usd = (minor: number) => decimal(minor, "USD");
-  const out = [["Booking", "Itinerary", "Agency", "Hotel", "Status", "Agency paid this month (net)", "Supplier billed this month", "Difference to date", "Change this month", "Result"].map(cell).join(",")];
+  const out = [["Booking", "Itinerary", "Agency", "Hotel", "Status", "Agency paid this month (net)", "Apolles service charge this month", "Supplier billed this month", "Difference to date", "Change this month", "Result"].map(cell).join(",")];
   for (const r of report.rows) {
-    out.push([cell(r.reference), cell(r.itinerary ?? ""), cell(r.agencyName), cell(r.hotelName), cell(r.status), usd(r.agencyPaidMinor), usd(r.supplierBilledMinor), usd(r.differenceMinor), usd(r.changeMinor), cell(RESULT_LABEL[r.result])].join(","));
+    out.push([cell(r.reference), cell(r.itinerary ?? ""), cell(r.agencyName), cell(r.hotelName), cell(r.status), usd(r.agencyPaidMinor), usd(r.serviceChargeMinor), usd(r.supplierBilledMinor), usd(r.differenceMinor), usd(r.changeMinor), cell(RESULT_LABEL[r.result])].join(","));
   }
   for (const l of report.unmatched) {
-    out.push([cell(l.reference), cell(""), cell(""), cell(""), cell(`Line ${l.lineNo}`), "", usd(l.amountMinor), "", "", cell("Not found in Apolles")].join(","));
+    out.push([cell(l.reference), cell(""), cell(""), cell(""), cell(`Line ${l.lineNo}`), "", "", usd(l.amountMinor), "", "", cell("Not found in Apolles")].join(","));
   }
   const t = report.totals;
-  out.push([cell("Total"), cell(""), cell(""), cell(""), cell(""), usd(t.agencyPaidMinor), usd(t.supplierBilledMinor), usd(t.differenceMinor), usd(t.changeMinor), cell(`Apolles expense this month ${usd(t.expenseMinor)}`)].join(","));
+  out.push([cell("Total"), cell(""), cell(""), cell(""), cell(""), usd(t.agencyPaidMinor), usd(t.serviceChargeMinor), usd(t.supplierBilledMinor), usd(t.differenceMinor), usd(t.changeMinor), cell(`Apolles expense this month ${usd(t.expenseMinor)}`)].join(","));
   if (report.truncated) out.push(cell(`Cut at ${MAX_ROWS.toLocaleString("en-US")} bookings: the month has more.`));
   return `﻿${out.join("\n")}\n`;
 }
