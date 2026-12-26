@@ -1,5 +1,5 @@
 import { db } from "@/server/db";
-import { BookingInputInvalid, BookingNotFound, SPECIAL_REQUESTS, draftInputSchema, requestHasPersonalDetails, roomsOf, specialRequestText } from "./service";
+import { BookingInputInvalid, BookingNotFound, SPECIAL_REQUESTS, checkGuestRules, draftInputSchema, requestHasPersonalDetails, roomsOf, specialRequestText, supplierIdOf } from "./service";
 
 // "Edit guest details" on the review page (screen 11): the guest names, the lead guest's contact
 // and the special requests of the agency's own draft are changed in place. The rate, its price
@@ -27,6 +27,7 @@ export async function updateDraftGuests(ctx: { agencyId: string; userId: string 
   if (rooms.length === 0 || input.rooms.length !== rooms.length || input.rooms.some((room, i) => room.guests.length !== rooms[i]!.adults + rooms[i]!.childAges.length)) {
     throw new BookingInputInvalid("Enter a name for every guest.");
   }
+  checkGuestRules(supplierIdOf(booking), input.rooms, specialRequest);
   const guests = input.rooms.flatMap((room) => room.guests);
   const lead = guests[0]!;
   await db.$transaction(async (tx) => {

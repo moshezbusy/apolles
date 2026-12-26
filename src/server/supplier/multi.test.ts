@@ -88,4 +88,24 @@ describe("merging offers of two suppliers", () => {
     const mainDown = new MultiSupplierAdapter(adapter(new SupplierUnavailable("down")), adapter([]));
     await expect(mainDown.searchAvailability(QUERY, {})).rejects.toBeInstanceOf(SupplierUnavailable);
   });
+
+  it("three suppliers: all are asked, the cheapest of the same terms stays, and one extra failing leaves the others", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const expedia = offer({ total: 30_000 });
+    const hotelbeds = offer({ total: 25_000, supplier: "hotelbeds" });
+    const tbo = offer({ total: 24_000, supplier: "tbo" });
+    const main = adapter([{ propertyId: "1", offers: [expedia] }]);
+    const second = adapter([{ propertyId: "1", offers: [hotelbeds] }, { propertyId: "2", offers: [{ ...hotelbeds, propertyId: "2" }] }]);
+    const third = adapter([{ propertyId: "1", offers: [tbo] }, { propertyId: "2", offers: [{ ...tbo, propertyId: "2" }] }]);
+    expect(await new MultiSupplierAdapter(main, second, third).searchAvailability(QUERY, {})).toEqual([
+      { propertyId: "1", offers: [tbo] },
+      { propertyId: "2", offers: [{ ...tbo, propertyId: "2" }] },
+    ]);
+    // Same price: the earlier supplier stays.
+    const tie = adapter([{ propertyId: "1", offers: [offer({ total: 25_000, supplier: "tbo" })] }]);
+    expect((await new MultiSupplierAdapter(main, second, tie).searchAvailability(QUERY, {}))[0]!.offers).toEqual([hotelbeds]);
+    const failing = adapter(new SupplierUnavailable("down"));
+    expect((await new MultiSupplierAdapter(main, failing, third).searchAvailability(QUERY, {}))[0]!.offers).toEqual([tbo]);
+    expect((await new MultiSupplierAdapter(main, second, failing).searchAvailability(QUERY, {}))[0]!.offers).toEqual([hotelbeds]);
+  });
 });

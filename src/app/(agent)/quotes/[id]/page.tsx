@@ -11,6 +11,7 @@ import { requireAgent } from "@/server/auth/guards";
 import { clientOptions } from "@/server/clients";
 import { addDays, clientCancelView, dayAhead, defaultClientDate, offerLastDay, sellingMinor, supplierCancelView, todayIso } from "@/server/quotes/pricing";
 import { getQuote, markSelectionSeen, newsOf, preSendChecks, quoteCode, quoteExpired, quoteNumbers, type QuoteDetail } from "@/server/quotes/quotes";
+import { feeTotals } from "@/server/supplier/price";
 import type { PriceBreakdown } from "@/server/supplier/types";
 import { dateRange } from "../../search/dates";
 import { DestinationPicker } from "../../search/destination-picker";
@@ -552,7 +553,7 @@ function RoomBlock({ quote, stay, room, frozen, canPick, canBook }: { quote: Quo
   const sell = sellingMinor(room, quote);
   const profit = sell - room.netMinor;
   const price = room.price as unknown as PriceBreakdown;
-  const atHotel = price?.dueAtPropertyTotal ?? null;
+  const atHotel = feeTotals(price);
   const today = todayIso(new Date());
   // Free cancellation as it stands today: a date that passed is never shown as free.
   const supplier = supplierCancelView(room, today);
@@ -573,7 +574,7 @@ function RoomBlock({ quote, stay, room, frozen, canPick, canBook }: { quote: Quo
           <RateIncludes amenities={room.amenities} className="text-xs text-[#3a3e48]" />
           <p className="text-xs text-muted">
             {room.bedDescription}
-            {atHotel ? ` · + ${formatMinor(atHotel.minor, atHotel.currency)} paid at the hotel` : ""}
+            {atHotel.length > 0 ? ` · + ${atHotel.map((fee) => formatMinor(fee.minor, fee.currency)).join(" + ")} paid at the hotel` : ""}
             {" · "}
             {supplier.kind === "free" ? (
               <span className="text-[#2f7d4a]">

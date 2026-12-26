@@ -2,7 +2,7 @@ import { ExpediaAdapter } from "./expedia/adapter";
 import { ExpediaBooking } from "./expedia/booking";
 import { ExpediaContentSource } from "./expedia/content";
 import { FakeContentSource, FakeSupplierAdapter } from "./fake";
-import { HotelbedsLayer } from "./hotelbeds-layer/adapter";
+import { SupplierLayer } from "./hotelbeds-layer/adapter";
 import { readSupplierList } from "./hotelbeds-layer/config";
 import { MultiSupplierAdapter } from "./multi";
 import type { BookingSupplier, ContentSource, SupplierAdapter, SupplierId } from "./types";
@@ -12,9 +12,9 @@ import type { BookingSupplier, ContentSource, SupplierAdapter, SupplierId } from
 // on staging as a labelled demo until Expedia's test keys arrive. It is never allowed with
 // APP_ENV=production, nor in a production build that is not staging. A wrong setting stops
 // the request at once.
-// A second supplier (owner decision 2026-11-23): SUPPLIERS="expedia,hotelbeds" (or
-// "fake,hotelbeds") adds Hotelbeds through the supplier layer to every search. Unset, nothing
-// changes. SUPPLIERS may also name the main supplier; it must then agree with SUPPLIER_MODE.
+// More suppliers (owner decisions 2026-11-23 and 2026-12-25): SUPPLIERS="expedia,hotelbeds" (or
+// "fake,hotelbeds,tbo") adds Hotelbeds and TBO, each through the supplier layer, to every search.
+// Unset, nothing changes. TBO is for staging only. SUPPLIERS may also name the main supplier; it must then agree with SUPPLIER_MODE.
 
 function fakeRequested(): boolean {
   const mode = process.env.SUPPLIER_MODE ?? "";
@@ -29,28 +29,29 @@ function fakeRequested(): boolean {
   return true;
 }
 
-// Hotelbeds (through the supplier layer) searched next to the main supplier.
-export function secondSupplierEnabled(): boolean {
-  return readSupplierList(process.env).hotelbeds;
+// The suppliers searched next to the main one (through the supplier layer), in a fixed order.
+function extraSuppliers(): { id: SupplierId; adapter: SupplierAdapter }[] {
+  return readSupplierList(process.env).extras.map((id) => ({ id, adapter: new SupplierLayer(id) }));
 }
 
 export function supplierAdapter(): SupplierAdapter {
   const main = fakeRequested() ? new FakeSupplierAdapter() : new ExpediaAdapter();
-  return secondSupplierEnabled() ? new MultiSupplierAdapter(main, new HotelbedsLayer()) : main;
+  const extras = extraSuppliers();
+  return extras.length > 0 ? new MultiSupplierAdapter(main, ...extras.map((extra) => extra.adapter)) : main;
 }
 
 // The admin's own search (owner decision 2026-12-14): each supplier on its own, the main one
 // first, so its answers can be shown side by side. Agents never use this (supplierAdapter above).
 export function searchSuppliers(): { id: SupplierId; adapter: SupplierAdapter }[] {
   const main = fakeRequested() ? new FakeSupplierAdapter() : new ExpediaAdapter();
-  return secondSupplierEnabled() ? [{ id: "expedia", adapter: main }, { id: "hotelbeds", adapter: new HotelbedsLayer() }] : [{ id: "expedia", adapter: main }];
+  return [{ id: "expedia", adapter: main }, ...extraSuppliers()];
 }
 
 // Price check and booking together (the booking service needs both from the same supplier):
-// the booking's own supplier. A Hotelbeds booking always goes to the supplier layer, also when
+// the booking's own supplier. A Hotelbeds or TBO booking always goes to the supplier layer, also when
 // SUPPLIERS no longer names it, so bookings made before still finish, cancel and get checked.
 export function bookingSupplier(supplier: SupplierId = "expedia"): SupplierAdapter & BookingSupplier {
-  if (supplier === "hotelbeds") return new HotelbedsLayer();
+  if (supplier !== "expedia") return new SupplierLayer(supplier);
   if (fakeRequested()) return new FakeSupplierAdapter();
   const shop = new ExpediaAdapter();
   const booking = new ExpediaBooking();

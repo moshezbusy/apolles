@@ -556,6 +556,39 @@ describe("booking screens", () => {
     expect(response.headers.get("content-disposition")).toMatch(/attachment; filename="apolles-bookings-\d{4}-\d{2}-\d{2}\.csv"/);
     expect(await response.text()).toContain(booking.reference);
   });
+
+  it("a rate that asks for titles and takes no special requests: the form says so, marks each field, and the review shows the rate conditions; no supplier name", async () => {
+    signInAs("A");
+    const { snapshotId, offers } = await seed();
+    const { default: GuestPage } = await import("./(agent)/book/new/page");
+    const offer = offers[1]!;
+    const query = { searchParams: Promise.resolve({ s: snapshotId, p: "11", r: offer.rateId, b: offer.bedGroups[0]!.id }) };
+    const usual = renderToStaticMarkup(await GuestPage(query));
+    expect(usual).toContain('<option value="" selected="">None</option>');
+    expect(usual).toContain("Optional. Sent to the hotel and not guaranteed.");
+    // The same rate from the other supplier.
+    await db.searchHotel.updateMany({ where: { snapshotId }, data: { offers: offers.map((o) => ({ ...o, supplier: "tbo" })) as never } });
+    const html = renderToStaticMarkup(await GuestPage(query));
+    expect(html).toContain('<option value="" selected="">Choose</option>');
+    expect(html).not.toContain('name="requestText"');
+    expect(html).toContain("This rate does not take special requests.");
+    expect(html).not.toMatch(/tbo/i);
+
+    const { createDraftAction } = await import("./(agent)/book/actions");
+    const fields = { s: snapshotId, p: "11", r: offer.rateId, b: offer.bedGroups[0]!.id, ...guestFields };
+    const state = await createDraftAction(null, form({ ...fields, r0_title_0: "MRS", r0_title_2: "MS" }));
+    expect(state).toMatchObject({ status: "error", message: "1 field is missing or wrong. Check the field marked in red.", fields: { r0_title_1: "Choose a title." } });
+    const to = await redirectOf(createDraftAction(null, form({ ...fields, r0_title_0: "MRS", r0_title_1: "MR", r0_title_2: "MS" })));
+    const id = to.replace("/book/", "");
+    // Checked just now: the page shows what the check stored.
+    await db.booking.update({ where: { id }, data: { rateRemarks: ["Free breakfast", "Pay at hotel: Tourism fee 20 AED <b>per night</b>"], bookToken: "t", priceCheckedAt: new Date() } });
+    const { default: ReviewPage } = await import("./(agent)/book/[id]/page");
+    const review = renderToStaticMarkup(await ReviewPage({ params: Promise.resolve({ id }) }));
+    expect(review).toContain("Rate conditions");
+    expect(review).toContain("Free breakfast");
+    expect(review).toContain("&lt;b&gt;per night"); // plain text, never HTML
+    expect(review).not.toMatch(/\btbo\b/i);
+  });
 });
 
 vi.setConfig({ testTimeout: 30_000 });

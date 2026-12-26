@@ -1,32 +1,38 @@
-// Settings of the second supplier (Hotelbeds, through the supplier layer service) and of the
+// Settings of the suppliers behind the supplier layer service (Hotelbeds, TBO) and of the
 // temporary currency conversion. Kept free of imports, like src/server/startup-check.ts, which
 // uses these checks when the server starts. Messages name variables only, never a value.
 //
-// SUPPLIERS: which suppliers search and book, e.g. "expedia,hotelbeds" or "fake,hotelbeds".
+// SUPPLIERS: which suppliers search and book, e.g. "expedia,hotelbeds" or "fake,hotelbeds,tbo".
 // Unset: the main supplier only (Expedia, or the fake by SUPPLIER_MODE), exactly as before.
-// Exactly one main supplier ("expedia" or "fake"); "hotelbeds" may be added to it.
+// Exactly one main supplier ("expedia" or "fake"); "hotelbeds" and "tbo" may be added to it.
+// "tbo" is for staging only (owner decision 2026-12-25): refused in production.
 
 export type Env = Record<string, string | undefined>;
 
-export type SupplierList = { main: "expedia" | "fake" | null; hotelbeds: boolean };
+// The suppliers behind the layer, in the order they are merged (on a tie the earlier one stays).
+export const LAYER_SUPPLIERS = ["hotelbeds", "tbo"] as const;
+export type LayerSupplierId = (typeof LAYER_SUPPLIERS)[number];
 
-const KNOWN = new Set(["expedia", "fake", "hotelbeds"]);
+export type SupplierList = { main: "expedia" | "fake" | null; extras: LayerSupplierId[] };
+
+const KNOWN = new Set<string>(["expedia", "fake", ...LAYER_SUPPLIERS]);
 
 export function readSupplierList(env: Env): SupplierList {
   const raw = (env.SUPPLIERS ?? "").trim();
-  if (raw === "") return { main: null, hotelbeds: false };
+  if (raw === "") return { main: null, extras: [] };
   const names = raw.split(",").map((name) => name.trim().toLowerCase());
   if (names.some((name) => !KNOWN.has(name)) || new Set(names).size !== names.length) {
-    throw new Error('SUPPLIERS must list "expedia" or "fake", optionally with "hotelbeds", separated by commas');
+    throw new Error('SUPPLIERS must list "expedia" or "fake", optionally with "hotelbeds" and "tbo", separated by commas');
   }
   const mains = names.filter((name) => name === "expedia" || name === "fake");
   if (mains.length !== 1) throw new Error('SUPPLIERS must name exactly one main supplier: "expedia" or "fake"');
-  return { main: mains[0] as "expedia" | "fake", hotelbeds: names.includes("hotelbeds") };
+  if (names.includes("tbo") && notStagingOrDevelopment(env)) throw new Error('SUPPLIERS must not name "tbo" in production: it is for staging only');
+  return { main: mains[0] as "expedia" | "fake", extras: LAYER_SUPPLIERS.filter((id) => names.includes(id)) };
 }
 
 // ---------- the supplier layer ----------
 
-// Test or production side of Hotelbeds. A production deployment accepts only production answers;
+// Test or production side of a supplier. A production deployment accepts only production answers;
 // every other deployment (staging, development, tests) accepts only test answers, so a staging
 // booking can never become a real reservation, and production never sells a test rate.
 export type LayerEnvironment = "test" | "production";
@@ -96,8 +102,9 @@ export function fxRequested(env: Env): boolean {
   return FX_VARIABLES.some((name) => isSet(env, name));
 }
 
-// Production, or a production build that is not staging: the conversion is never allowed there.
-function fxForbidden(env: Env): boolean {
+// Production, or a production build that is not staging: the conversion (and TBO) is never
+// allowed there.
+function notStagingOrDevelopment(env: Env): boolean {
   return env.APP_ENV === "production" || (env.NODE_ENV === "production" && env.APP_ENV !== "staging");
 }
 
@@ -110,7 +117,7 @@ function decimal(text: string): { num: bigint; den: bigint } {
 // Every reason the conversion settings cannot be used. Empty = fine (or not asked for).
 export function fxProblems(env: Env): string[] {
   if (!fxRequested(env)) return [];
-  if (fxForbidden(env)) {
+  if (notStagingOrDevelopment(env)) {
     return ["HOTELBEDS_FX_CURRENCY, HOTELBEDS_FX_TO_USD and HOTELBEDS_FX_MARGIN_PERCENT are a temporary staging-only conversion: never set them in production. Production accepts only USD Hotelbeds rates."];
   }
   const problems: string[] = [];
@@ -141,7 +148,7 @@ export function readFxRule(env: Env): FxRule | null {
 // Checked again here: never in production, whatever the caller read before. null: the amount
 // cannot be converted (negative, too large).
 export function convertToUsdMinor(minor: number, rule: FxRule, env: Env): number | null {
-  if (fxForbidden(env)) throw new Error("The temporary Hotelbeds currency conversion is not allowed in production");
+  if (notStagingOrDevelopment(env)) throw new Error("The temporary Hotelbeds currency conversion is not allowed in production");
   if (!Number.isSafeInteger(minor) || minor < 0) return null;
   const hundred = BigInt(100);
   const numerator = BigInt(minor) * rule.rateNum * (hundred * rule.marginDen + rule.marginNum);

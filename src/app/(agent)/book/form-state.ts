@@ -95,8 +95,8 @@ export function guestFieldErrors(values: Record<string, string>): Record<string,
 
 // The form field of a place the server named as wrong ("rooms.0.guests.1.givenName" → r0_given_1).
 export function formFieldOf(path: string): string | null {
-  const guest = /^rooms\.(\d+)\.guests\.(\d+)\.(givenName|familyName)$/.exec(path);
-  if (guest) return guestField(guest[3] === "givenName" ? "given" : "family", Number(guest[1]), Number(guest[2]));
+  const guest = /^rooms\.(\d+)\.guests\.(\d+)\.(givenName|familyName|title)$/.exec(path);
+  if (guest) return guestField(guest[3] === "givenName" ? "given" : guest[3] === "familyName" ? "family" : "title", Number(guest[1]), Number(guest[2]));
   if (path === "leadEmail") return "leadEmail";
   if (path === "leadPhone.countryCode") return "phoneCountry";
   if (path === "leadPhone.number") return "phoneNumber";

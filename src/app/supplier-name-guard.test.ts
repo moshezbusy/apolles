@@ -62,7 +62,7 @@ describe("the supplier's name stays on admin screens", () => {
       if (!browserSide && !agentOrClient) continue;
       // Comments may explain the rule; code and text may not carry the names.
       const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
-      if (/Hotelbeds|hotelbeds|Expedia(?!'s requirements)|"expedia"|>Fake</.test(code)) named.push(name);
+      if (/Hotelbeds|hotelbeds|TBO|\btbo\b|Expedia(?!'s requirements)|"expedia"|>Fake</.test(code)) named.push(name);
     }
     expect(named).toEqual([]);
   });

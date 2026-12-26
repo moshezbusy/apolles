@@ -21,6 +21,7 @@ export function BookForm({
   action,
   bookingId,
   expectedTotal,
+  conditionsKey,
   terms,
   canPay,
   quoteCheck,
@@ -29,6 +30,7 @@ export function BookForm({
   action: Action;
   bookingId: string;
   expectedTotal: number;
+  conditionsKey: string; // of the rate conditions on this page: the server compares it
   terms: { agentTerms: string; supplierTerms: string | null };
   canPay: boolean;
   // A booking from a quote whose price or terms are worse than what the client was quoted: the
@@ -61,6 +63,7 @@ export function BookForm({
       ) : null}
       <input type="hidden" name="bookingId" value={bookingId} />
       <input type="hidden" name="expectedTotal" value={expectedTotal} />
+      <input type="hidden" name="conditionsKey" value={conditionsKey} />
       <label className="flex items-start gap-2 text-[13px] text-ink">
         <input type="checkbox" name="acceptedTerms" required className="mt-0.5" />
         <span>

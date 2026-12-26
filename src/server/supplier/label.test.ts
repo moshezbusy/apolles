@@ -18,6 +18,13 @@ describe("the supplier's name for admins", () => {
     for (const value of ["expedia", null, undefined, ""]) expect(supplierLabel(value)).toBe("Expedia");
   });
 
+  it("TBO is TBO, whatever the main supplier is", () => {
+    for (const mode of ["fake", ""]) {
+      vi.stubEnv("SUPPLIER_MODE", mode);
+      expect(supplierLabel("tbo")).toBe("TBO");
+    }
+  });
+
   it("a name it does not know is never printed as it is", () => {
     vi.stubEnv("SUPPLIER_MODE", "");
     expect(supplierLabel("<b>other</b>")).toBe("Expedia");

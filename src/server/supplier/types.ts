@@ -20,10 +20,11 @@ export type PriceLineKind = "room_rate" | "extra_person_fee" | "taxes_and_fees" 
 export type PriceLine = { kind: PriceLineKind; amount: Money };
 
 // A charge the guest pays at the property (BP4): shown in the request currency and, when
-// different, in the local (billable) currency too.
+// different, in the local (billable) currency too. TBO gives it in the hotel's currency only:
+// then that is `amount` itself (never converted, never added to a USD sum).
 export type DueAtProperty = {
   kind: "mandatory_fee" | "resort_fee" | "mandatory_tax";
-  amount: Money; // request currency (USD)
+  amount: Money; // USD, or the hotel's currency when the supplier gives no USD amount
   localAmount: Money | null; // the property's currency, when it differs
 };
 
@@ -31,7 +32,7 @@ export type PriceBreakdown = {
   total: Money; // Expedia's inclusive total: what the agency pays now. Never recomputed.
   lines: PriceLine[]; // as given by Expedia, summed by kind
   dueAtProperty: DueAtProperty[];
-  dueAtPropertyTotal: Money | null;
+  dueAtPropertyTotal: Money | null; // null also when the fees are in more than one currency
   nights: number;
 };
 
@@ -46,9 +47,9 @@ export type CancelPenalty = {
 export type BedGroup = { id: string; description: string; priceCheckToken: string };
 
 // Which supplier an offer or a booking belongs to. "expedia" is the main supplier: Expedia, or
-// the fake supplier in its place (SUPPLIER_MODE=fake). "hotelbeds" comes through the supplier
-// layer service (src/server/supplier/hotelbeds-layer). Never shown to agents or clients.
-export const SUPPLIER_IDS = ["expedia", "hotelbeds"] as const;
+// the fake supplier in its place (SUPPLIER_MODE=fake). "hotelbeds" and "tbo" come through the
+// supplier layer service (src/server/supplier/hotelbeds-layer). Never shown to agents or clients.
+export const SUPPLIER_IDS = ["expedia", "hotelbeds", "tbo"] as const;
 export type SupplierId = (typeof SUPPLIER_IDS)[number];
 
 export type Offer = {
@@ -68,14 +69,21 @@ export type Offer = {
 
 export type PropertyOffers = { propertyId: string; offers: Offer[] };
 
+// What the agent was shown of a rate's cancellation terms, to compare with the final ones.
+export type ShownTerms = { refundable: boolean; totalMinor: number; cancelPenalties: CancelPenalty[] };
+
+// The final terms of the price check, when the supplier gives them there (TBO): the cancellation
+// policy as it will be booked, and what must be shown before booking (what is included,
+// promotions, supplements, rate conditions), as plain text lines.
+export type FinalTerms = { refundable: boolean; cancelPenalties: CancelPenalty[]; remarks: string[] };
+
 // price is the sum of roomPrices (one per occupancy checked, in the same order).
 export type PriceCheckResult =
-  | { status: "available"; price: PriceBreakdown; roomPrices: PriceBreakdown[]; bookToken: string }
-  | { status: "price_changed"; price: PriceBreakdown; roomPrices: PriceBreakdown[]; bookToken: string }
+  | { status: "available" | "price_changed"; price: PriceBreakdown; roomPrices: PriceBreakdown[]; bookToken: string; terms?: FinalTerms }
   | { status: "sold_out" };
 
 // The rate to check again, with the rooms it is for (the same occupancies as the search).
-export type PriceCheckRef = { propertyId: string; roomId: string; rateId: string; token: string; occupancies: Occupancy[] };
+export type PriceCheckRef = { propertyId: string; roomId: string; rateId: string; token: string; occupancies: Occupancy[]; shownTerms?: ShownTerms };
 
 // logRef: the admin search (AdminSearch.id) a call is made for; written on its supplier log rows
 // (SupplierCallLog.searchRef). Never sent to the supplier. Agents' calls have none.
@@ -141,6 +149,8 @@ export interface ContentSource {
 
 export type Phone = { countryCode: string; number: string }; // digits only, e.g. "972", "501234567"
 
+export type GuestTitle = "MR" | "MRS" | "MS";
+
 export type BookInput = {
   bookToken: string; // from the latest price check
   affiliateReferenceId: string; // the Apolles reference (TR1), unique per booking
@@ -150,7 +160,8 @@ export type BookInput = {
     familyName: string;
     // Every guest of the room (adults first, then children) and its occupancy: the supplier layer
     // needs them all; Expedia takes the main guest only and ignores these.
-    guests?: { givenName: string; familyName: string }[];
+    // The title as the agent entered it (TBO asks for one; it is never guessed).
+    guests?: { givenName: string; familyName: string; title?: GuestTitle }[];
     adults?: number;
     childAges?: number[];
   }[];
