@@ -56,12 +56,18 @@ export async function requireAgentPendingCode(): Promise<{ userId: string; sessi
 //   TOTP not set up yet        → /admin/2fa/setup
 //   code not entered yet       → /admin/2fa
 export async function requireAdmin(): Promise<{ userId: string }> {
+  const { userId } = await requireAdminSession();
+  return { userId };
+}
+
+// requireAdmin() for an action that also needs the session itself (adding a passkey).
+export async function requireAdminSession(): Promise<{ userId: string; sessionId: string }> {
   const session = await currentSession();
   if (!session) redirect(await signInPath({ returnHere: false }));
   if (session.user.role !== "ADMIN") redirect("/login");
   if (!session.user.totpConfirmedAt) redirect("/admin/2fa/setup");
   if (!session.totpVerifiedAt) redirect("/admin/2fa");
-  return { userId: session.user.id };
+  return { userId: session.user.id, sessionId: session.sessionId };
 }
 
 // Only for the /admin/2fa pages and their actions: a valid ADMIN session that has not

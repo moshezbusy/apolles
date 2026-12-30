@@ -3,18 +3,49 @@ import { alertInfo, card, pageTitle, sectionTitle } from "@/components/ui";
 import { requireAdmin } from "@/server/auth/guards";
 import { RECOVERY_CODE_COUNT, countUnusedRecoveryCodes } from "@/server/auth/recovery-codes";
 import { freshlySignedIn } from "./fresh";
+import { listPasskeys } from "@/server/auth/passkeys";
+import { formatDmy } from "@/components/date-picker/calendar";
+import { AddPasskeyForm, RemovePasskeyButton } from "./passkey-forms";
 import { RecoveryCodesForm } from "./recovery-form";
 
 export const metadata: Metadata = { title: "Security · Admin · Apolles", robots: { index: false, follow: false } };
 
-// Admin security: recovery codes for signing in when the phone with the authenticator app is
-// lost. A new admin lands here right after setting up the authenticator.
+const day = (date: Date) => formatDmy(date.toISOString().slice(0, 10));
+
+// Admin security: devices that sign in with a fingerprint or face instead of the 6-digit code,
+// and recovery codes for signing in when the phone with the authenticator app is lost. A new admin lands here right after setting up the authenticator.
 export default async function SecurityPage() {
   const { userId } = await requireAdmin();
-  const [unused, fresh] = await Promise.all([countUnusedRecoveryCodes(userId), freshlySignedIn()]);
+  const [unused, fresh, passkeys] = await Promise.all([countUnusedRecoveryCodes(userId), freshlySignedIn(), listPasskeys(userId)]);
   return (
     <main className="mx-auto w-[min(760px,calc(100%-40px))] flex-1 py-8">
       <h1 className={pageTitle}>Security</h1>
+      <section aria-labelledby="passkeys-title" className={`${card} mt-5 p-6`}>
+        <h2 id="passkeys-title" className={sectionTitle}>
+          Fingerprint or face sign-in
+        </h2>
+        <p className="mt-2 text-sm text-ink">
+          After your password, use your fingerprint or face instead of the 6-digit code.
+        </p>
+        {passkeys.length > 0 ? (
+          <ul className="mt-4 divide-y divide-line border-y border-line">
+            {passkeys.map((passkey) => (
+              <li key={passkey.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-semibold text-ink">{passkey.name}</p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    Added {day(passkey.createdAt)} · {passkey.lastUsedAt ? `Last used ${day(passkey.lastUsedAt)}` : "Not used yet"}
+                  </p>
+                </div>
+                <RemovePasskeyButton id={passkey.id} name={passkey.name} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <div className="mt-4">
+          <AddPasskeyForm key={passkeys.length} needCode={!fresh} />
+        </div>
+      </section>
       <section aria-labelledby="recovery-title" className={`${card} mt-5 p-6`}>
         <h2 id="recovery-title" className={sectionTitle}>
           Recovery codes

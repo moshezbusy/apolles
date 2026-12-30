@@ -177,6 +177,7 @@ model User {
   trustedDevices       TrustedDevice[]
   adminSearches        AdminSearch[]
   recoveryCodes        TotpRecoveryCode[]
+  passkeys             AdminPasskey[]
   changeRequests       ChangeRequest[]        @relation("ChangeRequestAuthor")
   doneChangeRequests   ChangeRequest[]        @relation("ChangeRequestDoneBy")
   hotelMapsCreated     SupplierHotelMap[]     @relation("SupplierHotelMapCreatedBy")
@@ -203,6 +204,13 @@ model Session {
   codeExpiresAt   DateTime?
   codeAttempts    Int       @default(0)
   codeSends       Int       @default(0)
+  // Admin sessions only: the open passkey request (src/server/auth/passkeys.ts), what it is for
+  // ("sign-in" or "register") and when it ends. Used once, then null.
+  passkeyChallenge String?
+  passkeyPurpose   String?
+  passkeyExpiresAt DateTime?
+  // The second step was a passkey, not a code: the security page then still asks for the code.
+  passkeyVerified  Boolean  @default(false)
   createdAt       DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -943,6 +951,25 @@ model TotpRecoveryCode {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, usedAt])
+}
+
+// A device an admin may use instead of the 6-digit code (fingerprint, face or the device's PIN;
+// a WebAuthn passkey, src/server/auth/passkeys.ts). Only the public key is stored: the
+// fingerprint and the private key are never sent to Apolles.
+model AdminPasskey {
+  id           String    @id @default(cuid())
+  userId       String
+  credentialId String    @unique // base64url
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  transports   String[]
+  name         String
+  lastUsedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 enum ChangeRequestStatus {

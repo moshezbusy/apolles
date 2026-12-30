@@ -47,6 +47,7 @@ export type SessionContext = {
   agency?: SessionAgency; // present for AGENT sessions only
   totpVerifiedAt: Date | null; // admin sessions: when the TOTP code was entered; null = not yet
   emailVerifiedAt: Date | null; // agent sessions: when the sign-in code was entered (or a known device)
+  passkeyVerified: boolean; // admin sessions: the second step was a passkey, not a code
 };
 
 // Returns the raw token for the cookie. The raw token is never stored or logged.
@@ -96,6 +97,7 @@ export async function getSession(rawToken: string): Promise<SessionContext | nul
       expiresAt: true,
       totpVerifiedAt: true,
       emailVerifiedAt: true,
+      passkeyVerified: true,
       user: { select: { ...userSelect, agency: { select: agencySelect } } },
     },
   });
@@ -111,9 +113,9 @@ export async function getSession(rawToken: string): Promise<SessionContext | nul
 
   if (user.role === "AGENT") {
     if (!agency || agency.status !== "ACTIVE") return null;
-    return { sessionId: row.id, user, agency, totpVerifiedAt: row.totpVerifiedAt, emailVerifiedAt: row.emailVerifiedAt };
+    return { sessionId: row.id, user, agency, totpVerifiedAt: row.totpVerifiedAt, emailVerifiedAt: row.emailVerifiedAt, passkeyVerified: row.passkeyVerified };
   }
-  return { sessionId: row.id, user, totpVerifiedAt: row.totpVerifiedAt, emailVerifiedAt: row.emailVerifiedAt };
+  return { sessionId: row.id, user, totpVerifiedAt: row.totpVerifiedAt, emailVerifiedAt: row.emailVerifiedAt, passkeyVerified: row.passkeyVerified };
 }
 
 // Sign-out: ends only the session that belongs to this token.
