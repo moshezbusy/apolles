@@ -8,6 +8,8 @@ import { PASSKEY_NAME_MAX } from "@/server/auth/passkeys";
 const base64url = (max: number) => z.string().min(1).max(max).regex(/^[A-Za-z0-9_-]+$/);
 const unused = z.record(z.string(), z.unknown()).optional();
 
+const TRANSPORTS = ["ble", "cable", "hybrid", "internal", "nfc", "smart-card", "usb"] as const;
+
 const common = {
   id: base64url(1400),
   rawId: base64url(1400),
@@ -23,7 +25,12 @@ const registration = z
       .object({
         attestationObject: base64url(20_000),
         clientDataJSON: base64url(4_000),
-        transports: z.array(z.enum(["ble", "cable", "hybrid", "internal", "nfc", "smart-card", "usb"])).max(7).optional(),
+        // A hint only. Kinds this list does not know yet are dropped, not refused.
+        transports: z
+          .array(z.string().max(40))
+          .max(20)
+          .transform((kinds) => TRANSPORTS.filter((kind) => kinds.includes(kind)))
+          .optional(),
         publicKeyAlgorithm: z.number().optional(),
         publicKey: base64url(4_000).optional(),
         authenticatorData: base64url(20_000).optional(),
@@ -62,8 +69,9 @@ export function parseAuthentication(input: unknown): AuthenticationResponseJSON 
   return { id, rawId, type, clientExtensionResults: {}, response: { authenticatorData, clientDataJSON, signature } };
 }
 
-// The name the admin gives the device: one line, no control characters.
-const name = z.string().trim().min(1).max(PASSKEY_NAME_MAX).regex(/^\P{C}+$/u);
+// The name the admin gives the device: one line, no control or invisible characters except the
+// joiners and direction marks (U+200C to U+200F) that emoji and Hebrew use.
+const name = z.string().trim().min(1).max(PASSKEY_NAME_MAX).regex(/^[\P{C}\u200C-\u200F]+$/u);
 export function parsePasskeyName(input: unknown): string | null {
   const parsed = name.safeParse(input);
   return parsed.success ? parsed.data : null;

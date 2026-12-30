@@ -8,6 +8,7 @@ import { finishPasskeyRegistrationAction, removePasskeyAction, startPasskeyRegis
 import { requireAdmin } from "@/server/auth/guards";
 import { SESSION_COOKIE, createSession, getSession } from "@/server/auth/session";
 import { db } from "@/server/db";
+import { MAX_PASSKEYS } from "@/server/auth/passkeys";
 import { RATE_LIMITS } from "@/server/rate-limit";
 import { createUser } from "@/server/users";
 import { resetTestDb } from "@/test/db";
@@ -32,7 +33,7 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("@/server/auth/notifications", () => ({ notifyAdminLockout: vi.fn() }));
+vi.mock("@/server/email/port", () => ({ sendEmail: vi.fn() }));
 
 const ORIGIN = "https://staging.example.com";
 const SECRET = generateSecret();
@@ -129,7 +130,7 @@ describe("admin sign-in with a fingerprint or face", () => {
 
   it("adding a device: needs the code later on, and always after a sign-in with a device", async () => {
     const device = await withDevice();
-    const needsCode = { error: "Enter a new 6-digit code from your authenticator app to add a device." };
+    const needsCode = { error: "Enter a new 6-digit code from your authenticator app to add a device.", needCode: true };
     await db.session.updateMany({ data: { totpVerifiedAt: new Date(Date.now() - 11 * 60_000) } });
     expect(await startPasskeyRegistrationAction("")).toEqual(needsCode);
 
@@ -147,6 +148,33 @@ describe("admin sign-in with a fingerprint or face", () => {
     const answer = new SoftPasskey(ORIGIN).register(started.options.challenge);
     for (const name of ["", "  ", "x".repeat(41), "a\nb", null]) expect(await finishPasskeyRegistrationAction(answer, name)).toEqual({ error: "Enter a name for this device, up to 40 characters." });
     expect(await finishPasskeyRegistrationAction(answer, "Phone")).toEqual({ ok: true });
+  });
+
+  it("adding: names in Hebrew or with emoji are fine, and a connection type we do not know is dropped", async () => {
+    await withDevice();
+    for (const name of ["המחשב של דנה\u200f", "👩\u200d💻 laptop"]) {
+      const started = await startPasskeyRegistrationAction("");
+      if ("error" in started) throw new Error(started.error);
+      const answer = new SoftPasskey(ORIGIN).register(started.options.challenge);
+      const transports = ["internal", "telepathy"];
+      expect(await finishPasskeyRegistrationAction({ ...answer, response: { ...answer.response, transports } }, name)).toEqual({ ok: true });
+      expect((await db.adminPasskey.findFirstOrThrow({ where: { name } })).transports).toEqual(["internal"]);
+    }
+  });
+
+  it("at the limit the form is gone, and no code is used up", async () => {
+    await withDevice();
+    await db.adminPasskey.createMany({
+      data: Array.from({ length: MAX_PASSKEYS - 1 }, (_, i) => ({ userId: adminId, credentialId: `c${i}`, publicKey: new Uint8Array([1]), name: `D${i}` })),
+    });
+    const full = "You can add up to 10 devices. Remove one first.";
+    await db.session.updateMany({ data: { totpVerifiedAt: new Date(Date.now() - 11 * 60_000) } });
+    expect(await startPasskeyRegistrationAction("000000")).toEqual({ error: full });
+    expect((await db.user.findUniqueOrThrow({ where: { id: adminId } })).failedLogins).toBe(0);
+    const { default: Page } = await import("./admin/security/page");
+    const html = renderToStaticMarkup(await Page());
+    expect(html).toContain(full);
+    expect(html).not.toContain("Add this device");
   });
 
   it("half-signed-in admins and agents cannot add or remove devices", async () => {

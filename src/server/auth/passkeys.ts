@@ -13,6 +13,7 @@ import { z } from "zod";
 import { audit } from "@/server/audit";
 import { db } from "@/server/db";
 import { isLocked, notLockedAt } from "@/server/auth/lockout";
+import { notifyPasskeyAdded } from "@/server/auth/notifications";
 
 // Admin sign-in step 2 with a passkey (owner decision 2026-12-30): fingerprint, face or the
 // device's PIN instead of the 6-digit code. The password still comes first, and the code and the
@@ -22,7 +23,8 @@ import { isLocked, notLockedAt } from "@/server/auth/lockout";
 // is refused. Only the public key is stored. Answers and keys are never logged.
 // A wrong answer does not count toward the code lockout (a signature cannot be guessed, and a
 // failed fingerprint must not lock the admin out); the per-IP limit of the action applies. While
-// the second step is locked after wrong codes, a passkey is refused too.
+// the second step is locked after wrong codes, a passkey is refused too, and a passkey never
+// clears the count of wrong codes: a stolen device plus the password must not restart the tries.
 
 export const MAX_PASSKEYS = 10;
 export const PASSKEY_REQUEST_MS = 5 * 60_000;
@@ -86,7 +88,8 @@ async function takeRequest(sessionId: string, purpose: Purpose): Promise<string 
   return taken.count === 1 ? row.passkeyChallenge : null;
 }
 
-// Why an answer was refused, for the server log: the library's own message, never the answer.
+// Why an answer was refused, for the server log: the library's own message, cut short. It can
+// name the request (used up by then) or the site, never a key or a signature.
 function logRefusal(step: Purpose, userId: string, error: unknown): void {
   console.warn("passkey answer refused", { step, userId, error: error instanceof Error ? error.message.slice(0, 200) : "not verified" });
 }
@@ -142,8 +145,9 @@ export async function finishPasskeyRegistration(sessionId: string, response: Reg
     return "WRONG";
   }
 
+  const added = new Date();
   try {
-    return await db.$transaction(async (tx) => {
+    const result = await db.$transaction(async (tx) => {
       // The user row is locked, so two devices added at the same moment cannot pass the limit.
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id} FOR UPDATE`;
       if ((await tx.adminPasskey.count({ where: { userId: user.id } })) >= MAX_PASSKEYS) return "TOO_MANY";
@@ -161,6 +165,8 @@ export async function finishPasskeyRegistration(sessionId: string, response: Reg
       await audit(user.id, "admin.passkey.add", "AdminPasskey", passkey.id, undefined, { deviceName: name }, tx);
       return "OK";
     });
+    if (result === "OK") await notifyPasskeyAdded({ email: user.email, name: user.name, deviceName: name, at: added, securityUrl: `${origin}/admin/security` });
+    return result;
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") return "ALREADY_ADDED";
     throw error;
@@ -183,14 +189,20 @@ export async function hasPasskeys(userId: string): Promise<boolean> {
   return (await db.adminPasskey.count({ where: { userId } })) > 0;
 }
 
-// Only the admin's own device. False: no such device (any more).
-export async function removePasskey(userId: string, passkeyId: string): Promise<boolean> {
+export async function atPasskeyLimit(userId: string): Promise<boolean> {
+  return (await db.adminPasskey.count({ where: { userId } })) >= MAX_PASSKEYS;
+}
+
+// Only the admin's own device. False: no such device (any more). Every other session opened with a
+// fingerprint or face ends too: a removed device may be a stolen one that is still signed in.
+export async function removePasskey(userId: string, passkeyId: string, currentSessionId: string): Promise<boolean> {
   return db.$transaction(async (tx) => {
     const passkey = await tx.adminPasskey.findFirst({ where: { id: passkeyId, userId }, select: { name: true } });
     if (!passkey) return false;
     const removed = await tx.adminPasskey.deleteMany({ where: { id: passkeyId, userId } });
     if (removed.count !== 1) return false;
     await audit(userId, "admin.passkey.remove", "AdminPasskey", passkeyId, { deviceName: passkey.name }, undefined, tx);
+    await tx.session.deleteMany({ where: { userId, passkeyVerified: true, id: { not: currentSessionId } } });
     return true;
   });
 }
@@ -268,12 +280,13 @@ export async function finishPasskeySignIn(sessionId: string, response: Authentic
         data: { counter: newCounter, lastUsedAt: now },
       });
       if (used.count !== 1) throw new Refused("WRONG");
-      // The run of wrong codes is over, only while the second step is not locked.
-      const reset = await tx.user.updateMany({
+      // Only while the second step is not locked. Locks the row, so a lock set by parallel wrong
+      // codes is seen. failedLogins stays as it is (see the top of this file).
+      const unlocked = await tx.user.updateMany({
         where: { id: user.id, role: "ADMIN", status: "ACTIVE", ...notLockedAt(now) },
-        data: { failedLogins: 0, lockedUntil: null },
+        data: { lockedUntil: null },
       });
-      if (reset.count !== 1) throw new Refused("LOCKED");
+      if (unlocked.count !== 1) throw new Refused("LOCKED");
       const marked = await tx.session.updateMany({
         where: { id: sessionId, userId: user.id, expiresAt: { gt: now } },
         data: { totpVerifiedAt: now, passkeyVerified: true },

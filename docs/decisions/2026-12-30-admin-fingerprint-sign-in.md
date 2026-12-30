@@ -12,6 +12,9 @@ adds a second way and removes nothing.
 - A device is added on Admin > Security, up to 10 per admin. This needs the authenticator code,
   unless a code was entered in the last 10 minutes. A sign-in with a passkey never counts as that.
 - The authenticator code and the recovery codes keep working, for a lost or replaced device.
+- An email tells the admin when a device is added. Removing a device also signs out every other
+  browser that signed in with a fingerprint or face.
+- A passkey never clears the count of wrong codes.
 - A refused passkey does not count toward the 15-minute code lock (a signature cannot be guessed),
   but uses the same per-IP limit. While the lock is on, a passkey is refused too.
 - Passkeys belong to the site address in `APP_URL`. If the address changes, devices are added again.

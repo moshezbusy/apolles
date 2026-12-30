@@ -21,6 +21,26 @@ function formatUtc(date: Date): string {
   return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
+// Tells the admin that a fingerprint or face device was added to their account, so one they did
+// not add is noticed at once. Best effort: the device is already saved. Logged without the address.
+export async function notifyPasskeyAdded(added: { email: string; name: string; deviceName: string; at: Date; securityUrl: string }): Promise<void> {
+  try {
+    await sendEmail({
+      to: added.email,
+      subject: "A device was added to your Apolles account",
+      text:
+        `Hello ${added.name},\n\n` +
+        `The device "${added.deviceName}" was added to your Apolles account on ${formatUtc(added.at)}. ` +
+        `After your password, it can sign in with a fingerprint or face instead of the 6-digit code.\n\n` +
+        `If this was you, there is nothing to do.\n\n` +
+        `If this was not you, remove the device right away: ${added.securityUrl}\n` +
+        `Then choose a new password.\n`,
+    });
+  } catch (error) {
+    console.error("device-added email failed", { error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
 // Tells the admin that sign-in for an account was paused after failed attempts (at most one such
 // email per account per hour, lockout.ts). The message names the account and when the pause ends;
 // it never contains a password, code or token.

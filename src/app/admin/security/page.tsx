@@ -3,7 +3,7 @@ import { alertInfo, card, pageTitle, sectionTitle } from "@/components/ui";
 import { requireAdmin } from "@/server/auth/guards";
 import { RECOVERY_CODE_COUNT, countUnusedRecoveryCodes } from "@/server/auth/recovery-codes";
 import { freshlySignedIn } from "./fresh";
-import { listPasskeys } from "@/server/auth/passkeys";
+import { MAX_PASSKEYS, listPasskeys } from "@/server/auth/passkeys";
 import { formatDmy } from "@/components/date-picker/calendar";
 import { AddPasskeyForm, RemovePasskeyButton } from "./passkey-forms";
 import { RecoveryCodesForm } from "./recovery-form";
@@ -27,11 +27,15 @@ export default async function SecurityPage() {
         <p className="mt-2 text-sm text-ink">
           After your password, use your fingerprint or face instead of the 6-digit code.
         </p>
+        {/* Read out when a device is added or removed. */}
+        <p role="status" className="sr-only">
+          {passkeys.length === 1 ? "1 device added" : `${passkeys.length} devices added`}
+        </p>
         {passkeys.length > 0 ? (
           <ul className="mt-4 divide-y divide-line border-y border-line">
             {passkeys.map((passkey) => (
               <li key={passkey.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1 basis-[170px]">
                   <p className="break-words text-sm font-semibold text-ink">{passkey.name}</p>
                   <p className="mt-0.5 text-xs text-muted">
                     Added {day(passkey.createdAt)} · {passkey.lastUsedAt ? `Last used ${day(passkey.lastUsedAt)}` : "Not used yet"}
@@ -43,7 +47,11 @@ export default async function SecurityPage() {
           </ul>
         ) : null}
         <div className="mt-4">
-          <AddPasskeyForm key={passkeys.length} needCode={!fresh} />
+          {passkeys.length < MAX_PASSKEYS ? (
+            <AddPasskeyForm key={passkeys.length} needCode={!fresh} />
+          ) : (
+            <p className="text-sm text-muted">You can add up to {MAX_PASSKEYS} devices. Remove one first.</p>
+          )}
         </div>
       </section>
       <section aria-labelledby="recovery-title" className={`${card} mt-5 p-6`}>

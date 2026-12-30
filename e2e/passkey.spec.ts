@@ -23,6 +23,9 @@ test("admin adds this device and signs in with a fingerprint", async ({ page, co
   });
   const useDevice = page.getByRole("button", { name: "Use fingerprint or face" });
 
+  let oldTab: Page;
+  const addDevice = page.getByRole("button", { name: "Add this device" });
+
   await test.step("no device yet: only the code; then the device is added", async () => {
     await passwordStep(page, admin);
     await expect(useDevice).toHaveCount(0);
@@ -32,8 +35,25 @@ test("admin adds this device and signs in with a fingerprint", async ({ page, co
     await expect(page).toHaveURL(/\/admin\/agencies$/);
     await page.goto("/admin/security");
     await page.getByLabel("Device name").fill("E2E laptop");
-    await page.getByRole("button", { name: "Add this device" }).click();
+    await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: false });
+    await addDevice.click();
+    await expect(page.getByRole("alert").filter({ hasText: "The device was not added" })).toBeVisible();
+    await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: true });
+    // The first request is almost over by now (the page's own clock): a new one is made, so the
+    // device is not asked for an answer that comes too late.
+    await page.clock.install();
+    await page.clock.fastForward("04:30");
+    let calls = 0;
+    page.on("request", (request) => void (request.headers()["next-action"] && calls++));
+    await addDevice.click();
     await expect(page.getByRole("listitem").filter({ hasText: "E2E laptop" })).toContainText("Not used yet");
+    expect(calls).toBe(2);
+    // Left open for later: a page that does not ask for the code.
+    oldTab = await context.newPage();
+    await oldTab.goto("/admin/security");
+    await expect(oldTab.getByLabel("Device name")).toBeVisible();
+    await expect(oldTab.getByLabel("Code from your authenticator app")).toHaveCount(0);
+    await page.bringToFront(); // the fingerprint prompt works only in the tab in front
   });
 
   await test.step("a fingerprint the device does not recognise does not sign in", async () => {
@@ -49,6 +69,16 @@ test("admin adds this device and signs in with a fingerprint", async ({ page, co
     await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: true });
     await useDevice.click();
     await expect(page).toHaveURL(/\/admin\/agencies$/);
+  });
+
+  await test.step("a page left open until the code is asked for again: the code field appears", async () => {
+    // A sign-in with a fingerprint never counts as a recent code.
+    await oldTab.getByLabel("Device name").fill("Second");
+    await oldTab.getByRole("button", { name: "Add this device" }).click();
+    await expect(oldTab.getByRole("alert").filter({ hasText: "Enter a new 6-digit code" })).toBeVisible();
+    await expect(oldTab.getByLabel("Code from your authenticator app")).toBeVisible();
+    await expect(oldTab.getByLabel("Device name")).toHaveValue("Second");
+    await oldTab.close();
   });
 
   await test.step("removing the device takes the button away", async () => {
