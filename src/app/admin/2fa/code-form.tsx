@@ -34,7 +34,8 @@ export function RecoveryCodeForm({ action }: { action: TotpAction }) {
   );
 }
 
-export function TotpCodeForm({ action }: { action: TotpAction }) {
+// `secondary`: the page offers the fingerprint first, so this is not its main button.
+export function TotpCodeForm({ action, secondary = false }: { action: TotpAction; secondary?: boolean }) {
   const [state, formAction, pending] = useActionState<TotpFormState, FormData>(action, null);
 
   // Locked: the sessions are already ended. The page's own Sign out button (below this form)
@@ -73,7 +74,7 @@ export function TotpCodeForm({ action }: { action: TotpAction }) {
       <button
         type="submit"
         disabled={pending}
-        className={`w-full ${btnPrimary}`}
+        className={`w-full ${secondary ? btnSecondary : btnPrimary}`}
       >
         {pending ? "Checking…" : "Continue"}
       </button>

@@ -35,6 +35,8 @@
     "@node-rs/argon2": "2.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
     "next": "16.4.5",
     "otplib": "13.6.0",
     "pdfkit": "0.20.2",
