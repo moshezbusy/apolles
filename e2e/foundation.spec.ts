@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { generate } from "otplib";
 import { latestSetPasswordLink, latestSignInCode } from "./support/mail";
 import { ADMIN_FILE, type E2eAdmin } from "./support/paths";
@@ -23,6 +23,29 @@ function readAdmin(): E2eAdmin {
 // Yesterday in UTC: never "in the future" for the top-up form, whatever the time zone.
 function yesterday(): string {
   return new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+}
+
+// Picks a day (ISO date, this month or the one before) in a DateField as a person does: open the
+// calendar, go back a month if the day is not in the month shown, click the day. The field must
+// then show that day.
+async function pickDate(scope: Locator, label: string, iso: string): Promise<void> {
+  const day = new Date(`${iso}T00:00:00Z`);
+  const monthTitle = day.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  const field = scope.getByLabel(label);
+  await field.click();
+  const calendar = scope.getByRole("dialog", { name: "Choose a date" });
+  await expect(calendar.getByRole("grid")).toBeVisible();
+  const month = calendar.getByRole("grid", { name: monthTitle, exact: true });
+  if (!(await month.isVisible())) await calendar.getByRole("button", { name: "Previous month" }).click();
+  await month.getByText(String(day.getUTCDate()), { exact: true }).click();
+  await expect(calendar).toBeHidden();
+  await expect(field).toContainText(iso.split("-").reverse().join("/"));
+}
+
+// Opens the header's agency menu: the button with the agency's name (the hidden phone menu has
+// the name too, as a title).
+async function openAgencyMenu(page: Page): Promise<void> {
+  await page.getByRole("banner").locator("summary").filter({ hasText: "Test Travel" }).click();
 }
 
 async function signIn(page: Page, email: string, password: string): Promise<void> {
@@ -89,7 +112,7 @@ test("foundation: admin creates an agency, tops it up, the agent sees the balanc
     });
     await topup.getByLabel("Amount (USD)").fill("1,000.00");
     await topup.getByLabel("Bank's transfer reference (from the bank statement)").fill("BT-E2E-0001");
-    await topup.getByLabel("Received on").fill(yesterday());
+    await pickDate(topup, "Received on", yesterday());
     await topup.getByRole("button", { name: "Review" }).click();
     await expect(topup).toContainText("Confirm top-up of USD 1,000.00 to Test Travel?");
     await topup.getByRole("button", { name: "Confirm top-up" }).click();
@@ -107,7 +130,7 @@ test("foundation: admin creates an agency, tops it up, the agent sees the balanc
   });
 
   await test.step("5b. the agent fills in the agency details and uploads a logo", async () => {
-    await agentPage.getByRole("banner").getByText("Test Travel", { exact: true }).click(); // agency menu
+    await openAgencyMenu(agentPage);
     await agentPage.getByRole("banner").getByRole("link", { name: "Agency settings" }).click();
     await expect(agentPage).toHaveURL(/\/settings$/);
     await agentPage.getByLabel("Business email").fill("office@test-travel.example");
@@ -178,7 +201,7 @@ test("foundation: admin creates an agency, tops it up, the agent sees the balanc
     await expect(agentPage.getByRole("heading", { name: "Review and book" })).toBeVisible();
     await expect(agentPage.getByText("Bed type is a request and not guaranteed.")).toBeVisible();
     await agentPage.getByRole("checkbox").check();
-    await agentPage.getByRole("button", { name: "Book and issue voucher" }).click();
+    await agentPage.getByRole("button", { name: /^Book and pay USD [\d,.]+ from balance$/ }).click();
 
     await expect(agentPage.getByRole("heading", { name: /Booking APL-/ })).toBeVisible();
     await expect(agentPage.getByText("Confirmed", { exact: true })).toBeVisible();
@@ -188,7 +211,8 @@ test("foundation: admin creates an agency, tops it up, the agent sees the balanc
     expect(voucher.headers()["content-type"]).toBe("application/pdf");
     expect((await voucher.body()).subarray(0, 5).toString()).toBe("%PDF-");
 
-    await agentPage.getByRole("button", { name: "Confirm cancellation" }).click();
+    await agentPage.getByRole("checkbox", { name: "I understand that cancelling is final" }).check();
+    await agentPage.getByRole("button", { name: "Cancel this booking" }).click();
     await expect(agentPage.getByRole("status")).toContainText("The booking is cancelled");
     await expect(agentPage.getByRole("banner")).toContainText("USD 1,000.00"); // refunded in full
 
@@ -214,14 +238,15 @@ test("foundation: admin creates an agency, tops it up, the agent sees the balanc
     await agentPage.goto("/balance");
     await expect(agentPage).toHaveURL(/\/balance$/);
     const banner = agentPage.getByRole("banner");
-    await banner.getByText("Test Travel", { exact: true }).click(); // opens the agency menu
+    await openAgencyMenu(agentPage);
     await banner.getByRole("button", { name: "Sign out" }).click();
     await expect(agentPage).toHaveURL(/\/login$/);
     const response = await agentPage.goto("/balance");
-    await expect(agentPage).toHaveURL(/\/login$/);
+    // The sign-in address remembers the page that was asked for.
+    await expect(agentPage).toHaveURL(/\/login\?next=%2Fbalance$/);
     // Every page refuses to be framed by another site.
     expect(response?.headers()["x-frame-options"]).toBe("DENY");
-    expect(response?.headers()["content-security-policy"]).toBe("frame-ancestors 'none'");
+    expect(response?.headers()["content-security-policy"]).toBe("frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'");
   });
 
   await adminContext.close();
